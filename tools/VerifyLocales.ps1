@@ -130,6 +130,7 @@ foreach ($file in $files) {
                     foreach ($prefix in 'apName','apAbout','apFormula') {
                         Test-LocaleReference ($prefix + $first.Token.ValueText) $source 0
                     }
+                    Test-LocaleReference ("apRead" + $first.Token.ValueText) $source 1
                     foreach ($reason in Find-LocaleLiteral $argsList[3].Expression) {
                         Test-LocaleReference ("apWhy" + $reason) $source 0
                     }

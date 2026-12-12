@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using static ProbablyAccountant.AnalysisFormat;
@@ -9,33 +8,7 @@ namespace ProbablyAccountant
 {
     internal static class AnalysisPages
     {
-        private static readonly A[] Inventory = { A.Raw, A.Wip, A.Goods, A.Energy };
-        private static readonly A[] Current = Inventory.Concat(new[] { A.Cash, A.Receivable, A.Prepaid }).ToArray();
-        private static readonly A[] Assets = Current.Concat(new[] { A.Equipment, A.Accum, A.Shop }).ToArray();
-        private static readonly A[] Equity = Book.Income.Concat(new[] { A.Capital, A.Draw, A.Retained }).ToArray();
-        private static readonly A[] Sales = { A.Sales }, Payable = { A.Payable,A.RentDue };
-        private static readonly Dictionary<string, (A[] Top, A[] Bottom)> Sources =
-            new Dictionary<string, (A[], A[])>
-            {
-                ["grossMargin"] = (new[] { A.Sales, A.Cost }, Sales),
-                ["operatingMargin"] = (new[] { A.Sales, A.Cost, A.Expense, A.Rent, A.Depreciation, A.Loss }, Sales),
-                ["netMargin"] = (Book.Income, Sales),
-                ["turnover"] = (new[] { A.Cost }, Inventory),
-                ["inventoryDays"] = (Inventory, Inventory.Concat(new[] { A.Cost }).ToArray()),
-                ["assetTurn"] = (Sales, Assets),
-                ["roa"] = (Book.Income, Assets),
-                ["roe"] = (Book.Income, Equity),
-                ["currentRatio"] = (Current, Payable),
-                ["quick"] = (new[] { A.Cash, A.Receivable }, Payable),
-                ["leverage"] = (new[] { A.Payable, A.RentDue, A.Debt }, Assets),
-                ["cashProfit"] = (new[] { A.Cash }, Book.Income)
-            };
-
         private static string Percent(decimal n) => T("apUnitpct", Number(100m * n));
-        private static string Value(Ratio x) => x.Value.HasValue
-            ? x.Unit == "pct" ? Percent(x.Value.Value) : T("apUnit" + x.Unit, Number(x.Value.Value))
-            : T("apNA", T("apWhy" + x.Reason));
-
         private static void Text(CustomUIBuilder b, string key, params object[] args)=>Paragraph(b,T(key,args));
         private static void Paragraph(CustomUIBuilder b,string copy)
         {
@@ -54,83 +27,6 @@ namespace ProbablyAccountant
             e.text.enableWordWrapping=true;
             e.text.richText=false;
             e.SetTextColor(new Color32(253,210,135,255));
-        }
-
-        private static void RatioButton(CustomUIBuilder b, string label, Action click)
-        {
-            var text = b.AddButton(label, click).Last.SetPreferredSize(432, 44).text;
-            text.enableAutoSizing = true;
-            text.fontSizeMin = 13;
-            text.fontSizeMax = 19;
-            text.enableWordWrapping = true;
-        }
-
-        public static void Ratios(CustomUIBuilder b, Report r, Report prior, Action<string,bool,A[]> details,int expanded,Action<int> expand)
-        {
-            if (r == null) { b.AddLabel(T("none")); return; }
-            var previous = prior?.Ratios().ToDictionary(x => x.Key);
-            Text(b, "apRatioIntro");
-            if(r.Provisional || prior?.Provisional==true) Text(b,"apProvisional");
-            if (r.Days > 0) Text(b, "apCurrent", r.From, r.To, r.Days);
-            if (prior != null && prior.Days > 0) Text(b, "apPrior", prior.From, prior.To, prior.Days);
-            Text(b, "apMean");
-            if (r.Estimated) Text(b, "apEstimate");
-            b.BeginRow(8,TextAnchor.MiddleLeft);
-            b.AddLabel(T("metric")).Last.SetFixedWidth(308);
-            b.AddLabel(T("current")).Last.SetFixedWidth(288);
-            if(previous!=null) b.AddLabel(T("prior")).Last.SetFixedWidth(288);
-            b.End();
-            int row=-1;
-            RectTransform opened=null;
-            foreach (var x in r.Ratios())
-            {
-                int index=++row;
-                RectTransform fold = null;
-                bool ready=false;
-                void Explain(CustomUIBuilder target)
-                {
-                    var accounts = Sources[x.Key];
-                    Text(target, "apFormula" + x.Key);
-                    Text(target, "apAbout" + x.Key);
-                    if (r.Days > 0)
-                    {
-                        bool days = x.Key == "inventoryDays";
-                        string num = days ? T("apUnitdays", Number(x.Num)) : Number(x.Num);
-                        string den = days ? r.Turnover.HasValue ? T("apUnittimes", Number(r.Turnover.Value)) : T("none")
-                            : Number(x.Den);
-                        target.BeginRow(8);
-                        RatioButton(target, T("apNumerator", num), () => details(x.Key,true,accounts.Top));
-                        RatioButton(target, T("apDenominator", den), () => details(x.Key,false,accounts.Bottom));
-                        target.End();
-                    }
-                    ready=true;
-                }
-                b.BeginRow(8, TextAnchor.MiddleLeft);
-                b.AddButton(T("apName" + x.Key), () =>
-                {
-                    if(!fold) return;
-                    bool show=!fold.gameObject.activeSelf;
-                    if(opened && opened!=fold) opened.gameObject.SetActive(false);
-                    if(show && !ready)
-                    {
-                        Explain(new CustomUIBuilder(CustomUIManager.Instance,b.Handle,fold));
-                        Paper.Letter(fold,false);
-                    }
-                    expand(show?index:-1);
-                    opened=show?fold:null;
-                    fold.gameObject.SetActive(show);
-                }).Last.SetPreferredSize(308, 42);
-                b.AddLabel(Value(x)).Last.SetFixedWidth(288);
-                if (previous != null && previous.TryGetValue(x.Key, out var old))
-                    b.AddLabel(Value(old)).Last.SetFixedWidth(288);
-                b.End();
-                b.BeginColumn(4);
-                fold = b.CurrentContainer;
-                if(index==expanded) Explain(b);
-                b.End();
-                fold.gameObject.SetActive(index==expanded);
-                if(index==expanded) opened=fold;
-            }
         }
 
         static void Calculation(CustomUIBuilder b, Dcf model, int version, Action<int,int> review)

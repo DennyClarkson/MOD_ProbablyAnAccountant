@@ -27,7 +27,7 @@ namespace ProbablyAccountant
             public bool Dates,Bookmarks,Filters,Advanced,Explain,Raw,Adjustment;
             public int Quality, Matched, Until;
             public LotOrder LotSort;
-            public bool SealedOnly, Exact, Individual, SingleAccount, Services;
+            public bool SealedOnly, Exact, Individual, SingleAccount, Services, ShowBalances;
             public string Evidence;
             public bool Full,Weekly,Compare;
             public int Sheet,Chart,ChartDay,HistoryUnit,Expanded=-1;
@@ -234,7 +234,7 @@ namespace ProbablyAccountant
                 ui=CustomUIManager.Window(Window,title,CustomUIManager.LAYER_PAPER)
                     .SetSize(Paper.Width,Paper.Height).SetDraggable(true);
             }
-            Contents();
+            Contents(daily);
             Toolbar(to);
             ui.BeginScrollFlexible(360);
             scroll=ui.CurrentContainer.GetComponentInParent<ScrollRect>(true);
@@ -255,7 +255,7 @@ namespace ProbablyAccountant
                 case "trial": Ledger(); break;
                 case "account": Account(); break;
                 case "statements": Statements(); break;
-                case "ratios": AnalysisPages.Ratios(ui,r,prior,RatioSource,v.Expanded,index=>v.Expanded=index); break;
+                case "ratios": RatioPage(); break;
                 case "evidence": Evidence(); break;
                 case "valuation": AnalysisPages.Valuation(ui,Book,r,(start,end)=>ReviewSpan(start,end,end-start+1)); break;
                 case "charts": Charts.Show(ui,Book,v.From,to,shift,d=>Jump(d,1,"tDaily"),
@@ -270,7 +270,7 @@ namespace ProbablyAccountant
                     AnalysisPages.Notes(ui,r); break;
             }
             End();
-            Paper.Apply(ui.Handle,daily,reuse);
+            Paper.Apply(ui.Handle,daily,reuse,indexLeaf);
             if(!reuse) ui.Show();
             Paper.Fit(ui.Handle,Main.LargePrint,pos);
             // Setting normalizedPosition on a fresh ScrollRect can force a

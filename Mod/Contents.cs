@@ -12,6 +12,8 @@ namespace ProbablyAccountant
         static Book indexOwner;
         static string indexLanguage;
         static Button[] sections;
+        static bool indexDaily, indexExpanded;
+        static int indexSelection=-1;
 
         static void ForgetIndex()
         {
@@ -49,12 +51,13 @@ namespace ProbablyAccountant
         const int AdvancedStart=7, SettingsIndex=11;
         static Button more;
 
-        static void Contents()
+        static void Contents(bool daily)
         {
             string current=v.Page=="lotCard"?"lots":v.Page=="voucher" || v.Page=="memoGroup"?"journal":
                 v.Page=="account"?"trial":v.Page=="review"?"statements":v.Page=="evidence"?"ratios":
                 v.Page=="preview"?"overview":v.Page;
-            if(!indexLeaf)
+            bool fresh=!indexLeaf;
+            if(fresh)
             {
                 sections=new Button[Menu.Length];
                 ui.BeginColumn(4,TextAnchor.UpperLeft);
@@ -94,17 +97,26 @@ namespace ProbablyAccountant
                 End();
                 indexLeaf=leaf; indexOwner=Book; indexLanguage=Language+T("indexDaily");
             }
+            int selectedIndex=Array.IndexOf(Menu,current);
             bool expand=v.Advanced;
+            if(!fresh && indexSelection==selectedIndex && indexDaily==daily && indexExpanded==expand) return;
             for(int i=0;i<Menu.Length;i++)
             {
-                bool selected=Menu[i]==current;
-                sections[i].name=selected?"CSA.Chosen":"CSA.Index";
-                if(i>=AdvancedStart && i<SettingsIndex) sections[i].gameObject.SetActive(expand);
+                var link=sections[i];
+                if((fresh || expand!=indexExpanded) && i>=AdvancedStart && i<SettingsIndex)
+                    link.gameObject.SetActive(expand);
+                if(!fresh && i!=selectedIndex && i!=indexSelection) continue;
+                link.name=i==selectedIndex?"CSA.Chosen":"CSA.Index";
+                if(!fresh) Paper.ButtonInk(link,daily);
             }
-            var caption=more.GetComponentInChildren<TextMeshProUGUI>(true);
-            caption.text=T(expand?"lessReports":"moreReports");
-            int selectedIndex=Array.IndexOf(Menu,current);
+            if(fresh || expand!=indexExpanded)
+                more.GetComponentInChildren<TextMeshProUGUI>(true).text=T(expand?"lessReports":"moreReports");
             more.name=!expand && selectedIndex>=AdvancedStart && selectedIndex<SettingsIndex?"CSA.Active":"CSA.Control";
+            if(fresh) Paper.Letter(indexLeaf,daily);
+            else Paper.ButtonInk(more,daily);
+            indexSelection=selectedIndex;
+            indexExpanded=expand;
+            indexDaily=daily;
         }
 
         static void ToggleReports()

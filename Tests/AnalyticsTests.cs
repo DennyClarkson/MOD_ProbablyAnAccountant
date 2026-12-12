@@ -130,6 +130,11 @@ namespace ProbablyAccountant
             b.Sell("sold", 2, goods);
             while (b.Day <= 7) b.Close(b.Day, 1001);
             var week = new Report(b, 1, 7);
+            Check(AnalysisFormat.Reading(185.18m/556*100) == "33.31" &&
+                AnalysisFormat.Reading(-192.82m/556*100) == "-34.68" &&
+                AnalysisFormat.Reading(0m)=="0" && AnalysisFormat.Reading(-.001243m)=="-0.0012" &&
+                AnalysisFormat.Reading(.00000001m)!="0" && AnalysisFormat.Reading(1270.052857m)=="1,270.05",
+                "glanceable ratios retain sign and tiny values");
             var turn = week.Ratios().Single(x => x.Key == "turnover");
             var daily = Reconciliation.Daily(b, week, t => t.Inventory);
             Check(turn.Num == .01m && turn.Den == daily.Average(x => x.Mean) &&

@@ -206,15 +206,21 @@ namespace ProbablyAccountant
             JournalTable(rows);
         }
 
+        static void OpenMemo(JournalRows.Range batch)
+        {
+            if(batch.Count==1) { Navigate("voucher",x=>x.Selected=batch.First); return; }
+            Navigate("memoGroup",x=>{
+                x.From=x.To=Book.Journal[batch.First].Day;x.Span=1;
+                x.Selected=batch.First;x.Until=batch.Last+1;
+            });
+        }
+
         static void MemoRow(JournalRows.Range batch,ref RecordRow slot)
         {
             var head=Book.Journal[batch.First];
             string label=Summary(head), ids=VoucherId(batch.First)+" – "+VoucherId(batch.Last);
             string tip=label+"  ·  "+ids+"\n"+T("memoGroupHint");
-            void Open()=>Navigate("memoGroup",x=>{
-                x.From=x.To=head.Day;x.Span=1;x.Selected=batch.First;x.Until=batch.Last+1;
-            });
-            var line=ListRow(ref slot,JournalWidth,Open,tip,false,true);
+            var line=ListRow(ref slot,JournalWidth,()=>OpenMemo(batch),tip,false,true);
             line.Cell(T("memoSize",batch.Count),104,ink:Paper.Rust,bold:true);
             line.Cell(T("day",head.Day),77);
             line.Cell(label,SummaryWidth,name:"CSA.Summary",wrap:true);

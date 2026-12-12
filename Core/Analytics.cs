@@ -9,6 +9,11 @@ namespace ProbablyAccountant
     // Keep significant digits for small values on both sides of the drilldown.
     internal static class AnalysisFormat
     {
+        // Only for the glanceable column. Keep small non-zero readings
+        // signed and legible, even when they would round to zero cents.
+        internal static string Reading(decimal value) => value.ToString(
+            value!=0 && Math.Abs(value)<.01m ? "G2" : "#,##0.##", CultureInfo.InvariantCulture);
+
         internal static string Number(decimal value) => value.ToString(
             value != 0 && Math.Abs(value) < .01m ? "G7" : "#,##0.######", CultureInfo.InvariantCulture);
     }

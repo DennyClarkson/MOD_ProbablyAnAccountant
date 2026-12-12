@@ -147,12 +147,64 @@ namespace ProbablyAccountant
                 {
                     TRow();
                     int height=data.Count==0?34:46;
-                    TLabel(data.Count==0 && k==0?T(v.SingleAccount?"tNo":"tNoPosts"):" ",TSide,height);
+                    TLabel(data.Count==0 && k==0?T(v.SingleAccount?"tNo":data.Memos>0?"tNoAmount":"tNoPosts"):" ",TSide,height);
                     Spine(height);
                     TLabel(" ",TSide,height);
                     End();
                 }
             }
+        }
+
+        // Quantity-only records remain available before the first monetary
+        // posting. Never put an illustrative transaction into the ledger.
+        static void QuietDay(PairedLedger t,Action<int> journal,bool today)
+        {
+            if(t.Memos>0)
+            {
+                var rows=JournalRows.Memos(Book,v.From,v.To);
+                TableStrip();
+                TLabel(T("quietRecorded",t.Memos),TWidth,36);
+                ui.Last.text.name="CSA.Band";
+                End();
+                // The red book reads in time order. Keep the latest three runs.
+                for(int n=Math.Min(3,rows.Rows)-1;n>=0;n--)
+                {
+                    var group=rows.Newest(n);
+                    var entry=Book.Journal[group.First];
+                    bool grouped=group.Count>1;
+                    string label=Summary(entry), ids=VoucherId(group.First);
+                    if(grouped) ids+=" – "+VoucherId(group.Last);
+                    string detail=grouped?T("quietRun",group.Count):ItemNames.Details(entry.Item,Book,group.First);
+                    string status=Reconciliation.Pending(entry)?T("missingShort"):entry.Estimated?T("estShort"):
+                        grouped || entry.Kind==Kind.Gift || ZeroExit(entry)?T("freeShort"):"";
+                    var line=OpenRow(TWidth,44,()=>OpenMemo(group),label+"   "+ids+"\n"+detail,(n&1)==0);
+                    line.Cell(label,242,gap:0,bold:true,wrap:true);
+                    line.Cell(ItemNames.Brief(detail,28),268,gap:0,wrap:true);
+                    line.Cell(ids,215,gap:0);
+                    line.Cell(status,106,gap:0,ink:Reconciliation.Pending(entry)?Paper.Rust:Paper.Ink);
+                    line.Cell("›",75,true,Paper.Sea,gap:0,bold:true);
+                    line.Show();
+                }
+                Row();
+                Button(T("quietAll",t.Memos),()=>journal(Reconciliation.MemoOnly),286,height:38);
+                if(t.Pending>0)
+                    Button(T("missingShort")+"  "+t.Pending,()=>journal(Reconciliation.Unresolved),148);
+                if(t.Estimates>0)
+                    Button(T("estShort")+"  "+t.Estimates,()=>journal(Reconciliation.Estimated),148);
+                End();
+            }
+            else
+            {
+                Row(); Shade(true);
+                TLabel(T("quietStart"),TWidth,46,accent:true);
+                End();
+                Text(T("tExample"),TWidth);
+            }
+            Rule(TWidth,1);
+            RentReminder(today);
+            if(today) YesterdayRow("tDaily");
+            if(today && Period.Start(Book.Day,Period.Week)!=Book.Day && Sibling(-1)>0)
+                Button(T("weekActivity"),()=>ChangePeriod(Book.Day,Period.Week),215);
         }
 
         static void DailyT()
@@ -165,6 +217,10 @@ namespace ProbablyAccountant
             int selected=v.SingleAccount?v.Account+1:0;
             void JournalFor(int quality=0)=>Navigate("journal",x=>{x.Account=selected;x.Quality=quality;});
             if(v.To<Book.First) {Text(T("tOld"));return;}
+            var t=new PairedLedger(Book,v.From,v.To,account,v.Offset,SheetRows);
+            v.Offset=t.Page;
+            bool today=v.Span==1 && v.To==Book.Day;
+            bool quiet=t.Count==0 && v.From==v.To && !v.SingleAccount && (today || t.Memos>0);
             MoneyStrip(new ShopSummary(Book,v.From,v.To,r));
             Row();
             Choice(new[]{T("tGeneral")}.Concat(Accounts.Select(a=>T("a"+a))).ToArray(),selected,294,i=>{
@@ -173,12 +229,14 @@ namespace ProbablyAccountant
             Hint(T(account.HasValue?"tChoose":"tBalanceHint"));
             if(account.HasValue) Button(T("tGeneral"),()=>{v.SingleAccount=false;v.Offset=0;Refresh();},154);
             else Button(T("cashOnly"),CashT,154);
-            Compact(T("tHow"),272);
+            if(quiet) Button(T(v.ShowBalances?"quietHide":"quietShow"),()=>{
+                v.ShowBalances=!v.ShowBalances; Refresh();
+            },272,v.ShowBalances);
+            else Compact(T("tHow"),272);
             Button(T("navJournal"),()=>JournalFor(),168);
             End();
-            var t=new PairedLedger(Book,v.From,v.To,account,v.Offset,SheetRows);
-            v.Offset=t.Page;
             if(!t.Observed) {Text(T("tNoRecords"),TWidth,true);return;}
+            if(quiet && !v.ShowBalances) { QuietDay(t,JournalFor,today); return; }
 
             void Amounts(string label,decimal? amount,bool accent)
             {
@@ -214,7 +272,6 @@ namespace ProbablyAccountant
             End();
 
             Row();
-            bool quiet=t.Count==0 && v.Span==1 && v.To==Book.Day && !v.SingleAccount;
             if(t.Count==0 && v.Span==1 && Sibling(-1)>0 &&
                 (v.To!=Book.Day || Period.Start(Book.Day,Period.Week)!=Book.Day))
             {
@@ -266,9 +323,8 @@ namespace ProbablyAccountant
             if(!account.HasValue || account==A.Cash) Hint(net+"\n"+T(account.HasValue?"tDeltaHint":"tDifferenceTip"));
             else if(net.Length>11) Hint(net);
             End();
-            if(quiet) Text(T("tExample"),903);
-            RentReminder(quiet);
-            if(quiet) YesterdayRow("tDaily");
+            RentReminder(quiet && today);
+            if(quiet && today) YesterdayRow("tDaily");
         }
     }
 }

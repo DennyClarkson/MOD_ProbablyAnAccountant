@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -292,9 +293,21 @@ namespace ProbablyAccountant
             field.colors=tint;
         }
 
+        // The game renders on Unity's main thread. Reuse the buffers across
+        // subtrees but do not keep destroyed windows or inactive rows alive.
+        static readonly List<TextMeshProUGUI> labels=new List<TextMeshProUGUI>(128);
+        static readonly List<Selectable> controls=new List<Selectable>(64);
         internal static void Letter(Transform root,bool daily)
         {
-            foreach(var txt in root.GetComponentsInChildren<TextMeshProUGUI>(true))
+            root.GetComponentsInChildren(true,labels);
+            root.GetComponentsInChildren(true,controls);
+            try { ApplyInk(daily); }
+            finally { labels.Clear(); controls.Clear(); }
+        }
+
+        static void ApplyInk(bool daily)
+        {
+            foreach(var txt in labels)
             {
                 string name=txt.name;
                 if(name=="CSA.Cell" || name=="CSA.TNumber" || name=="CSA.Summary" || name=="CSA.Print") continue;
@@ -309,7 +322,7 @@ namespace ProbablyAccountant
                     name=="CSA.Figure"?ValueInk(txt.text,ink):ink;
                 Typeface(txt,name=="CSA.Figure");
             }
-            foreach(var field in root.GetComponentsInChildren<Selectable>(true))
+            foreach(var field in controls)
             {
                 if(field is Button btn && btn.name!="Date" && btn.name!="CSA.Record" &&
                     !btn.GetComponentInParent<TMP_Dropdown>(true) && !btn.GetComponentInParent<TMP_InputField>(true))
@@ -390,7 +403,7 @@ namespace ProbablyAccountant
             window.SetPosition(where);
         }
 
-        internal static void Apply(CustomUIWindow window,bool daily,bool reuse)
+        internal static void Apply(CustomUIWindow window,bool daily,bool reuse,Transform index)
         {
             var root=window.root;
             var frame=window.frame;
@@ -415,7 +428,13 @@ namespace ProbablyAccountant
                 var layout=content.GetComponent<LayoutGroup>();
                 if(layout) layout.padding=new RectOffset(246,30,15,38);
             }
-            Letter(content,daily);
+            // The persistent index styles its controls when the selection
+            // changes. Its parked row pool needs no inspection or repaint.
+            for(int i=0;i<content.childCount;i++)
+            {
+                var child=content.GetChild(i);
+                if(child!=index) Letter(child,daily);
+            }
         }
     }
 }

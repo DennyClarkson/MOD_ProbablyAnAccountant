@@ -14,6 +14,23 @@ namespace ProbablyAccountant
         internal static void Run()
         {
             // Same shape as an outing with two other noncash movements.
+            var trip=new Book("quiet",21);
+            trip.Opening(A.Cash,14);
+            trip.Close(21,14);
+            var first=trip.Journal.Count;
+            for(int i=0;i<6;i++) trip.Gift(trip.Id("scavenge"),new Part("pool/junk","junk"));
+            for(int i=0;i<5;i++) trip.Use(trip.Id("afterhours.abandon"),new Part("pool/junk","junk"),A.Loss);
+            var preview=JournalRows.Memos(trip,22,22);
+            var t=new PairedLedger(trip,22,22,null,0,5);
+            Check(t.Count==0 && t.Memos==11 && preview.Rows==2 && preview.Vouchers==t.Memos &&
+                preview.Newest(1).First==first && preview.Newest(1).Count==6 && preview.Newest(0).Count==5,
+                "quiet ledger preserves the original outing vouchers");
+            trip.Close(22,14);
+            trip.Gift(trip.Id("scavenge"),new Part("pool/junk","junk"));
+            Check(JournalRows.Memos(trip,22,22).Vouchers==11 && JournalRows.Memos(trip,23,23).Vouchers==1 &&
+                JournalRows.Memos(trip,21,21).Vouchers==0 && trip.Cash==14,
+                "closed preview excludes seals and future activity");
+
             var entries = new List<Entry>();
             Entry Add(Kind kind, string name, int day = 16)
             {

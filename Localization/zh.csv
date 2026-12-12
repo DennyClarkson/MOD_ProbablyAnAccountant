@@ -209,7 +209,7 @@ unknown,待核
 subtotal,所选科目合计
 periodStart,期初余额
 tAccountNote,按原分录先后排列。期初已含建账导入，点总 T 账查看完整借贷。
-apRatioIntro,点击比率名称展开解释。点击分子或分母查看本期相关科目。
+apRatioIntro,点一行查看含义，再点金额追到科目与原始记录。
 apCurrent,左列 · 本期第 {0}–{1} 天，已结 {2} 天
 apPrior,右列 · 前期第 {0}–{1} 天，已结 {2} 天
 apMean,平均余额取每日首尾余额的均值再按日平均。各项均按本期计算，未年化。
@@ -801,13 +801,13 @@ marginChange,差额 · 百分点
 readingChange,差额 · 本期减上期
 chartPair,本期 {0}　·　上期 {1}
 tGeneral,总 T 账
-tMemoFilter,无分录备查
-tMemoCount,其他记录  ·  {0} 笔
+tMemoFilter,无金额分录的记录
+tMemoCount,无金额分录  ·  {0} 笔
 tMemoHint,查看本期没有借贷分录的凭证，含赠品、科目内调拨和待核事项。
 tDifference,全期借贷差额
 tDifferenceTip,本期借贷差额自动计算。借贷相等时，来源不明的金额仍单独列示。
 tBalanceHint,各科目余额分别汇总在借方或贷方。期初导入和缺档重建的分录按实际入账日列示。
-tNoPosts,有交易后会自动记在这里。
+tNoPosts,本期还没有金额变动。
 tNoRecords,本期没有记录，无法确认余额。
 xFile,文件
 xWorking,选定期间，含未结凭证
@@ -1138,3 +1138,50 @@ priorWeekSummary,上周净利 {0}    ·    {1}
 chartDaily,每日一点
 chartSingle,只看本期
 chartForecastUnit,按周预测，基于所选截止日的日结数据。
+tNoAmount,物品等记录见下方。
+quietRun,共 {0} 笔
+quietStart,今天还没有金额变动。买卖完成后，借贷会自动记在这里。
+quietRecorded,已记下 {0} 笔，账面余额未变
+quietShow,看借贷余额
+quietHide,收起借贷余额
+quietAll,查看全部 {0} 笔记录
+apTap,指标  ·  点开看含义
+apUnequal,本期已结 {0} 天，上期已结 {1} 天。两列覆盖的时长不同。
+apDaysClosed,已结天数
+apLiquid,流动资产
+apFast,现金与应收款
+apCashNet,经营现金净流入
+apAvgStock,平均存货
+apAvgAssets,平均总资产
+apAvgEquity,平均业主权益
+apBills,应付款与应付租金
+apReadgrossMargin,每卖出 100，扣掉售出商品的成本后还剩 {0}。
+apReadoperatingMargin,每卖出 100，扣掉货物成本、房租等经营开销后还剩 {0}。
+apReadnetMargin,每卖出 100，算上其他收支和利息后净赚 {0}。
+apReadturnover,这段时间卖掉的货按成本算，相当于平均库存的 {0} 倍。
+apReadinventoryDays,照这段时间的销售速度，平均库存约够卖 {0} 天。
+apReadassetTurn,每占用 1 的资产，这段时间带来 {0} 的销售收入。
+apReadroa,平均每 100 的店铺资产，这段时间净赚 {0}。
+apReadroe,扣掉负债后，平均每 100 的净资产带来 {0} 净利润。
+apReadcurrentRatio,每 1 的应付账款和租金，对应 {0} 的流动资产，含存货和预付款。
+apReadquick,每 1 的应付账款和租金，对应 {0} 的现金与应收款。
+apReadleverage,期末每 100 的资产对应 {0} 的负债，包含应付款、应付租金和借款。
+apReadcashProfit,每净赚 1，经营活动实际净流入 {0} 现金。
+apLossGross,每卖出 100，售出商品的成本就比收入高 {0}。
+apLossOperating,每卖出 100，扣掉货物成本和经营开销后亏 {0}。
+apLossNet,每卖出 100，算上其他收支和利息后净亏 {0}。
+apLossAssets,平均每 100 的店铺资产，这段时间净亏 {0}。
+apLossEquity,扣掉负债后，平均每 100 的净资产对应 {0} 的亏损。
+apLossCash,每净赚 1，经营活动却净流出 {0} 现金。
+apUnitmultiple,{0} 倍
+apQuickShort,即使收回应收款，和账面应付相比还差 {0}。
+apQuickCovers,收回应收款后，扣掉账面应付可余 {0}。
+apQuickMatch,现金和应收款刚好等于账面应付。
+apQuickOnly,现有现金比账面应付少 {0}。
+apNoProfitRead,净利润没有超过零，无法计算每赚 1 对应的经营现金。
+apNoMarginRead,没有正数的卖货收入，无法按每卖出 100 来算。
+apNoDueRead,账面没有需要覆盖的应付款或应付租金。
+apNoCostRead,售出商品的成本缺少依据，不能当成免费取得。
+apNoTurnRead,库存周转算不出来，无法推算能卖几天。
+apNoTurnCost,没有正数的销售成本，无法按成本估算库存周转。
+apQuickCashLeft,现有现金扣掉账面应付还剩 {0}。

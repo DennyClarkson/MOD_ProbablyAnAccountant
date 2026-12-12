@@ -150,12 +150,18 @@ namespace ProbablyAccountant
             }
             var firstSession=new Book("opening-session",25);
             firstSession.Opening(A.Cash,250);
+            var outing=new Book("quantity-only",21);
+            outing.Opening(A.Cash,14);
+            outing.Close(21,14);
+            var junk=new Part("pool/junk","junk");
+            for(int i=0;i<6;i++) outing.Gift(outing.Id("scavenge"),junk);
+            for(int i=0;i<5;i++) outing.Use(outing.Id("afterhours.abandon"),junk,A.Loss);
             foreach(string lang in new[]{"English","简体中文"})
             {
-                void Start(Book opening,string section,int span,bool quote=false)
+                void Start(Book opening,string section,int span,bool quote=false,bool balances=false)
                 {
                     int day=opening.Day;
-                    var f=new View{Page=section,From=Period.Start(day,span),To=section=="overview"?day-1:day,Span=span,Compare=quote};
+                    var f=new View{Page=section,From=Period.Start(day,span),To=Live(section)?day:day-1,Span=span,Compare=quote,ShowBalances=balances};
                     special.Add(f,opening);
                     pages.Add((lang,f));
                 }
@@ -164,6 +170,9 @@ namespace ProbablyAccountant
                 Start(monday,"overview",7);
                 Start(monday,"overview",28,true);
                 Start(monday,"tDaily",1);
+                Start(outing,"tDaily",1);
+                Start(outing,"tDaily",1,balances:true);
+                Start(outing,"ratios",7);
                 Start(monday,"journal",1);
                 foreach(var key in Menu.Concat(new[]{"voucher","account","review"}))
                 {
@@ -198,6 +207,11 @@ namespace ProbablyAccountant
                 Add("overview",60,60,x=>x.Explain=true);
                 Add("preview",62,62);
                 Add("preview",57,62,x=>x.Explain=true);
+                Add("ratios",1,1,x=>x.Expanded=3);
+                Add("ratios",1,7,x=>x.Expanded=6);
+                Add("ratios",36,36,x=>{x.Expanded=11;x.Span=7;x.Full=true;});
+                Add("ratios",29,56,x=>{x.Expanded=-1;x.Advanced=true;});
+                Add("ratios",57,61,x=>{x.Expanded=9;x.Span=7;x.Full=true;});
                 Add("tDaily",62,62,x=>x.Bookmarks=true);
                 Add("tDaily",57,62,x=>{x.Span=28;x.Dates=true;x.Advanced=true;});
                 Add("journal",1,57,x=>x.Quality=Reconciliation.Unresolved);
@@ -501,6 +515,47 @@ namespace ProbablyAccountant
                     Emit(at+" date lost across chart changes");
             }
 
+            void CheckRatios(RectTransform page,string at)
+            {
+                if(r==null || r.Days==0) return;
+                var rows=page.GetComponentsInChildren<Button>(false).Where(b=>b.name=="CSA.Record").ToArray();
+                var ratios=r.Ratios().ToArray();
+                if(rows.Length!=ratios.Length) { Emit(at+" ratio count");return; }
+                void Check(int which)
+                {
+                    var labels=page.GetComponentsInChildren<TextMeshProUGUI>(false).ToArray();
+                    for(int i=0;i<rows.Length;i++)
+                    {
+                        var cells=rows[i].GetComponentsInChildren<TextMeshProUGUI>(false);
+                        var metric=ratios[i];
+                        if(cells.Length<2 || cells[0].text!=(i==which?"−  ":"+  ")+T("apName"+metric.Key) ||
+                            cells[1].text!=RatioValue(metric)) Emit(at+" incorrect row "+metric.Key);
+                    }
+                    if(v.Expanded!=which) Emit(at+" lost selection");
+                    if(which<0) return;
+                    var selected=ratios[which];
+                    if(!labels.Any(t=>t.text==RatioMeaning(r,selected))) Emit(at+" missing meaning "+selected.Key);
+                    foreach(bool top in new[]{true,false})
+                    {
+                        string title=RatioBasis(selected.Key,top).Label+"   ";
+                        var input=labels.FirstOrDefault(t=>t.text.StartsWith(title,StringComparison.Ordinal) && t.text.EndsWith("›",StringComparison.Ordinal));
+                        if(!input || !input.GetComponentInParent<Button>()) { Emit(at+" missing source "+title);continue; }
+                        var box=input.rectTransform;
+                        var edge=scroll.viewport.InverseTransformPoint(box.TransformPoint(new Vector3(0,box.rect.yMin,0)));
+                        if(edge.y<scroll.viewport.rect.yMin-2) Emit(at+" clipped source "+selected.Key);
+                    }
+                }
+                Check(v.Expanded);
+                if(v.Expanded>=0) return;
+                foreach(var i in new[]{0,9,11,4,4,11,11})
+                {
+                    int target=v.Expanded==i?-1:i;
+                    rows[i].onClick.Invoke();
+                    Canvas.ForceUpdateCanvases();
+                    Check(target);
+                }
+            }
+
             void Advance()
             {
                 try
@@ -523,6 +578,16 @@ namespace ProbablyAccountant
                     var page=ui.Handle.ContentRoot;
                     var at=(Language=="English"?"en":"zh")+"/"+v.Page;
                     if(shell!=ui.Handle || sameIndex && indexLeaf!=section) Emit(at+" replaced window or index");
+                    for(int i=0;i<sections.Length;i++)
+                    {
+                        var tab=sections[i];
+                        bool selected=tab.name=="CSA.Chosen";
+                        var ink=tab.GetComponentInChildren<TextMeshProUGUI>(true);
+                        if(!ink || ink.color!=(Color)(selected?Paper.Cream:Paper.Ink) ||
+                            selected && tab.colors.normalColor!=(Color)(i<4?Paper.Rust:Paper.Sea) ||
+                            tab.gameObject.activeSelf!=(v.Advanced || i<AdvancedStart || i>=SettingsIndex))
+                            Emit(at+" stale index "+Menu[i]);
+                    }
                     var covers=indexLeaf.GetComponentsInChildren<Image>(false).Where(i=>i.name=="CSA.Cover").ToArray();
                     if(covers.Length!=2 || covers.Any(i=>!i.sprite || i.raycastTarget || i.rectTransform.rect.width<28) ||
                         covers[0].sprite==covers[1].sprite) Emit(at+" missing or interactive book emblem");
@@ -543,9 +608,27 @@ namespace ProbablyAccountant
                     if(fixture!=test)
                     {
                         var copy=page.GetComponentsInChildren<TextMeshProUGUI>(false).Select(label=>label.text).ToArray();
-                        if(v.Span==1)
+                        if(v.Page=="ratios")
                         {
-                            if(!copy.Contains(T("openingYesterday",28))) Emit(at+" missing yesterday strip");
+                            if(!copy.Contains(T("apWhynoDays")) || copy.Any(c=>c==T("apUnitpct","0")))
+                                Emit(at+" missing period treated as zero");
+                        }
+                        else if(v.Span==1)
+                        {
+                            if(!copy.Contains(T("openingYesterday",fixture.Day-1))) Emit(at+" missing yesterday strip");
+                            if(fixture==outing)
+                            {
+                                if(v.ShowBalances)
+                                {
+                                    if(!copy.Contains(T("quietHide")) || !copy.Contains(T("tMemoCount",11)) ||
+                                        !copy.Contains(T("allOpening"))) Emit(at+" missing full balance");
+                                }
+                                else if(!copy.Contains(T("quietRecorded",11)) || !copy.Contains(T("quietRun",6)) ||
+                                    !copy.Contains(T("quietRun",5)) || copy.Contains(T("allOpening")) ||
+                                    copy.Contains(T("quietStart"))) Emit(at+" incomplete outing");
+                            }
+                            else if(v.Page=="tDaily" && (!copy.Contains(T("quietStart")) ||
+                                copy.Contains(T("allOpening")))) Emit(at+" missing morning guide");
                         }
                         else if(v.Page!="preview" || v.To!=fixture.Day || !copy.Contains(T("openingToday",fixture.Day)) ||
                             !copy.Contains(T(fixture==firstSession?"openingGuide":v.Span==7?"openingWeek":"openingMonth")) ||
@@ -624,6 +707,7 @@ namespace ProbablyAccountant
                                 if(left.x<root.rect.xMin+12 || right.x>root.rect.xMax-15)
                                     Emit(at+" out="+key+" x="+(int)left.x+".."+(int)right.x);
                             }
+                            if(v.Page=="ratios") CheckRatios(scroll.content,at);
                             if(v.Page=="charts") CheckChartOptions(scroll.content,at);
                             if(v.Page=="tDaily") CheckTurns(page,at);
                             if(v.Page=="lots" || v.Page=="journal" && v.Selected<0 || v.Page=="memoGroup")

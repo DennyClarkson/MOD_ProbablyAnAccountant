@@ -64,6 +64,18 @@ namespace ProbablyAccountant
             Rows = Vouchers - hidden;
         }
 
+        // The quiet-day preview uses the same memo definition and runs
+        // as the journal, including gaps left by policy and close records.
+        internal static JournalRows Memos(Book book,int from,int to)
+        {
+            int lo=book.FirstIndex(from);
+            int hi=to>=book.Day?book.Journal.Count:book.FirstIndex(to+1);
+            var matches=new List<int>();
+            for(int i=lo;i<hi;i++)
+                if(PairedLedger.Memo(book.Journal[i])) matches.Add(i);
+            return new JournalRows(book.Journal,lo,hi,matches);
+        }
+
         internal Range Newest(int position)
         {
             if (position < 0 || position >= Rows) throw new ArgumentOutOfRangeException(nameof(position));

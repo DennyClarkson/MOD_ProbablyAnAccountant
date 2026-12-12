@@ -209,7 +209,7 @@ unknown,Unverified
 subtotal,Selected accounts
 periodStart,Opening balances
 tAccountNote,Rows follow posting order. Opening includes imports. Select General T-account for both sides.
-apRatioIntro,Select a ratio for its meaning. Select either input for current-period accounts.
+apRatioIntro,Select a row for an explanation, then an amount to trace its source.
 apCurrent,Left · Days {0}–{1} · Days closed {2}
 apPrior,Right · Days {0}–{1} · Days closed {2}
 apMean,Averages use each day's opening and closing balances with equal weight per day. Returns cover this period only.
@@ -801,13 +801,13 @@ marginChange,Change · percentage points
 readingChange,Current less prior
 chartPair,Current {0} · Prior {1}
 tGeneral,General T-account
-tMemoFilter,No posting
-tMemoCount,Other records  ·  {0}
+tMemoFilter,Records without postings
+tMemoCount,Without postings  ·  {0}
 tMemoHint,View vouchers without debit or credit lines, including gifts, internal transfers and pending items.
 tDifference,Period difference
 tDifferenceTip,Automatic debit minus credit check. Unresolved sources are shown separately even when the books balance.
 tBalanceHint,Balances are summed by debit or credit side across accounts. Opening and restart entries appear on their posting dates.
-tNoPosts,Entries appear here automatically.
+tNoPosts,No posted amounts this period.
 tNoRecords,No records for this period. Balances are unavailable.
 xFile,File
 xWorking,Selected days including open entries
@@ -1138,3 +1138,50 @@ priorWeekSummary,Last week net {0}    ·    {1}
 chartDaily,Plot days
 chartSingle,This period
 chartForecastUnit,Weekly forecast based on the selected closing date.
+tNoAmount,See other records below.
+quietRun,{0} records
+quietStart,No money entries yet today. Trades appear here automatically.
+quietRecorded,{0} records · Account balances unchanged
+quietShow,Show balances
+quietHide,Hide balances
+quietAll,See all records  ·  {0}
+apTap,Measure  ·  tap to explain
+apUnequal,The two columns cover different lengths of time ({0} and {1} closed days).
+apDaysClosed,Days closed
+apLiquid,Current assets
+apFast,Cash + receivables
+apCashNet,Net operating cash
+apAvgStock,Average inventory
+apAvgAssets,Average assets
+apAvgEquity,Average equity
+apBills,Bills + rent due
+apReadgrossMargin,For every 100 in sales, {0} remains after the cost of goods sold.
+apReadoperatingMargin,Every 100 in sales leaves {0} after stock costs, rent and other operating costs.
+apReadnetMargin,Every 100 in sales produces {0} in net income, including other income and interest.
+apReadturnover,Goods sold at cost amounted to {0} times the average value of stock on hand.
+apReadinventoryDays,At this pace, average stock would last about {0} game days.
+apReadassetTurn,Each unit of average assets generated {0} in sales over this period.
+apReadroa,The shop earned {0} per 100 of average assets this period.
+apReadroe,The shop earned {0} per 100 of average equity this period.
+apReadcurrentRatio,Each 1 owed is backed by {0} in current assets, including stock and prepayments.
+apReadquick,Each 1 owed is backed by {0} in cash and receivables.
+apReadleverage,For every 100 of assets at the end, {0} is owed in bills, rent and loans.
+apReadcashProfit,For every 1 of profit, operations brought in {0} in net cash.
+apLossGross,The goods cost {0} more than you took in for every 100 in sales.
+apLossOperating,The shop lost {0} per 100 in sales after stock and operating costs.
+apLossNet,The shop lost {0} per 100 in sales, including other income and interest.
+apLossAssets,The shop lost {0} per 100 of average assets this period.
+apLossEquity,The shop lost {0} per 100 of average equity this period.
+apLossCash,For every 1 of profit, operations used {0} in net cash.
+apUnitmultiple,{0}×
+apQuickShort,Even if all receivables are collected, the shortfall is {0}.
+apQuickCovers,After collecting receivables and paying those bills, {0} would remain.
+apQuickMatch,Cash and receivables equal the amount due.
+apQuickOnly,Cash falls short of the amount due by {0}.
+apNoProfitRead,Net income is zero or negative. Cash per unit of profit would be misleading.
+apNoMarginRead,There were no positive net sales for this period, so there is no margin per 100.
+apNoDueRead,There are no bills or accrued rent to cover at the end of the period.
+apNoCostRead,The cost of goods sold is missing. Treating it as zero would overstate profits.
+apNoTurnRead,There is no usable turnover figure to estimate how long stock will last.
+apNoTurnCost,With no positive cost of sales, stock turnover cannot be estimated at cost.
+apQuickCashLeft,Cash would cover the amount due with {0} left.
