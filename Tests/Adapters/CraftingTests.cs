@@ -309,6 +309,7 @@ namespace ProbablyAccountant
 
         static void CraftingReplay()
         {
+            EnergyValueReplay();
             PrinterCosts();
             PrintInterruptions();
             RecipeCosts();

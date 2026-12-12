@@ -79,13 +79,23 @@ namespace ProbablyAccountant
             && !CurrentConverterHelper.IsCurrentConverter(item) && !HypertechBatteryHelper.IsHypertechBattery(item)
             ? Math.Max(0, item.ReadTagInt(PowerHelper.POWER_SOURCE_ITEM_ENERGY)) : 0;
 
-        static decimal StoredValue(GameItem item) => Charge(item) == 0 ? 0 :
-            Math.Max(0m, PowerHelper.GetPowerSourceItemValue(item) - (decimal)item.unitBaseValue);
+        static decimal? StoredValue(GameItem item)
+        {
+            if (Charge(item) == 0) return null;
+            decimal value = PowerHelper.GetPowerSourceItemValue(item) - (decimal)item.unitBaseValue;
+            return value < 0 ? (decimal?)null : value;
+        }
 
-        static decimal BodyValue(GameItem item) => Math.Max(0m, Base(item) - StoredValue(item));
-        static Part Energy(GameItem item, decimal qty) =>
-            new Part("power/" + Key(item), item.identifier, qty,
-                Math.Max(1m, StoredValue(item)) / Math.Max(1, Charge(item)), A.Energy);
+        static decimal BodyValue(GameItem item) => Math.Max(0m, Base(item) - StoredValue(item).GetValueOrDefault());
+        static Part Energy(GameItem item, decimal qty)
+        {
+            // A disposable cell with 1–3 units left has a measured BASE of
+            // zero. Keep the minimum weight only for dividing a known total.
+            decimal? stored = StoredValue(item);
+            int units = Math.Max(1, Charge(item));
+            return new Part("power/" + Key(item), item.identifier, qty,
+                Math.Max(1m, stored.GetValueOrDefault()) / units, A.Energy, stored / units);
+        }
 
         internal static IEnumerable<Part> Components(GameItem item)
         {
@@ -145,6 +155,16 @@ namespace ProbablyAccountant
             // the whole purchase price. Neither is a reliable single-item cost.
             if (part.Qty != 1 || Stackable(item) || item.FindAllChildItems().Count != 0
                 || !item.IsTag("BOUGHT_PRICE_TAG")) return 0;
+            // A price tag survives filling, fermentation and partial use.
+            // It can no longer establish the cost of the current contents.
+            if (item.IsTag(WineHelper.WINE_CONTAINER_TAG) &&
+                (!item.IsTag(WineHelper.WINE_CONTAINER_STATE) || item.ReadTagInt(WineHelper.WINE_CONTAINER_STATE) != 0 ||
+                    WaterHelper.GetCurrentCapacityUL(item) > 0)) return 0;
+            if (item.IsTag(UseCountHelper.USE_COUNT_ITEM_TAG) && part.Account != A.Equipment &&
+                (!item.IsTag(UseCountHelper.CURRENT_USE_COUNT_INT) || !item.IsTag(UseCountHelper.MAX_USE_COUNT_INT) ||
+                    item.ReadTagInt(UseCountHelper.MAX_USE_COUNT_INT) <= 0 ||
+                    item.ReadTagInt(UseCountHelper.CURRENT_USE_COUNT_INT) != item.ReadTagInt(UseCountHelper.MAX_USE_COUNT_INT)))
+                return 0;
             return Math.Max(0, item.ReadTagInt("BOUGHT_PRICE_TAG"));
         }
 
@@ -167,7 +187,7 @@ namespace ProbablyAccountant
                 else b.Issue(b.Id("mortgage.terms"));
             }
             if (stats != null && stats.georgioLent > stats.georgioPaidBack)
-                b.Opening(A.Receivable, stats.georgioLent - stats.georgioPaidBack);
+                b.OpenGeorgioLoan((decimal)stats.georgioLent - stats.georgioPaidBack);
             foreach (var item in Stock())
             {
                 var part = Describe(item);
@@ -177,10 +197,24 @@ namespace ProbablyAccountant
                 int charge = Charge(item);
                 if (charge > 0)
                 {
-                    decimal energy = Math.Max(1m, StoredValue(item));
-                    decimal share = decimal.Round(value * energy / (energy + Math.Max(1m, BodyValue(item))), 2);
-                    b.Import(Energy(item, charge), value > 0 ? share : (decimal?)null);
-                    b.Import(part, value > 0 ? value - share : (decimal?)null);
+                    var power = Energy(item, charge);
+                    decimal? stored = StoredValue(item);
+                    if (actual)
+                    {
+                        decimal energy = Math.Max(1m, stored.GetValueOrDefault());
+                        decimal share = decimal.Round(value * energy / (energy + Math.Max(1m, BodyValue(item))), 2);
+                        b.Import(power, share);
+                        b.Import(part, value - share);
+                    }
+                    else
+                    {
+                        // With no transaction total, use only the components
+                        // that the game's own BASE actually contains.
+                        if (stored > value) stored = null;
+                        decimal body = value - stored.GetValueOrDefault();
+                        b.Import(power, stored);
+                        b.Import(part, body > 0 ? body : (decimal?)null);
+                    }
                 }
                 else b.Import(part, value > 0 ? value : (decimal?)null, !actual);
                 if (item.IsTag("VENDING_CASH") && item.ReadTagInt("VENDING_CASH") > 0)
@@ -242,6 +276,7 @@ namespace ProbablyAccountant
             {
                 var key = pair.Key;
                 var part = Describe(pair.Value[0]);
+                if (pair.Value.Count == 1) Fermentation.Review(b, pair.Value[0], part);
                 decimal qty = pair.Value.Sum(Quantity);
                 counts[key] = qty;
                 decimal charge = pair.Value.Sum(i => (decimal)Charge(i));
@@ -728,7 +763,7 @@ namespace ProbablyAccountant
         static class Advance
         {
             static void Postfix(int __0) => Observe("advance", b =>
-                b.Post(b.Id("Georgio.loan"), A.Receivable, A.Cash, __0, Flow.Investing));
+                b.AdvanceGeorgioLoan(__0, PlayerStore.Instance.runStats.georgioLent));
         }
 
         [HarmonyPatch(typeof(RunStats), nameof(RunStats.OnGeorgioPayback))]
@@ -736,9 +771,8 @@ namespace ProbablyAccountant
         {
             static void Postfix(int __0) => Observe("payback", b =>
             {
-                decimal repaid = Math.Min(__0, PlayerStore.Instance.runStats.georgioLent);
-                if (repaid > 0) b.Post(b.Id("Georgio.principal"), A.Cash, A.Receivable, repaid, Flow.Investing);
-                if (__0 > repaid) b.Post(b.Id("Georgio.return"), A.Cash, A.Other, __0 - repaid, Flow.Investing);
+                var stats = PlayerStore.Instance.runStats;
+                b.CollectGeorgioLoan(__0, stats.georgioLent, stats.georgioPaidBack);
             });
         }
     }

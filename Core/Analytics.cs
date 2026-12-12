@@ -14,11 +14,11 @@ namespace ProbablyAccountant
     // while cash and debt are measured at the supplied, possibly mid-week cutoff.
     internal sealed class Dcf
     {
-        internal const int CurrentModel = 2;
+        internal const int CurrentModel = 3;
         public string Reason = "";
         public decimal? Equity;
         public int From, To;
-        public decimal WeeklyRate, ExcessCash, Debt, SensitivityUp, SensitivityDown;
+        public decimal WeeklyRate, ExcessCash, NonOperating, Debt, SensitivityUp, SensitivityDown;
         public Case[] Cases = Array.Empty<Case>();
 
         public static Dcf Evaluate(Book book, int cutoff, decimal monthlyRate) =>
@@ -62,13 +62,13 @@ namespace ProbablyAccountant
             {
                 int start = From + i * Period.Week;
                 var w = new Report(book, start, start + Period.Week - 1, model);
-                if (!w.Complete || !w.Verified ||
-                    w.EBIT + w.NonCash - w.WorkingChange - w.Capex != w.Free)
+                if (!w.Complete || !w.Verified || w.BridgeCheck != 0)
                 { Reason = "dcfGap"; return; }
                 weeks.Add(w);
             }
             var current = cutoff == To ? weeks[n - 1] : new Report(book, To + 1, cutoff, model);
-            if (!current.Complete || !current.Verified) { Reason = "dcfGap"; return; }
+            if (!current.Complete || !current.Verified || model >= 3 && current.BridgeCheck != 0)
+            { Reason = "dcfGap"; return; }
 
             decimal sales = weeks.Sum(w => w.Revenue);
             if (sales <= 0 || weeks.Sum(w => w.Free) <= 0) { Reason = "dcfUnstable"; return; }
@@ -77,6 +77,8 @@ namespace ProbablyAccountant
             decimal weeklySales = sales / n;
             decimal trend = (weeks[n - 1].Revenue - weeks[0].Revenue) / weeklySales / (n - 1);
             trend = Math.Max(-.03m, Math.Min(.03m, trend));
+            // Realised rewards change cash, but are not recurring sales or
+            // a reason to raise the forecast operating margin.
             decimal margin = weeks.Sum(w => w.EBIT) / sales;
             // Only paid capex. Never manufacture a replacement schedule or
             // extrapolate temporary liquidations into perpetual inflows.
@@ -91,7 +93,12 @@ namespace ProbablyAccountant
                 .Where(line => line.Credit == A.Cash && line.Flow == Flow.Operating)
                 .Sum(line => line.Amount) / n;
             ExcessCash = Math.Max(0, current.Cash - reserve);
+            // Principal is carried at face value. Do not capitalise future
+            // returns, vending receivables, or ambiguous legacy opening amounts.
+            if (model >= 3 && current.End[A.Receivable] > 0)
+                NonOperating = Math.Min(current.End[A.Receivable], book.GeorgioPrincipal(cutoff));
             Debt = current.Debt;
+            decimal OwnerValue(decimal enterprise) => enterprise + ExcessCash + NonOperating - Debt;
             Cases = new Case[3];
             for (int k = -1; k <= 1; k++)
             {
@@ -106,13 +113,13 @@ namespace ProbablyAccountant
                     c.Forecast[i] = revenue * (c.Margin - c.Reinvestment);
                 }
                 c.Enterprise = PresentValue(c.Forecast, WeeklyRate, out c.TerminalShare);
-                c.Equity = c.Enterprise + ExcessCash - Debt;
+                c.Equity = OwnerValue(c.Enterprise);
                 Cases[k + 1] = c;
             }
             Equity = Cases[1].Equity;
             // A relative 10% shock to the monthly rate, with the same baseline cash flows.
-            SensitivityUp = PresentValue(Cases[1].Forecast, Weekly(monthlyRate * 1.1m), out _) + ExcessCash - Debt;
-            SensitivityDown = PresentValue(Cases[1].Forecast, Weekly(monthlyRate * .9m), out _) + ExcessCash - Debt;
+            SensitivityUp = OwnerValue(PresentValue(Cases[1].Forecast, Weekly(monthlyRate * 1.1m), out _));
+            SensitivityDown = OwnerValue(PresentValue(Cases[1].Forecast, Weekly(monthlyRate * .9m), out _));
         }
 
         static decimal PresentValue(decimal[] forecast, decimal rate, out decimal terminalShare)

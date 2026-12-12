@@ -31,6 +31,7 @@ namespace ProbablyAccountant
         public decimal MonthlyRate;
         public Totals Opening, Debit=new Totals(), Credit=new Totals(), End, Activity=new Totals();
         public decimal Operating, Investing, Financing, Unknown, Capex, Production, Power, NonCash, WorkingChange;
+        public decimal OperatingOther;
         public decimal MeanInventory, MeanAssets, MeanEquity;
         public decimal Cash=>End[A.Cash];
         public decimal Debt=>-End[A.Debt];
@@ -51,7 +52,17 @@ namespace ProbablyAccountant
         public decimal CashCheck=>Cash-Opening[A.Cash]-Operating-Investing-Financing;
         public decimal PositionCheck=>Assets-Equity-Liabilities;
         public decimal EquityCheck=>Equity-Opening.Equity-Profit+Activity[A.Capital]+Activity[A.Draw];
-        public decimal BridgeCheck=>Free-(EBIT+NonCash-WorkingChange-Capex);
+        public decimal BridgeCheck=>Free-(EBIT+OperatingOther+NonCash-WorkingChange-Capex);
+        internal static bool ActivityEntry(Entry e) =>
+            e.Kind!=Kind.Transfer && e.Kind!=Kind.Opening && e.Kind!=Kind.Gap;
+        internal static bool InFlow(Book book,Entry e,Flow flow,bool includeToday=false) =>
+            ActivityEntry(e) && (includeToday && e.Day==book.Day || book.IsClosed(e.Day)) &&
+            e.Lines.Any(l=>l.Flow==flow);
+        // Opening lines on the first observed day can be intermixed with
+        // import warnings. Never include activity later on that same day.
+        internal int OpeningLimit(Book book) => Math.Min(FirstPosting,book.Journal.Count);
+        static bool WorkingAccount(A a) => a==A.Raw || a==A.Goods || a==A.Energy || a==A.Wip ||
+            a==A.Prepaid || a==A.Receivable || a==A.Payable || a==A.RentDue;
         public static Report WeekToDate(Book b) => new Report(b,Period.Start(b.Day,Period.Week),b.Day-1);
         public Report(Book b,int from,int to) : this(b,from,to,Dcf.CurrentModel) { }
         internal Report(Book b,int from,int to,int model)
@@ -109,7 +120,7 @@ namespace ProbablyAccountant
                     Credit[l.Credit]+=l.Amount;
                     // A gap reverses the entire working book, including a possible
                     // open tail. Keep both halves for trial balance only.
-                    if(!closed || e.Kind==Kind.Transfer || e.Kind==Kind.Opening || e.Kind==Kind.Gap) continue;
+                    if(!closed || !ActivityEntry(e)) continue;
                     Activity.Apply(l);
                     decimal cash=l.Delta(A.Cash);
                     switch(l.Flow)
@@ -124,8 +135,20 @@ namespace ProbablyAccountant
                         case Flow.Financing: Financing+=cash; break;
                         case Flow.Unclassified: Unknown+=cash; break;
                     }
-                    if(l.Debit==A.Wip && !e.Id.StartsWith("barter.",StringComparison.Ordinal)) Production+=l.Amount;
-                    if(e.Kind==Kind.Power || l.Credit==A.Energy && (l.Debit==A.Wip || l.Debit==A.Expense)) Power+=l.Amount;
+                    // Prize receipts and rewards may be operating cash but are
+                    // excluded from EBIT. Ticket cost is an operating use of
+                    // inventory. Loan interest received and equipment disposal
+                    // gains have investing cash legs and must stay outside.
+                    if(model>=3 && (l.Debit==A.Other || l.Credit==A.Other) &&
+                        (l.Flow==Flow.Operating || l.Flow==Flow.None &&
+                        (WorkingAccount(l.Debit) || WorkingAccount(l.Credit))))
+                        OperatingOther-=l.Delta(A.Other);
+                    if(!e.Id.StartsWith("barter.",StringComparison.Ordinal))
+                    {
+                        if(l.Debit==A.Wip) Production+=l.Amount;
+                        if(e.Kind==Kind.Power || l.Credit==A.Energy && (l.Debit==A.Wip || l.Debit==A.Expense))
+                            Power+=l.Amount;
+                    }
                     // Capitalised depreciation enters inventory, while expensed
                     // depreciation and impairment need a non-cash add-back.
                     if(e.Kind==Kind.Impairment || l.Credit==A.Accum && l.Debit==A.Depreciation)

@@ -64,9 +64,12 @@ namespace ProbablyAccountant
                 Button(label,()=>Navigate("voucher",x=>x.Selected=i),432);
                 End();
             }
-            if(v.From>Book.First) Button(T("periodStart"),()=>Navigate("journal",x=>{
-                x.From=Book.First;x.To=r.From-1;x.Account=Array.IndexOf(Accounts,a)+1;x.Span=x.To-x.From+1;
-            }),176);
+            int limit=r.OpeningLimit(Book);
+            if(limit>0) Button(T("periodStart"),()=>Navigate("journal",x=>{
+                x.From=Book.First; x.To=Book.Journal[limit-1].Day;
+                x.Account=Array.IndexOf(Accounts,a)+1;x.Span=x.To-x.From+1;
+                x.Until=limit; x.SealedOnly=true;
+            }),225);
         }
         static int row;
         static void Shade(bool total)
@@ -86,7 +89,7 @@ namespace ProbablyAccountant
         {
             void Detail(Report p)
             {
-                if(flow.HasValue) Navigate("journal",x=>{x.From=p.From;x.To=p.To;x.CashFlow=flow;x.Span=p.Expected;});
+                if(flow.HasValue) FlowJournal(p,flow.Value);
                 else Focus(accounts,p);
             }
             Row();
@@ -170,13 +173,14 @@ namespace ProbablyAccountant
             if(sheet!=3) return;
             Heading("equity");
             Value("equityCheck",p=>p.EquityCheck,Rights);
-            Value("net",p=>p.Profit,ProbablyAccountant.Book.Income);
+            Value("ebit",p=>p.EBIT,Operations);
+            Value("operatingOther",p=>p.OperatingOther,new[]{A.Other});
             Value("noncash",p=>p.NonCash,new[]{A.Depreciation,A.Loss});
-            Value("working",p=>p.WorkingChange,StockAccounts.Concat(new[]{A.Receivable,A.Prepaid,A.Payable,A.RentDue}).ToArray());
-            Value("otherBridge",p=>p.Operating-p.Profit-p.NonCash+p.WorkingChange,Accounts);
+            Value("working",p=>-p.WorkingChange,StockAccounts.Concat(new[]{A.Receivable,A.Prepaid,A.Payable,A.RentDue}).ToArray());
+            Value("paidInterest",p=>-p.Interest,new[]{A.Interest});
             Value("fOperating",p=>p.Operating,cash,Flow.Operating);
-            Value("aInterest",p=>p.Interest,new[]{A.Interest});
-            Value("capex",p=>p.Capex,new[]{A.Equipment,A.Shop});
+            Value("addInterest",p=>p.Interest,new[]{A.Interest});
+            Value("capex",p=>-p.Capex,new[]{A.Equipment,A.Shop});
             Value("fcff",p=>p.Free,Accounts);
             Value("bridge",p=>p.BridgeCheck,Accounts);
         }

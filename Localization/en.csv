@@ -24,7 +24,7 @@ chartWeekly,Weekly
 chartCompare,Compare prior period
 chartPrior,Prior · {0}
 chartPair,Days {0}–{1} · Prior days {2}–{3}
-chartNoPrior,Prior period predates this run
+chartNoPrior,No prior records in range
 chartDay,Day {0}
 chartSpan,Days {0}–{1}
 chartFuture,Week +{0}
@@ -55,8 +55,8 @@ chartProjection,Through day {0} · Projected weekly FCFF · Monthly rate {1}%
 chartDown,Conservative
 chartBase,Base
 chartUp,Optimistic
-chartHint,Hover for values and events. Click for the period's last day. Gaps indicate missing or inapplicable values.
-chartForecastHint,Dashed lines show projections. Click a week for scenario estimates.
+chartHint,Hover for values and events. Select a date to inspect its close. Gaps mean missing or inapplicable data.
+chartForecastHint,Dashed lines show projections. Hover to preview and click a week to keep its estimates.
 aCash,Cash
 aRaw,Materials
 aWip,Work in progress
@@ -178,10 +178,10 @@ discrepancy,Cash discrepancy
 equityCheck,Equity discrepancy
 positionCheck,Assets less liabilities and equity
 noncash,Non-cash adjustments
-working,Increase in operating working capital
+working,Cash effect of working capital
 bridge,FCFF discrepancy
 otherBridge,Other differences between profit and cash
-capex,Cash capital expenditures
+capex,Cash effect of capital spending
 paid,Cash out
 received,Cash in
 fcff,Free cash flow to firm
@@ -493,3 +493,70 @@ txnWineFinish,Wine ready
 txnWineCheck,Check bottle cost
 txnWineLoss,Wine discarded
 lotTape,Tape {0}
+review,Reconciliation
+chartNoValue,No applicable values
+chartOffset,Vertical scale shows changes from {0}
+operatingOther,Other operating gains and losses
+paidInterest,Less finance costs
+rewardModel,Model 3 reconciles rewards and net prize proceeds to operating cash. One-off rewards do not raise forecast margins.
+historicCheck,This valuation uses its original model. Review the same vouchers under current rules without changing the saved result.
+reviewDcf,Review valuation days {0}–{1}
+daysMissing,Closed {0}/{1} days · gaps
+weekProgress,Week so far  {0}/{1} days
+monthProgress,Month so far  {0}/{1} days
+closedOne,1 day closed
+coverageGap,Missing days
+openChecks,Inspect differences and trace flagged entries and estimates.
+reviewClear,Book balances agree
+reviewWhy,Items to review
+reviewBooks,See statements
+reviewGap,The first gap is {0}. Results for those days are incomplete.
+reviewSuspense,Suspense balance {0}. Debit is positive and credit is negative.
+reviewCarried,Day {0} closed with unresolved costs or balances. Earlier activity may be involved.
+reviewEarlier,Check earlier unresolved entries
+reviewIssues,Pending  {0}
+reviewEstimates,Estimates  {0}
+reviewCorrections,Corrections  {0}
+reviewFlags,Counts use original voucher flags. Groups may overlap. Day closes are excluded.
+reviewOlderEst,Trace prior estimates
+reviewLatest,Recent items to check
+reviewExact,All four checks balance. Estimated amounts retain their voucher flags.
+explainGap,History was interrupted. Missing trades were not recreated.
+explainSeal,A cost or balance was unresolved at close.
+explainCash,Cash differed from the book. The residual is unclassified.
+explainBase,Cost is uncertain. Available BASE values are estimates.
+explainStock,Counted stock differed from recorded lots.
+explainInput,Inputs or delivery are uncertain. Check known costs.
+explainOpening,Opening cost was unavailable.
+explainOther,Cash or goods could not be matched to the full event.
+giftNote,Free receipt. Only quantities change. No income or cash is posted.
+gapNote,These entries reset opening balances and do not affect operating cash flow.
+correctionNote,Matched to opening stock. Select the original audit vouchers below.
+resultsCount,{0} results
+invalidDay,Choose a day from 1 to {0}.
+everyDate,All dates
+clearFilter,Clear filters
+anyAccount,All accounts
+anyKind,All events
+anyQuality,All statuses
+anyFlow,All flows & noncash
+corrections,Corrections
+entrySummary,Description
+quality,Status
+freeShort,Zero cost
+closedShort,Closed
+matchesTotal,Total across {0} lots
+knownOnly,Known only
+addInterest,Add back interest expense
+lotQuery,Item, lot ID or account
+tDayError,Choose a day from 1 to {0}.
+sourceLimit,Opening sources through {0}. Clear filters for the full journal and daily export.
+exactLot,Exact lot  ·  {0}
+allClosed,All closed days
+evidence,Ratio details
+evidenceFor,{0}  ·  Daily average {1}
+dailyMean,Daily mean
+evidenceDays,Closed {0} of {1} days. Select a voucher for its closing record.
+txnGeorgioOpening,Opening · Georgio loan principal
+apBridgeLoan,Enterprise {0} + excess cash {1} + loan principal {2} − debt {3} = base equity {4}
+apLoan,All cases add identifiable Georgio principal at face value. Future interest and vending receipts are excluded from this adjustment.

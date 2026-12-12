@@ -1,0 +1,173 @@
+using System;
+using System.Linq;
+using TMPro;
+using static ProbablyAccountant.L;
+
+namespace ProbablyAccountant
+{
+    internal static partial class Reader
+    {
+        static void Choice(string[] labels,int selected,int width,Action<int> apply)
+        {
+            ui.AddDropdown(labels,selected,i=>{
+                if(i==selected || i<0 || i>=labels.Length) return;
+                apply(i);v.Offset=0;Refresh();
+            });
+            ui.Last.SetPreferredSize(width,34).SetFixedWidth(width);
+        }
+
+        static void Search(string value, int width, Action<string> submit, string hint="search")
+        {
+            Action<string> change=s=>submit((s??"").Trim());
+            ui.AddInput(T(hint),value,change,onTyping:change);
+            ui.Last.SetPreferredSize(width,34).SetFixedWidth(width);
+        }
+
+        static void ClearFilters()
+        {
+            v.Filter=""; v.Account=v.Type=v.Quality=v.Offset=v.Until=0; v.CashFlow=null;v.Exact=false;
+            Refresh();
+        }
+
+        static void Compact(string value,float width,bool accent=false)
+        {
+            Text(value,width,accent);
+            var text=ui.Last.text;
+            text.enableAutoSizing=true; text.fontSizeMax=18; text.fontSizeMin=13;
+            text.enableWordWrapping=false;
+        }
+
+        static void Journal()
+        {
+            if(v.Until>0) Text(T("sourceLimit",VoucherId(v.Until-1)),896,true);
+            if(v.Exact) Text(T("exactLot",ItemNames.Lot(v.Filter)),896,true);
+            int day=v.From;
+            string query=v.Filter;
+            void ApplyQuery()
+            {
+                v.Exact=v.Exact && v.Filter==query;
+                v.Filter=query;
+            }
+            Row();
+            Compact(T("date"),46);
+            Action<string> date=s=>day=int.TryParse(s,out int d)?d:-1;
+            ui.AddInput(T("date"),day.ToString(),date,onTyping:date);
+            ui.Last.SetPreferredSize(73,34).SetFixedWidth(73);
+            Search(query,284,s=>query=s);
+            Button(T("query"),()=>{
+                if(day<1 || day>Book.Day){notice=T("invalidDay",Book.Day);Render();return;}
+                if(day!=v.From)
+                {
+                    v.From=v.To=day;v.Span=1;v.Until=v.Matched=0;v.SealedOnly=false;
+                }
+                ApplyQuery();v.Offset=0;Refresh();
+            },90);
+            Button(T("everyDate"),()=>{
+                ApplyQuery();v.Until=v.Matched=0;v.SealedOnly=false;
+                v.From=Book.First;v.To=Book.Day;v.Span=Book.Day-Book.First+1;
+                v.Offset=0;Refresh();
+            },122);
+            Button(T("clearFilter"),ClearFilters,122);
+            Button(T("tView"),()=>{
+                var state=v;
+                Navigate("tDaily",x=>{x.From=state.From;x.To=state.To;x.Span=state.Span;
+                    x.Account=state.Account>0?state.Account-1:Array.IndexOf(Accounts,A.Cash);});
+            },139);
+            End();
+
+            Row();
+            Choice(new[]{T("anyAccount")}.Concat(Accounts.Select(a=>T("a"+a))).ToArray(),v.Account,239,
+                i=>{v.Account=i;ApplyQuery();});
+            Choice(new[]{T("anyKind")}.Concat(Kinds.Select(k=>T("k"+k))).ToArray(),v.Type,221,
+                i=>{v.Type=i;ApplyQuery();});
+            Choice(new[]{T("anyQuality"),T("missingShort"),T("estShort"),T("corrections")},v.Quality,172,
+                i=>{v.Quality=i;ApplyQuery();});
+            var flows=new[]{Flow.Operating,Flow.Investing,Flow.Financing,Flow.Unclassified};
+            Choice(new[]{T("anyFlow")}.Concat(flows.Select(f=>T("f"+f))).ToArray(),
+                v.CashFlow.HasValue?Array.IndexOf(flows,v.CashFlow.Value)+1:0,244,
+                i=>{v.CashFlow=i==0?(Flow?)null:flows[i-1];ApplyQuery();});
+            End();
+
+            int lo=Book.FirstIndex(v.From),hi=v.Until>0?v.Until:Book.FirstIndex(v.To+1);
+            var list=Enumerable.Range(lo,Math.Max(0,hi-lo)).Where(i=>Match(Book.Journal[i],i)).Reverse().ToList();
+            var display=Paginate(list);
+            if(list.Count==0) return;
+            Row();
+            Compact(T("voucher"),104,true);Compact(T("date"),77,true);
+            Compact(T("entrySummary"),183,true);Compact(T("lot"),248,true);
+            RightLabel(T("cashActivity"),128,true);Compact("  "+T("quality"),118,true);
+            End();
+            Rule(888,1);
+            int stripe=0;
+            foreach(int i in display)
+            {
+                var e=Book.Journal[i];
+                string id=VoucherId(i), label=Summary(e);
+                string details=string.IsNullOrEmpty(e.Item)?"":ItemNames.Details(e.Item);
+                string tooltip=(label+"\n"+(details==""?"":details+"\n")+e.Id).Replace("<","(").Replace(">",")");
+                void Open()=>Navigate("voucher",x=>x.Selected=i);
+                Row();
+                if((stripe++&1)!=0) Shade(false);
+                Button(id,Open,104); ui.WithTooltip(tooltip);
+                Compact(T("day",e.Day),77);
+                Link(label,Open,183); ui.WithTooltip(tooltip);
+                if(details!=""){Link(ItemNames.Short(details,22),Open,248);ui.WithTooltip(tooltip);}
+                else Compact("—",248);
+                decimal cash=e.Lines.Where(l=>!v.CashFlow.HasValue || l.Flow==v.CashFlow.Value).Sum(l=>l.Delta(A.Cash));
+                if(cash!=0) Amount(cash,Open,128); else Figure("—",128);
+                string state=e.Missing?T(e.Estimated?"estBoth":"missingShort"):e.Estimated?T("estShort"):
+                    e.Kind==Kind.Gift?T("freeShort"):e.Kind==Kind.Seal?T("closedShort"):"";
+                Compact("  "+state,118,e.Missing);
+                End();
+            }
+            if(Sibling(-1)>0) Button(T("compareItems"),()=>{Push();v.Matched=v.To-v.From+1;Browse(-1);},221);
+        }
+
+        static void Lots()
+        {
+            Text(T("lotToday"));
+            string query=v.Filter;
+            Row();
+            Search(query,284,s=>query=s,"lotQuery");
+            Choice(new[]{T("anyAccount")}.Concat(StockAccounts.Concat(new[]{A.Equipment})
+                .Select(a=>T("a"+a))).ToArray(),v.Account,225,i=>{v.Account=i;v.Filter=query;});
+            Choice(new[]{T("anyQuality"),T("missingShort"),T("estShort"),T("freeShort")},v.Quality,164,
+                i=>{v.Quality=i;v.Filter=query;});
+            Button(T("query"),()=>{v.Filter=query;v.Offset=0;Refresh();},90);
+            Button(T("clearFilter"),ClearFilters,112);
+            End();
+            var accounts=StockAccounts.Concat(new[]{A.Equipment}).ToArray();
+            var lots=Book.Lots.Where(x=>{
+                var l=x.Value;
+                if(v.Account>0 && l.Account!=accounts[v.Account-1]) return false;
+                if(v.Quality==1 && !l.Missing || v.Quality==2 && !l.Estimated ||
+                    v.Quality==3 && (l.Missing || l.Cost!=0)) return false;
+                return v.Filter=="" || Has(x.Key,v.Filter) || Has(l.Type,v.Filter)
+                    || Has(ItemNames.Lot(x.Key),v.Filter) || Has(T("a"+l.Account),v.Filter);
+            }).OrderBy(x=>x.Key,StringComparer.Ordinal).ToList();
+            var display=Paginate(lots);
+            if(lots.Count==0) return;
+            Row(); Shade(true);
+            Compact(T("matchesTotal",lots.Count),318,true); Figure(" ",98);
+            foreach(decimal amount in new[]{lots.Sum(p=>p.Value.Cost),lots.Sum(p=>p.Value.Reserve),lots.Sum(p=>p.Value.Net)})
+                Figure(N(amount),111,true);
+            Compact(lots.Any(x=>x.Value.Missing)?T("knownOnly"):"",112,true);End();
+            Row();Text(T("lot"),318,true);RightLabel(T("qty"),98,true);
+            foreach(string key in new[]{"cost","reserve","carrying"}) RightLabel(T(key),111,true);
+            Compact("  "+T("quality"),112,true);End();
+            int stripe=0;
+            foreach(var p in display)
+            {
+                var lot=p.Value;
+                Row();if((stripe++&1)!=0) Shade(false);
+                LotLink(p.Key,318); Figure(N(lot.Qty),98);
+                bool unknown=lot.Missing && lot.Cost==0;
+                Figure(unknown?"—":N(lot.Cost),111);Figure(unknown?"—":N(lot.Reserve),111);
+                Figure(unknown?"—":N(lot.Net),111);
+                Compact("  "+(lot.Missing?T("missingShort"):lot.Estimated?T("estShort"):
+                    lot.Cost==0?T("freeShort"):""),112,lot.Missing);
+                End();
+            }
+        }
+    }
+}

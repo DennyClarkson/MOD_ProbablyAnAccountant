@@ -102,7 +102,7 @@ namespace ProbablyAccountant
                 Dcf.Evaluate(live, 14, live.Rate).Equity != saved.Valuation, "future information leaked");
             var checkpoint = Storage.Encode(live, (_, __) => throw new Exception("unexpected sidecar"), _ => null);
             var restored = Storage.Decode(checkpoint, live.Run, _ => null).Journal.Single(e => e.Id == "seal/14");
-            Check(restored.Valuation == saved.Valuation && restored.Rate == rate && restored.Model == 2,
+            Check(restored.Valuation == saved.Valuation && restored.Rate == rate && restored.Model == Dcf.CurrentModel,
                 "historical valuation changed");
             Check(Dcf.AtClose(live,restored)?.Equity==saved.Valuation,"chart uses original monthly rate");
             restored.Model++;
@@ -131,7 +131,7 @@ namespace ProbablyAccountant
             var first=new Report(b,1,7);
             Check(first.BridgeCheck==0 && first.WorkingChange==0 && first.Capex==0 &&
                 first.Free==70 && first.End[A.Equipment]==60,"upgrades do not create operating cash");
-            Check(current.Model==2 && current.Valuation.HasValue &&
+            Check(current.Model==Dcf.CurrentModel && current.Valuation.HasValue &&
                 Dcf.AtClose(b,current)?.Equity==current.Valuation,"new model at close");
             var legacy=new Entry { Kind=Kind.Seal,Model=1,Rate=rate,Day=14 };
             Check(Dcf.AtClose(b,legacy)?.Reason=="dcfGap","legacy unbridged sample was silently revalued");

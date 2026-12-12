@@ -69,8 +69,8 @@ namespace ProbablyAccountant
 
     partial class RunStats
     {
-        internal int georgioLent => 0;
-        internal int georgioPaidBack => 0;
+        internal int georgioLent { get; set; }
+        internal int georgioPaidBack { get; set; }
         internal int storePrice => 0;
         internal int itemsSold { get; set; }
         internal int totalSales { get; set; }
@@ -235,7 +235,7 @@ namespace ProbablyAccountant
     }
     static class UseCountHelper
     {
-        internal const string USE_COUNT_ITEM_TAG = "supply", CURRENT_USE_COUNT_INT = "uses",
+        internal const string USE_COUNT_ITEM_TAG = "supply", CURRENT_USE_COUNT_INT = "uses", MAX_USE_COUNT_INT = "maxUses",
             USE_COUNT_DESTROY_ON_EMPTY_BOOL = "expendable";
     }
     class ContrabandHelper

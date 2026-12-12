@@ -54,7 +54,7 @@ namespace ProbablyAccountant
             e.SetTextColor(new Color32(253,210,135,255));
         }
 
-        public static void Ratios(CustomUIBuilder b, Report r, Report prior, Action<A[]> details,int expanded,Action<int> expand)
+        public static void Ratios(CustomUIBuilder b, Report r, Report prior, Action<string,bool,A[]> details,int expanded,Action<int> expand)
         {
             if (r == null) { b.AddLabel(T("none")); return; }
             var previous = prior?.Ratios().ToDictionary(x => x.Key);
@@ -101,8 +101,8 @@ namespace ProbablyAccountant
                     string den = days ? r.Turnover.HasValue ? T("apUnittimes", Number(r.Turnover.Value)) : T("none")
                         : Reader.N(x.Den);
                     b.BeginRow(8);
-                    b.AddButton(T("apNumerator", num), () => details(accounts.Top)).Last.SetPreferredSize(410, 42);
-                    b.AddButton(T("apDenominator", den), () => details(accounts.Bottom)).Last.SetPreferredSize(410, 42);
+                    b.AddButton(T("apNumerator", num), () => details(x.Key,true,accounts.Top)).Last.SetPreferredSize(410, 42);
+                    b.AddButton(T("apDenominator", den), () => details(x.Key,false,accounts.Bottom)).Last.SetPreferredSize(410, 42);
                     b.End();
                 }
                 b.End();
@@ -111,7 +111,7 @@ namespace ProbablyAccountant
             }
         }
 
-        public static void Valuation(CustomUIBuilder b, Book book, Report r)
+        public static void Valuation(CustomUIBuilder b, Book book, Report r, Action<int,int> review)
         {
             if (r == null || book == null) { b.AddLabel(T("none")); return; }
             int cutoff = Math.Min(r.To, book.Day - 1);
@@ -126,6 +126,12 @@ namespace ProbablyAccountant
             if (!model.Equity.HasValue || model.Cases == null || model.Cases.Length != 3)
             {
                 Text(b, string.IsNullOrEmpty(model.Reason) ? "dcfUnstable" : model.Reason);
+                if (model.Reason == "dcfGap" && model.From > 0)
+                {
+                    if (seal.Model < Dcf.CurrentModel) Text(b, "historicCheck");
+                    b.AddButton(T("reviewDcf",model.From,cutoff),()=>review(model.From,cutoff))
+                        .Last.SetPreferredSize(470,38);
+                }
                 Text(b, "apSampleRule");
                 return;
             }
@@ -133,7 +139,13 @@ namespace ProbablyAccountant
             var middle = cases[1];
             Text(b, "apSample", model.From, model.To, middle.Forecast.Length, Percent(model.WeeklyRate));
             Text(b, "apRange", Reader.N(cases.Min(c => c.Equity)), Reader.N(cases.Max(c => c.Equity)));
-            Text(b, "apBridge", Reader.N(middle.Enterprise), Reader.N(model.ExcessCash), Reader.N(model.Debt),
+            if(model.NonOperating>0)
+            {
+                Text(b,"apBridgeLoan", Reader.N(middle.Enterprise), Reader.N(model.ExcessCash),
+                    Reader.N(model.NonOperating), Reader.N(model.Debt),Reader.N(seal.Valuation.Value));
+                Text(b,"apLoan");
+            }
+            else Text(b, "apBridge", Reader.N(middle.Enterprise), Reader.N(model.ExcessCash), Reader.N(model.Debt),
                 Reader.N(seal.Valuation.Value));
             Text(b, "apReserve");
             for (int i = 0; i < cases.Length; i++)
@@ -153,6 +165,7 @@ namespace ProbablyAccountant
             Text(b, "apFCFF");
             Text(b, "apInvestment");
             if(seal.Model>=2) Text(b,"reclassModel");
+            if(seal.Model>=3) Text(b,"rewardModel");
             Text(b, "apTerminal", Period.Week, Period.Month);
         }
 

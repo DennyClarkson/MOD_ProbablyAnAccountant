@@ -20,6 +20,21 @@ namespace ProbablyAccountant
             var layout=go.GetComponent<LayoutElement>();
             layout.preferredWidth=width; layout.preferredHeight=height;
         }
+        // Each row has six units of spacing. Overlap the ends of its rule
+        // without letting the rule itself increase the row height.
+        static void Spine(int height)
+        {
+            Rule(2,height);
+            var holder=ui.CurrentContainer.GetChild(ui.CurrentContainer.childCount-1);
+            var line=holder.GetComponent<Image>();
+            var child=new GameObject("CSA.Spine",typeof(RectTransform),typeof(Image));
+            child.transform.SetParent(holder,false);
+            var rect=(RectTransform)child.transform;
+            rect.anchorMin=Vector2.zero; rect.anchorMax=Vector2.one;
+            rect.offsetMin=new Vector2(0,-6); rect.offsetMax=new Vector2(0,6);
+            var stroke=child.GetComponent<Image>();
+            stroke.color=line.color; stroke.raycastTarget=false;
+        }
         static void DailyT()
         {
             int chosen=v.From;
@@ -29,12 +44,14 @@ namespace ProbablyAccountant
             });
             ui.Last.SetPreferredSize(300,36).SetFixedWidth(300);
             Text(T("date"),45);
-            ui.AddInput(T("date"),v.From.ToString(),s=>{if(int.TryParse(s,out int d)) chosen=d;},
-                onTyping:s=>{if(int.TryParse(s,out int d)) chosen=d;});
+            Action<string> date=s=>chosen=int.TryParse(s,out int d)?d:-1;
+            ui.AddInput(T("date"),v.From.ToString(),date,onTyping:date);
             ui.Last.SetPreferredSize(80,36).SetFixedWidth(80);
             foreach(int step in new[]{1,Period.Week,Period.Month})
                 Button(T(step==1?"tPerDay":step==Period.Week?"tPerWeek":"tPerMonth"),()=>{
-                    v.Span=step; v.From=Period.Start(Math.Max(1,Math.Min(chosen,Book.Day)),step);
+                    if(chosen<1 || chosen>Book.Day){notice=T("tDayError",Book.Day);Render();return;}
+                    v.Span=step; v.From=Period.Start(chosen,step);
+                    v.Matched=0; v.SealedOnly=false;
                     v.To=Math.Min(Book.Day,v.From+step-1); v.Offset=0; Refresh();
                 },95,v.Span==step);
             Button(T("journal"),()=>{
@@ -56,7 +73,7 @@ namespace ProbablyAccountant
             {
                 Row();
                 Amounts(T(key),balance>=0?balance:(decimal?)null,true);
-                Rule(2,28);
+                Spine(28);
                 Amounts(T(key),balance<0?-balance:(decimal?)null,true);
                 End();
             }
@@ -67,9 +84,9 @@ namespace ProbablyAccountant
                 string info=Summary(e)+"   "+ItemNames.Details(e.Item)+"   "+Status(e);
                 void OpenLine()=>Navigate("voucher",x=>x.Selected=item.Index);
                 Link(T("tPaired",VoucherId(item.Index),T("day",e.Day),T("a"+item.Against)),OpenLine,Caption);
-                ui.WithTooltip(info);
+                ui.WithTooltip(info.Replace("<","(").Replace(">",")"));
                 Amount(item.Amount,OpenLine,Number);
-                ui.WithTooltip(info);
+                ui.WithTooltip(info.Replace("<","(").Replace(">",")"));
             }
             ui.AddSpace(6);
             Row();
@@ -91,13 +108,15 @@ namespace ProbablyAccountant
             {
                 int j=k+v.Offset*pageSize;
                 Row();
+                if((k&1)!=0) Shade(false);
                 if(n==0 && k==0) Text(T("tNo"),Side);
                 else Cell(t.Left,j);
-                Rule(2,34); Cell(t.Right,j); End();
+                Spine(34); Cell(t.Right,j); End();
             }
             Rule(Side*2+14,1);
             Row();
-            Amounts(T("tPosted"),t.Dr,false);Rule(2,28);Amounts(T("tPosted"),t.Cr,false);
+            Shade(true);
+            Amounts(T("tPosted"),t.Dr,false);Spine(28);Amounts(T("tPosted"),t.Cr,false);
             End();
             Pair("end",t.Closing);
             if(v.From-v.Span>=Book.First)

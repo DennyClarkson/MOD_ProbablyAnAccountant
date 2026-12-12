@@ -101,7 +101,7 @@ namespace ProbablyAccountant
         static void Allocate(Part[] parts,decimal total,Action<Part,decimal> use)
         {
             if (total<0 || parts.Length==0) throw new ArgumentException("Empty allocation");
-            decimal[] weights=parts.Select(p=>p.Qty*(p.Weight>0?p.Weight:1)).ToArray();
+            decimal[] weights=parts.Select(p=>p.Qty*p.AllocationWeight).ToArray();
             decimal rest=weights.Sum();
             for(int i=0;i<parts.Length;i++)
             {
@@ -187,8 +187,8 @@ namespace ProbablyAccountant
                         // Cost quality belongs to the lot. The balancing leg is
                         // unresolved even when a usable BASE amount is available.
                         // Partial recycler progress has quantity but no market BASE.
-                        d.E.Missing=p.Weight<=0 || p.Account==A.Wip;
-                        decimal estimate=d.E.Missing?0:Round(p.Weight*p.Qty);
+                        d.E.Missing=!p.UnitBase.HasValue;
+                        decimal estimate=Round(p.UnitBase.GetValueOrDefault()*p.Qty);
                         d.Add(p,estimate);
                         d.Pair(p.Account,A.Suspense,estimate,Flow.None,p.Key);
                     }
@@ -310,6 +310,7 @@ namespace ProbablyAccountant
             Record("seal/"+day,Kind.Seal,"",d=>{
                 d.E.Impairment=Impairment; d.E.Rate=Rate; d.E.Model=Dcf.CurrentModel;
                 d.E.Missing=Lots.Values.Any(l=>l.Missing) || Balance(A.Suspense)!=0;
+                d.E.Estimated=Lots.Values.Any(l=>l.Estimated);
             });
             Day++;
             Nrv.Clear(); MachineJob.Clear();

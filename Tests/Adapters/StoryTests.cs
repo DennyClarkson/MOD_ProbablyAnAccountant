@@ -201,6 +201,7 @@ namespace ProbablyAccountant
                 string method = amount == 25 ? loan : "<CreateGeorgioLoan>b__7";
                 Settle(method, () => {
                     Store.playerCash -= amount;
+                    Store.runStats.georgioLent += amount;
                     Call(typeof(Economy), "Advance", "Postfix", amount);
                     Stock.Add("scav_token", value: 100);
                 }, repeatNotification: true);
@@ -217,6 +218,7 @@ namespace ProbablyAccountant
             b = Start();
             Settle(loan, () => {
                 Store.playerCash -= 25;
+                Store.runStats.georgioLent += 25;
                 Call(typeof(Economy), "Advance", "Postfix", 25);
                 Stock.Add("scav_token").Destroy();
             });

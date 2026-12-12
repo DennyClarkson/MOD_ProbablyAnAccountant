@@ -19,11 +19,19 @@ namespace ProbablyAccountant
     internal sealed class Part
     {
         public string Key, Type;
-        public decimal Qty, Weight;
+        public decimal Qty;
+        public readonly decimal Weight;
+        // A weight only apportions an existing total. UnitBase can also be
+        // a measured zero, or null when no price can be established.
+        public readonly decimal? UnitBase;
+        public decimal AllocationWeight => Weight > 0 ? Weight : 1;
         public A Account;
-        public Part(string key, string type, decimal qty=1, decimal weight=1, A account=A.Goods)
+        public Part(string key, string type, decimal qty=1, decimal weight=0, A account=A.Goods)
+            : this(key,type,qty,weight,account,weight>0 ? weight : (decimal?)null) { }
+        public Part(string key, string type, decimal qty, decimal weight, A account, decimal? unitBase)
         {
             Key=key; Type=type; Qty=qty; Weight=weight; Account=account;
+            UnitBase=account==A.Wip || unitBase<0 ? null : unitBase;
         }
     }
     internal sealed class Lot
@@ -92,6 +100,9 @@ namespace ProbablyAccountant
         {
             if(e.Kind==Kind.Gap) openingEstimate=false;
             if(e.Kind==Kind.Opening) openingEstimate|=e.Estimated;
+            // Since model 3 the seal records whether the remaining lots
+            // include estimates. Rebuild this from history, never today's stock.
+            if(e.Kind==Kind.Seal && e.Model>=3) openingEstimate=e.Estimated;
             if(e.Kind==Kind.Seal) closes.Add(new Closing {
                 Next=next, Seal=e, End=new Totals(balances), OpeningEstimate=openingEstimate
             });

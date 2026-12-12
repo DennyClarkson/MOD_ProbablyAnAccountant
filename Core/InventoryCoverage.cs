@@ -15,11 +15,15 @@ namespace ProbablyAccountant
             Receive("stock.coverage/" + part.Key, Kind.Post, part, value, estimate);
         }
 
-        static bool Mentions(Entry e, string key)
+        static readonly string[] DetailSeparators = { " · ", " ← ", " → " };
+        internal static bool Mentions(Entry e, string key)
         {
+            if (string.IsNullOrEmpty(key)) return false;
             if (e.Lines.Any(l => l.Item == key)) return true;
             // Zero-cost gifts and disposals can have a detail but no money lines.
-            return e.Item == key || e.Item.Contains(key + " ×");
+            if (string.IsNullOrEmpty(e.Item) || e.Item.IndexOf(key, StringComparison.Ordinal) < 0) return false;
+            return e.Item.Split(DetailSeparators, StringSplitOptions.None)
+                .Any(p => p == key || p.StartsWith(key + " ×", StringComparison.Ordinal));
         }
 
         // Only an intact set can identify the starter tapes with enough

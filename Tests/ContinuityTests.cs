@@ -44,7 +44,7 @@ namespace ProbablyAccountant
             b.Sell("sale",80,new Part("bar","bar"));
             b.Close(15,475);
             b=history.Replay(b);
-            Check(b.LastClose(15).Seal.Model==2 && b.LastClose(14).Seal.Model==1 &&
+            Check(b.LastClose(15).Seal.Model==Dcf.CurrentModel && b.LastClose(14).Seal.Model==1 &&
                 Dcf.AtClose(b,b.LastClose(14).Seal)?.Equity==old.Valuation &&
                 new Report(b,15,15).Profit==35 && b.Cash==475 && b.Lots.Count==0,"mixed models after upgrade");
             Check(history.Load(token).Lots["job"].Qty==1,"old checkpoint after continuation");

@@ -19,7 +19,7 @@ namespace ProbablyAccountant
             leaf.anchorMin=leaf.anchorMax=leaf.pivot=new Vector2(0,1);
             leaf.anchoredPosition=new Vector2(26,-18);
             leaf.sizeDelta=new Vector2(174,712);
-            string current=v.Page=="voucher"?"journal":v.Page=="account"?"trial":v.Page;
+            string current=v.Page=="voucher"?"journal":v.Page=="account"?"trial":v.Page=="review"?"statements":v.Page=="evidence"?"ratios":v.Page;
             for(int i=0;i<Menu.Length;i++)
             {
                 if(i==0 || i==3 || i==6)
@@ -45,7 +45,9 @@ namespace ProbablyAccountant
         static void GoCurrent(int length)
         {
             Push();
-            v=new View{Page=length==1?"tDaily":"statements",Full=v.Full};
+            int account=v.Page=="tDaily"?v.Account:v.Page=="journal"?Math.Max(0,v.Account-1):0;
+            v=new View{Page=length==1?"tDaily":"statements",Full=v.Full,
+                Account=length==1?account:0, Sheet=v.Page=="statements"?v.Sheet:0};
             Current(length);
         }
 
@@ -63,7 +65,7 @@ namespace ProbablyAccountant
             if(mark!=null) ui.WithTooltip(T(mark.Page)+" · "+Range(mark.From,mark.To));
             if(period)
             {
-                Button(T("export"),Export,138,enabled:v.From<=v.To);
+                Button(T("export"),Export,138,enabled:v.From<=v.To && v.Until==0);
                 ui.WithTooltip(T("exportScope"));
             }
             End();
@@ -81,7 +83,10 @@ namespace ProbablyAccountant
                 T("weekly",Period.Number(v.From,Period.Week));
             string dates=cut<v.From?T(v.Span==Period.Month?"emptyMonth":"emptyWeek"):Range(v.From,cut);
             Text(date+"     "+dates,493,true);
-            if(!live && v.Page!="charts" && v.Page!="valuation")
+            if(v.Page=="charts")
+                Button(T("allClosed"),()=>{Push();v.From=Book.First;v.To=Book.Day-1;v.Span=Math.Max(1,v.To-v.From+1);
+                    v.Matched=v.ChartDay=0;Refresh();},218,enabled:Book.Day>Book.First);
+            else if(!live && v.Page!="valuation" && v.Page!="review")
                 Button(T(v.Full?"previousFull":"previousSame"),()=>{Remember();v.Full=!v.Full;Render();},218,enabled:v.From>v.Span);
             End();
             Row();
@@ -92,7 +97,7 @@ namespace ProbablyAccountant
             else if(last!=0) Text(T("cutoff",last),356,true);
             else Text(T("noClose"),356,true);
             End();
-            if(!live && cut<v.From)
+            if(!live && cut<v.From && v.Page!="charts")
             {
                 Row();
                 if(Book.Day>Period.Week)
@@ -104,11 +109,10 @@ namespace ProbablyAccountant
             else if(r.Days>0 && !(live && v.To==Book.Day))
             {
                 Row();
-                string state=T(r.Complete && r.Days==v.Span?"full":"partial")+" · "+
-                    T(r.Verified?"verified":"pending")+(r.Estimated?" · "+T("estimated"):"");
-                Text(state,568,true);
-                if(prior!=null && v.Page!="charts" && v.Page!="valuation")
-                    Text(T("prior")+"  "+Range(prior.From,prior.To)+(prior.Gap?" · "+T("partial"):""),345);
+                if(v.Page!="review") AuditLink(r,v.Span,250);
+                Text(PeriodCaption(r,v.Span),v.Page=="review"?880:310,true);
+                if(prior!=null && v.Page!="charts" && v.Page!="valuation" && v.Page!="review")
+                    Text(T("prior")+"  "+Range(prior.From,prior.To)+(prior.Gap?" · "+T("coverageGap"):""),344);
                 End();
             }
             if((r.Gap && r.Expected>0) || v.From<Book.First)

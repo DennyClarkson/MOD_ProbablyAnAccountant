@@ -3,6 +3,11 @@ using System.Linq;
 
 namespace ProbablyAccountant
 {
+    partial class GameItem
+    {
+        public void Target(GameItem target) { }
+    }
+
     static partial class WineHelper
     {
         internal const string WINE_YEAST_REUSABLE_TAG = "reusable";
@@ -34,6 +39,7 @@ namespace ProbablyAccountant
 
         static void FermentationReplay()
         {
+            DrainReplay();
             const string state = WineHelper.WINE_CONTAINER_STATE;
             var b = Start();
             var bottle = WineBottle();
@@ -122,6 +128,137 @@ namespace ProbablyAccountant
             BottleAction(bottle, "Finish", () => { bottle.tags[state] = 2; bottle.unitValue = 125; });
             Check(b.Lots[key].Estimated && b.Lots[key].Net == 125 && b.Balance(A.Suspense) == -125
                 && b.Journal.Last().Missing, "unmatched completion uses BASE once and remains unresolved");
+        }
+
+        static void DrainReplay()
+        {
+            const string state = WineHelper.WINE_CONTAINER_STATE;
+            var drain = new GameItem { identifier = "drain" };
+            var b = Start();
+            var bottle = WineBottle();
+            var key = Economy.Key(bottle);
+            void Empty()
+            {
+                bottle.tags[state] = 0;
+                bottle.unitValue = 15;
+                bottle.volume = 0;
+            }
+            void Batch(int cost)
+            {
+                var water = Stock.Add("water_ration", 1, 4);
+                Buy(water, 4);
+                BottleAction(bottle, "Fill", () => { bottle.volume += 750000; water.Destroy(); }, water);
+                var fruit = bottle.children.Add("wine_berry");
+                Buy(fruit, cost);
+                BottleAction(bottle, "Start", () =>
+                {
+                    bottle.tags[state] = 1;
+                    bottle.volume = 0;
+                    fruit.Destroy();
+                });
+            }
+            Buy(bottle, 10);
+            Batch(9);
+            b.Close(1, Store.playerCash);
+            b = Reload(b);
+            string checkpoint = Storage.Encode(b, null, null);
+            int before = b.Journal.Count;
+            BottleAction(bottle, "Drain", () => { }, drain);
+            Check(b.Journal.Count == before && b.Balance(A.Wip) == 23, "rejected drain leaves a live batch untouched");
+            BottleAction(bottle, "Drain", () => bottle.tags.Remove(state), drain);
+            Economy.Audit(b);
+            Check(b.Journal.Count == before && b.Balance(A.Wip) == 23, "missing state cannot certify an empty bottle");
+            bottle.tags[state] = 1;
+            BottleAction(bottle, "Drain", Empty, drain);
+            Economy.Audit(b);
+            Check(b.Journal.Count == before + 1 && b.Balance(A.Loss) == 13 && b.Balance(A.Wip) == 0
+                && b.Lots[key].Net == 10 && b.Lots[key].Account == A.Goods && !b.Lots[key].Estimated
+                && !b.Lots[key].Missing && b.Balance(A.Suspense) == 0, "drain returns original bottle cost after reload once");
+            Batch(3);
+            BottleAction(bottle, "Finish", () => { bottle.tags[state] = 2; bottle.unitValue = 100; });
+            Check(b.Lots.Count == 1 && b.Lots[key].Net == 17 && b.Balance(A.Wip) == 0,
+                "next fermentation excludes the discarded batch");
+            BottleAction(bottle, "Drain", Empty, drain);
+            b.Close(2, Store.playerCash);
+            var report = new Report(b, 1, 2);
+            Check(b.Lots[key].Net == 2.55m && b.Lots[key].Estimated && b.Balance(A.Loss) == 27.45m
+                && b.Balance(A.Draw) == 0 && report.Verified && report.BridgeCheck == 0,
+                "draining finished wine applies the empty-bottle ratio without a personal draw");
+            b = Reload(b);
+            Batch(5);
+            BottleAction(bottle, "Drain", Empty, drain);
+            Check(b.Lots[key].Net == 2.55m && b.Balance(A.Loss) == 36.45m && b.Balance(A.Wip) == 0,
+                "reused bottle preserves the prior residual after a second drain");
+
+            void Restore()
+            {
+                b = Main.Current = Storage.Decode(checkpoint, b.Run, null);
+                Empty();
+            }
+            Restore();
+            Economy.Audit(b);
+            b = Reload(b);
+            Economy.Audit(b);
+            Check(b.Balance(A.Wip) == 0 && b.Balance(A.Loss) == 0 && b.Balance(A.Suspense) == 13
+                && b.Lots[key].Net == 10 && b.Journal.Count == before + 1 && b.Journal.Last().Missing,
+                "legacy idle bottle clears stale WIP once without assuming a loss");
+            Restore();
+            Batch(3);
+            Check(b.Balance(A.Wip) == 17 && b.Lots.Count == 1 && b.Balance(A.Suspense) == 13,
+                "refilling before audit releases the previous batch first");
+            Restore();
+            var berry = bottle.children.Add("berry");
+            Buy(berry, 3);
+            BottleAction(bottle, "Start", () => { bottle.tags[state] = 1; berry.Destroy(); });
+            Check(b.Balance(A.Wip) == 13 && b.Lots.Count == 1 && b.Balance(A.Suspense) == 13,
+                "new start without a ration cannot reuse stale WIP");
+            Restore();
+            bottle.tags[state] = 2;
+            Economy.Audit(b);
+            Check(b.Balance(A.Wip) == 0 && b.Lots[key].Net == 23 && b.Lots[key].Missing
+                && b.Balance(A.Loss) == 0, "finished bottle with an old batch stays at cost pending review");
+
+            b = Start();
+            bottle = WineBottle(1);
+            b.Import(Economy.Describe(bottle), 24, false);
+            BottleAction(bottle, "Drain", Empty, drain);
+            Check(b.Lots[key].Net == 15 && b.Lots[key].Estimated && b.Balance(A.Loss) == 9
+                && b.Balance(A.Wip) == 0, "untraced WIP keeps at most the empty bottle BASE");
+            b = Start();
+            bottle = WineBottle(1);
+            b.Import(Economy.Describe(bottle), 12, false);
+            BottleAction(bottle, "Drain", () => { Empty(); bottle.unitValue = 0; }, drain);
+            Check(b.Lots[key].Missing && b.Balance(A.Suspense) == 12 && b.Balance(A.Loss) == 0
+                && b.Balance(A.Wip) == 0, "unpriced empty bottle clears WIP to suspense");
+            b = Start();
+            bottle = WineBottle();
+            b.Gift("kit", Economy.Describe(bottle));
+            Batch(5);
+            BottleAction(bottle, "Drain", Empty, drain);
+            Check(b.Lots[key].Net == 0 && !b.Lots[key].Estimated && b.Balance(A.Loss) == 9,
+                "free bottle cannot absorb paid ingredients on drain");
+
+            b = Start();
+            bottle = WineBottle(2);
+            bottle.unitValue = 100;
+            Buy(bottle, 25);
+            BottleAction(bottle, "Drain", Empty, new GameItem { identifier = "other_container" });
+            Check(b.Lots[key].Net == 25 && b.Journal.Count == 2, "pouring into a container is not a drain loss");
+            bottle.tags[state] = 2;
+            bottle.MoveTo(Stock.Add("foreign").children);
+            BottleAction(bottle, "Drain", Empty, drain);
+            Check(b.Lots[key].Net == 25 && b.Journal.Count == 2, "foreign parent excludes drain observations");
+            bottle.MoveTo(Stock);
+            bottle.tags[state] = 2;
+            BottleAction(bottle, "Drain", () => { Empty(); bottle.uniqueId++; }, drain);
+            Check(b.Lots[key].Net == 25 && b.Journal.Last().Kind == Kind.Issue && b.Balance(A.Loss) == 0,
+                "a different bottle cannot consume the original lot");
+            Restore();
+            bottle.uniqueId = 89;
+            bottle.tags[state] = 1;
+            BottleAction(bottle, "Drain", () => { Empty(); b = Reload(b); }, drain);
+            Check(b.Balance(A.Wip) == 23 && b.Journal.Count == before,
+                "drain cannot settle against a replacement book");
         }
     }
 }

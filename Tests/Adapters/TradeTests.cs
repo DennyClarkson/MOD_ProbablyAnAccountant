@@ -8,6 +8,24 @@ namespace ProbablyAccountant
         static void WholesaleAndValues()
         {
             var b = Start();
+            var wine = WineBottle(1);
+            wine.tags["BOUGHT_PRICE_TAG"] = 41;
+            var partial = Stock.Add("used",1,7,62);
+            var full = Stock.Add("new",1,14,63);
+            foreach (var item in new[]{partial,full})
+            {
+                item.tags["BOUGHT_PRICE_TAG"] = 23;
+                item.tags[UseCountHelper.USE_COUNT_ITEM_TAG] = 1;
+                item.tags[UseCountHelper.MAX_USE_COUNT_INT] = 10;
+                item.tags[UseCountHelper.CURRENT_USE_COUNT_INT] = item==partial ? 5 : 10;
+            }
+            Economy.Import(b);
+            Check(b.Lots[Economy.Key(wine)].Estimated && b.Lots[Economy.Key(wine)].Cost==10 &&
+                b.Lots[Economy.Key(wine)].Account==A.Wip, "old bottle tag cannot price a fermented batch");
+            Check(b.Lots[Economy.Key(partial)].Estimated && b.Lots[Economy.Key(partial)].Cost==7 &&
+                !b.Lots[Economy.Key(full)].Estimated && b.Lots[Economy.Key(full)].Cost==23,
+                "current use count and maximum distinguish an intact price tag from a consumed supply");
+            b = Start();
             var paper = Stock.Add("paper", 3, 7);
             var bundle = Stock.Add("package", 4, 24);
             bundle.tags[MaterialCompactorHelper.COMPACTED_TAG] = 1;
@@ -117,6 +135,7 @@ namespace ProbablyAccountant
             b = Legacy(out tapes);
             Economy.Audit(b);
             b.Close(2, 100);
+            b.Journal.Last().Model = 2; // Historical v0.2 audit snapshot.
             string old = Storage.Encode(b, null, null);
             var saved = b.Journal.Last();
             Check(b.Balance(A.Suspense) == -140 && saved.Missing, "v2 audit reproduces starter tape discrepancy");

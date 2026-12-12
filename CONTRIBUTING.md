@@ -23,6 +23,7 @@ pwsh -NoProfile -File .\tools\VerifyDocs.ps1
 | `.\build.ps1 -GamePath $game -Test` | 先测核心、生命周期和适配器，再编译完整模组，产物写到 `dist\probably_accountant`。不加 `-Test` 只构建。 |
 | `.\build.ps1 -GamePath $game -Test -Install` | 在游戏关闭时，将完整构建复制到游戏的 `Mods\probably_accountant`。会覆盖同名文件。启停仍由游戏管理。 |
 | `.\build.ps1 -GamePath $game -Probe` | 仅编译[入口与时序探针](tools/Probe.cs)，写入 `.scratch\probe\probably_accountant`。探针只使用 `probe` 键。配合 `-Install` 会替换本机安装的 DLL，测试后需装回正式版本。 |
+| `.\build.ps1 -GamePath $game -ReaderQA` | 编译[阅读器排版检查](tools/ReaderQA.cs)到 `.scratch\reader-qa\probably_accountant`。只在独立测试环境配合 `-Install` 使用，不能与 `-Probe` 同时启用。 |
 | [VerifyAdapters](tools/VerifyAdapters.ps1) | 在内存中编译实际核心和部分完整适配器，使用合成物品、现金与通知复现游戏事件。无需游戏。无法证明原版触发时机。 |
 | [VerifyHooks](tools/VerifyHooks.ps1) | 用游戏随附的 `DseCecil.dll` 读取程序集，检查目标唯一性、参数、状态传递与源码声明数。显式传入 `-DllPath` 时跳过与工作区的部分比对。 |
 | [VerifyLocales](tools/VerifyLocales.ps1) | 静态核对中英键、格式占位符和可识别的代码引用。文字截断、字体和运行时回退需实测。 |
@@ -80,3 +81,9 @@ pwsh -NoProfile -File .\tools\Package.ps1 -GamePath $game
 ```
 
 检查 ZIP 顶级只有 `probably_accountant/`，四个文件与本次输出一致。把实际构建日期、包名、摘要、数据格式变化、实测路径和未测增量写入版本记录。重新打包应保留旧产物的身份信息。`dist` 与 `.scratch` 均为本地产物目录。
+
+## 游戏内排版复测
+
+关闭游戏后以 `-ReaderQA -Install` 临时安装测试版，在独立测试档点开一次账本。首次打开时渲染器暂时读取一份 57 个已结日的合成账，逐页切换双语，完成后回到原先页面和语言。检查期间请勿操作或存档。它不会把合成交易写入当前账套，仍使用游戏自身的字体、Canvas 和滚动布局。检查结束在本机日志中搜索 `QA result`，记录页数、文字控件数、`flags` 和 `sourceUnchanged`。看不到汇总或中途关闭窗口不能算通过。
+
+检查覆盖文字越界、截断及长页初始滚动位置，另需手动查看字号、颜色、图表点选和下拉菜单。关掉游戏后用 `.\build.ps1 -GamePath $game -Test -Install` 覆盖回普通构建。正式打包始终重新编译，不读取检查版或探针 DLL。

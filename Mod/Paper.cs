@@ -12,7 +12,7 @@ namespace ProbablyAccountant
     {
         internal const int Width=1260, Height=844;
         static readonly Sprite[] Pages=new Sprite[2];
-        static Sprite ticket;
+        static Sprite ticket,chevron;
         internal static readonly Color32 Ink=Rgb(0x392f35), Rust=Rgb(0x8c3b30), Sea=Rgb(0x235656);
         internal static readonly Color32 Cream=Rgb(0xffefbc), Mark=Rgb(0xd5a15b);
         internal static Color32 Rgb(int c)=>new Color32((byte)(c>>16),(byte)(c>>8),(byte)c,255);
@@ -39,6 +39,18 @@ namespace ProbablyAccountant
                 px[y*16+x]=new Color32(tone,tone,tone,255);
             }
             return ticket=Make(px,16,16,6);
+        }
+
+        static Sprite Chevron()
+        {
+            if(chevron) return chevron;
+            var px=new Color32[16*16];
+            for(int x=3;x<=12;x++)
+            {
+                int y=4+Math.Min(Math.Abs(7-x),Math.Abs(8-x));
+                for(int k=0;k<3;k++) px[(y+k)*16+x]=Rgb(0xffffff);
+            }
+            return chevron=Make(px,16,16);
         }
 
         static Sprite Page(bool daily)
@@ -143,7 +155,7 @@ namespace ProbablyAccountant
                 Object.Destroy(sprite.texture); Object.Destroy(sprite);
             }
             for(int i=0;i<Pages.Length;i++){ Free(Pages[i]); Pages[i]=null; }
-            Free(ticket);ticket=null;
+            Free(ticket);ticket=null; Free(chevron);chevron=null;
         }
 
         // Names are scoped to controls created by this mod. They let a redraw
@@ -166,7 +178,9 @@ namespace ProbablyAccountant
         {
             var bg=btn.targetGraphic as Image;
             if(!bg) return;
-            bool selected=btn.name=="CSA.Active";
+            bool good=btn.name=="CSA.Good", alert=btn.name=="CSA.Alert";
+            bool selected=btn.name=="CSA.Active" || good || alert;
+            bool red=alert || daily && !good;
             bool index=btn.name=="CSA.Index";
             bool link=btn.name=="CSA.Link" || btn.name=="CSA.Number";
             bool amount=btn.name=="CSA.Number";
@@ -174,17 +188,17 @@ namespace ProbablyAccountant
             bg.type=link?Image.Type.Simple:Image.Type.Sliced;
             bg.color=Color.white;
             var cc=btn.colors;
-            cc.normalColor=selected?(daily?Rust:Sea):index?Rgb(0xe9d09a):link?
+            cc.normalColor=selected?(red?Rust:Sea):index?Rgb(0xe9d09a):link?
                 new Color32(182,142,82,34):Rgb(0xe2c48b);
             cc.selectedColor=cc.normalColor;
-            cc.highlightedColor=selected?(daily?Rgb(0xa94c32):Rgb(0x366c68)):Rgb(0xffe9a8);
+            cc.highlightedColor=selected?(red?Rgb(0xa94c32):Rgb(0x366c68)):Rgb(0xffe9a8);
             cc.pressedColor=selected?Ink:Mark;
             cc.disabledColor=new Color32(158,131,94,78);
             cc.fadeDuration=.055f;cc.colorMultiplier=1;
             btn.transition=Selectable.Transition.ColorTint;btn.colors=cc;
             foreach(var txt in btn.GetComponentsInChildren<TextMeshProUGUI>(true))
             {
-                txt.color=selected?Cream:!btn.interactable?Rgb(0x806b50):amount?Sea:Ink;
+                txt.color=selected?Cream:!btn.interactable?Rgb(0x806b50):amount?ValueInk(txt.text,Sea):Ink;
                 if(link)
                 {
                     var rect=txt.rectTransform;
@@ -203,6 +217,26 @@ namespace ProbablyAccountant
             }
         }
 
+        static Color32 ValueInk(string text,Color32 positive)
+        {
+            return text!=null && text.StartsWith("-",StringComparison.Ordinal)?Rust:positive;
+        }
+
+        static void Field(Selectable field)
+        {
+            if(!(field.targetGraphic is Image paper)) return;
+            paper.sprite=Ticket(); paper.type=Image.Type.Sliced; paper.color=Color.white;
+            var tint=field.colors;
+            tint.normalColor=Rgb(0xf5dfab);
+            tint.highlightedColor=Rgb(0xffedb6);
+            tint.selectedColor=Rgb(0xfff1c4);
+            tint.pressedColor=Rgb(0xe9bd72);
+            tint.disabledColor=Rgb(0xd9be89);
+            tint.colorMultiplier=1; tint.fadeDuration=.055f;
+            field.transition=Selectable.Transition.ColorTint;
+            field.colors=tint;
+        }
+
         internal static void Letter(Transform root,bool daily)
         {
             foreach(var txt in root.GetComponentsInChildren<TextMeshProUGUI>(true))
@@ -210,7 +244,8 @@ namespace ProbablyAccountant
                 if(txt.GetComponentInParent<TMP_Dropdown>() || txt.GetComponentInParent<TMP_InputField>()) continue;
                 if(txt.name=="CSA.Print" || txt.name=="Label" && ((Color32)txt.color).r==55) continue;
                 Color32 color=txt.color;
-                txt.color=color.r==253 && color.g==210?(daily?Rust:Sea):Ink;
+                Color32 ink=color.r==253 && color.g==210?(daily?Rust:Sea):Ink;
+                txt.color=txt.name=="CSA.Figure"?ValueInk(txt.text,ink):ink;
                 Typeface(txt,txt.name=="CSA.Figure");
             }
             foreach(var btn in root.GetComponentsInChildren<Button>(true))
@@ -220,15 +255,37 @@ namespace ProbablyAccountant
                 if(bar.targetGraphic) bar.targetGraphic.color=Rgb(0xb98156);
             foreach(var input in root.GetComponentsInChildren<TMP_InputField>(true))
             {
-                if(input.targetGraphic) input.targetGraphic.color=Rgb(0x574842);
-                if(input.textComponent) { input.textComponent.color=Cream; input.textComponent.richText=false; }
+                Field(input);
+                input.customCaretColor=true; input.caretColor=Ink;
+                input.selectionColor=new Color32(113,132,111,95);
+                if(input.textComponent)
+                {
+                    input.textComponent.color=Ink;
+                    input.textComponent.richText=false;
+                    input.textComponent.fontSize=18;
+                    Typeface(input.textComponent);
+                }
+                if(input.placeholder is TMP_Text hint)
+                {
+                    hint.color=Rgb(0x735139);
+                    hint.enableAutoSizing=true;
+                    hint.fontSizeMax=17;hint.fontSizeMin=13;
+                    hint.enableWordWrapping=false;
+                    Typeface(hint);
+                }
             }
             foreach(var drop in root.GetComponentsInChildren<TMP_Dropdown>(true))
             {
-                if(drop.targetGraphic) drop.targetGraphic.color=Rgb(0x574842);
+                Field(drop);
+                foreach(var arrow in drop.GetComponentsInChildren<Image>(true))
+                    if(arrow!=drop.targetGraphic && arrow.transform.parent==drop.transform &&
+                        arrow.name.IndexOf("arrow",StringComparison.OrdinalIgnoreCase)>=0)
+                    {
+                        arrow.sprite=Chevron();arrow.type=Image.Type.Simple;arrow.color=Rust;
+                    }
                 if(drop.captionText)
                 {
-                    drop.captionText.color=Cream;
+                    drop.captionText.color=Ink;
                     drop.captionText.enableAutoSizing=true;
                     drop.captionText.fontSizeMax=18; drop.captionText.fontSizeMin=13;
                     Typeface(drop.captionText);

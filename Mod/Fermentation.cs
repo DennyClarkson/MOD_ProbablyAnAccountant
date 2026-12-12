@@ -9,16 +9,37 @@ namespace ProbablyAccountant
     // culture, failed pour or foreign bottle cannot consume owner inventory.
     internal static class Fermentation
     {
+        // ReadTagInt also returns zero for an absent tag. Only an explicitly
+        // initialized state proves a bottle is idle.
         static int Stage(GameItem item) => item != null && item.IsTag(WineHelper.WINE_CONTAINER_TAG)
+            && item.IsTag(WineHelper.WINE_CONTAINER_STATE)
             ? item.ReadTagInt(WineHelper.WINE_CONTAINER_STATE) : -1;
         static bool Single(GameItem bottle) => bottle.uniqueId > 0 && bottle.mayStackItemFunc == null
             && Economy.Quantity(bottle) == 1;
         internal static bool InProgress(GameItem item) => Stage(item) == 1 && Single(item);
 
+        // The physical quantity is unchanged when a bottle is emptied. A
+        // previous build could therefore leave the old batch on this key.
+        internal static void Review(Book b, GameItem item, Part body)
+        {
+            int stage = Stage(item);
+            if ((stage != 0 && stage != 2) || !Single(item) || !GeneralHelper.IsItemEffectivelyOwned(item)
+                || Economy.Key(item) != body.Key) return;
+            ReviewPrior(b, body, stage == 2);
+        }
+
+        static void ReviewPrior(Book b, Part body, bool finished = false)
+        {
+            if (b.Lots.TryGetValue(body.Key, out var prior) && prior.Account == A.Wip
+                && !b.ReleaseBottle(b.Id("wine.check"), body, false, finished))
+                b.Issue(b.Id("wine.check"), body.Key);
+        }
+
         sealed class Change
         {
             internal Book Owner;
             internal Part Body;
+            internal GameInventory Origin;
             internal int Water;
             internal bool Done;
             internal readonly Dictionary<GameItem, Part> Before = new Dictionary<GameItem, Part>();
@@ -64,6 +85,7 @@ namespace ProbablyAccountant
                 bool used = Gone(__1);
                 bool added = WaterHelper.GetCurrentCapacityUL(__0) > __state.Water;
                 if (!used && !added) return;
+                if (used && added && Stage(__0) == 0) ReviewPrior(b, __state.Body);
                 if (!used || !added || Stage(__0) != 0 || !__state.Before.TryGetValue(__1, out var ration)
                     || !b.BottleInputs(b.Id("wine.water"), __state.Body, new[] { ration }, false))
                     b.Issue(b.Id("wine.check"), __state.Body.Key);
@@ -89,9 +111,54 @@ namespace ProbablyAccountant
                 if (__state == null || Stage(__0) != 1 || !__state.Confirm(b, __0)) return;
                 var used = __state.Before.Where(kv => Gone(kv.Key)).Select(kv => kv.Value).ToArray();
                 bool partial = used.Length == 0 || used.Length != __state.Before.Count;
+                ReviewPrior(b, __state.Body);
                 if (!b.BottleInputs(b.Id("wine.start"), __state.Body, used, true, partial))
                     b.Issue(b.Id("wine.check"), __state.Body.Key);
             });
+        }
+
+        // WineHelper's drain callback bypasses EmptyWineBottle. The same
+        // reset also serves drinking and pouring into another container.
+        [HarmonyPatch(typeof(GameItem), nameof(GameItem.Target), new[] { typeof(GameItem) })]
+        static class Drain
+        {
+            static bool Present(GameItem item) => item.parentInventory?.childItems.Contains(item) == true
+                && item.unitCount == 1 && !(item is GameItemElement e && e.IsDestroyed());
+
+            static void Prefix(GameItem __instance, GameItem __0, out Change __state)
+            {
+                __state = null;
+                if (__0?.identifier != "drain") return;
+                __state = Economy.Capture("wine.discard", () =>
+                {
+                    int stage = Stage(__instance);
+                    if ((stage != 1 && stage != 2) || !Present(__instance)) return null;
+                    var s = Capture(__instance, stage);
+                    if (s != null) s.Origin = __instance.parentInventory;
+                    return s;
+                });
+            }
+
+            static void Postfix(GameItem __instance, GameItem __0, Change __state)
+            {
+                if (__state == null) return;
+                Economy.Observe("wine.discard", b =>
+                {
+                    if (Stage(__instance) != 0 || !__state.Confirm(b, __instance)) return;
+                    if (__0?.identifier != "drain" || __instance.parentInventory != __state.Origin
+                        || !Present(__instance) || WaterHelper.GetCurrentCapacityUL(__instance) != 0)
+                    {
+                        b.Issue(b.Id("wine.check"), __state.Body.Key);
+                        return;
+                    }
+                    var empty = Economy.Describe(__instance);
+                    string id = b.Id("wine.discard");
+                    bool recorded = __state.Body.Account == A.Wip
+                        ? b.ReleaseBottle(id, empty, true)
+                        : b.Drink(id, __state.Body, empty, true);
+                    if (!recorded) b.Issue(b.Id("wine.check"), empty.Key);
+                });
+            }
         }
 
         [HarmonyPatch(typeof(WineHelper), nameof(WineHelper.FinishFermentation))]

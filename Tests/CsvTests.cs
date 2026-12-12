@@ -57,6 +57,7 @@ namespace ProbablyAccountant
             book.Issue("=unsafe", " \t+formula");
             book.Close(4, 498.75m);
             book.Journal.Last().Valuation = 90.15m;
+            book.Journal.Last().Model = 2; // Archived valuation fixture.
             book.Buy("bundle", 20, new Part("a", "a"), new Part("b", "b"));
             book.Gift("free", new Part("free", "sample", 3));
             string Label(string k) => k == "date" ? "日号" : k;

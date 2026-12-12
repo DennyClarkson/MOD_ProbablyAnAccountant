@@ -42,18 +42,25 @@ namespace ProbablyAccountant
         };
 
         internal static void Show(CustomUIBuilder b, Book book, int from, int to, int shift, Action<int> openDay,
-            int view,bool weekly,bool compare,Action<int,bool,bool> changed)
+            int view, bool weekly, bool compare, Action<int, bool, bool> changed, int focus, Action<int> remember)
         {
             int cutoff = Math.Min(to, book.Day - 1);
-            if (cutoff < from || cutoff < book.First) { b.AddLabel(T("none")); return; }
+            if (cutoff < from || cutoff < book.First) { Caption(b, T("noClose")); return; }
+            if (focus < from || focus > cutoff) focus = cutoff;
             Action redraw = null;
+            void Focus(int day)
+            {
+                focus = day;
+                remember(day);
+                redraw?.Invoke();
+            }
             b.BeginRow(10);
             b.AddDropdown(Views.Select(v => T(v.Key)).ToArray(), view, i => { view = i; redraw?.Invoke(); });
-            b.Last.SetPreferredSize(330, 40);
-            b.AddToggle(T("chartWeekly"), weekly, value => { weekly = value; redraw?.Invoke(); });
-            var weeklyButton = b.Last.SetPreferredSize(175, 40);
+            b.Last.SetPreferredSize(355, 40).SetFixedWidth(355);
+            b.AddToggle(T("chartWeekly"), weekly, value => { weekly = value; Focus(cutoff); });
+            var weeklyButton = b.Last.SetPreferredSize(185, 40).SetFixedWidth(185);
             b.AddToggle(T("chartCompare"), compare, value => { compare = value; redraw?.Invoke(); });
-            var compareButton = b.Last.SetPreferredSize(305, 40);
+            var compareButton = b.Last.SetPreferredSize(334, 40).SetFixedWidth(334);
             b.End();
             b.BeginColumn(6);
             var host = b.CurrentContainer;
@@ -63,15 +70,15 @@ namespace ProbablyAccountant
             redraw = () =>
             {
                 if (!host) return;
-                changed(view,weekly,compare);
+                changed(view, weekly, compare);
                 CustomUIBuilder.ClearContainer(host);
                 var content = new CustomUIBuilder(CustomUIManager.Instance, window, host);
                 bool forecast = Views[view].Key == "chartForecast";
-                weeklyButton.SetInteractable(!forecast);
-                compareButton.SetInteractable(!forecast);
+                weeklyButton.SetBool(forecast || weekly, false).SetInteractable(!forecast);
+                compareButton.SetBool(!forecast && compare, false).SetInteractable(!forecast);
                 if (forecast) Projection(content, book, cutoff);
-                else History(content, book, from, cutoff, shift, view, weekly, compare, openDay);
-                Paper.Letter(host,false);
+                else History(content, book, new ChartPage(from, cutoff, weekly, focus), shift, view, compare, Focus, openDay);
+                Paper.Letter(host, false);
                 CustomUIBuilder.RebuildLayout(host);
             };
             redraw();
@@ -79,107 +86,119 @@ namespace ProbablyAccountant
 
         private static string Percent(decimal rate) => (100 * rate).ToString("0.####", CultureInfo.InvariantCulture);
         private static string Span(int start, int end) => start == end ? T("chartDay", end) : T("chartSpan", start, end);
-        private static void Caption(CustomUIBuilder b, string text) => b.AddLabel(text).Last.SetPreferredSize(850, 0);
-
-        private static void History(CustomUIBuilder b, Book book, int from, int cutoff, int shift, int view,
-            bool weekly, bool compare, Action<int> openDay)
+        internal static void Caption(CustomUIBuilder b, string text, int width = Plot.Width)
         {
-            var endpoints = new List<int>();
-            for (int start = from; start <= cutoff;)
-            {
-                int end = weekly ? Math.Min(cutoff, Period.Start(start, Period.Week) + Period.Week - 1) : start;
-                endpoints.Add(end);
-                start = end + 1;
-            }
-            // The first days of a month can be both WTD and MTD. Use the same
-            // period offset as the statements, including for an individual Monday.
+            var label = b.AddLabel(text).Last.SetFixedWidth(width).text;
+            label.richText = false;
+            label.enableWordWrapping = true;
+            label.fontSize = 18;
+        }
+
+        private static void History(CustomUIBuilder b, Book book, ChartPage page, int shift, int view,
+            bool compare, Action<int> focus, Action<int> openDay)
+        {
+            // The offset belongs to the whole statement, even on a short page or a single Monday.
             var metrics = Views[view].Items;
-            var names = metrics.Select(m => T(m.Key)).ToList();
-            if (compare)
+            var names = metrics.Select(m => T(m.Key)).ToArray();
+            bool previous = compare && book.LastClose(page.Last - shift)?.Seal.Day >= page.First - shift;
+            string range = previous ? T("chartPair", page.First, page.Last, Math.Max(1, page.First - shift), page.Last - shift)
+                : Span(page.First, page.Last) + (compare ? "   ·   " + T("chartNoPrior") : "");
+            if (page.Total > 1)
             {
-                names.AddRange(metrics.Select(m => T("chartPrior", T(m.Key))));
-                Caption(b, cutoff - shift > 0 ? T("chartPair", from, cutoff, Math.Max(1, from - shift), cutoff - shift)
-                    : T("chartNoPrior"));
-            }
-            int n = endpoints.Count;
-            var dates = new string[n];
-            var markers = new string[n];
-            var values = names.Select(_ => new decimal?[n]).ToArray();
-            for (int i = 0; i < n; i++)
-            {
-                int end = endpoints[i], start = i == 0 ? from : endpoints[i - 1] + 1;
-                dates[i] = Span(start, end);
-                var flags = new List<string>();
-                for (int prior = 0; prior <= (compare ? 1 : 0); prior++)
+                b.BeginRow(6, UnityEngine.TextAnchor.MiddleLeft);
+                void Turn(string label, bool enabled, int day)
                 {
-                    // Shift both endpoints by the same length, even for a short final week.
-                    int lo = start - prior * shift, hi = end - prior * shift;
-                    if (lo < book.First) continue;
-                    var report = new Report(book, lo, hi);
-                    var entries = book.Entries(lo,hi).ToList();
-                    var seal = entries.LastOrDefault(e => e.Kind == Kind.Seal && e.Day == hi);
-                    bool valid = report.Complete && seal != null;
-                    if (valid)
-                        for (int s = 0; s < metrics.Length; s++)
-                            values[prior * metrics.Length + s][i] = metrics[s].Value(report, seal);
-                    var events = new List<string>();
-                    if (!valid || entries.Any(e => e.Kind == Kind.Gap)) events.Add(T("chartMissing"));
-                    if (valid && !report.Verified) events.Add(T("chartCheck"));
-                    if (entries.Any(e => e.Kind == Kind.Policy)) events.Add(T("chartPolicy"));
-                    if (entries.Any(e => e.Kind == Kind.RentPayment)) events.Add(T("kRentPayment"));
-                    if (entries.Any(e => e.Kind == Kind.Grace)) events.Add(T("kGrace"));
-                    if (report.Estimated) events.Add(T("chartEstimate"));
-                    if (entries.Any(e => e.Lines.Any(l => l.Debit == A.Loss))) events.Add(T("chartLoss"));
-                    if (entries.Any(e => e.Kind == Kind.Buy && e.Lines.Any(l => l.Debit == A.Equipment)))
-                        events.Add(T("chartEquipment"));
-                    var previous = book.LastClose(lo-1)?.Seal;
-                    bool changed = false;
-                    foreach (var current in entries.Where(e => e.Kind == Kind.Seal))
-                    {
-                        if (previous != null && (previous.Rate != current.Rate || previous.Model != current.Model))
-                            changed = true;
-                        previous = current;
-                    }
-                    if (changed) events.Add(T("chartRate"));
-                    if (valid && Views[view].Key == "chartHistory" && (changed || i == 0))
-                        events.Add(T("chartModel", seal.Model, Percent(seal.Rate)));
-                    if (events.Count != 0)
-                    {
-                        string detail = string.Join(" · ", events);
-                        flags.Add(prior == 0 ? detail : T("chartPrior", detail));
-                    }
+                    var e = b.AddButton(label, () => focus(day)).Last;
+                    e.SetPreferredSize(52, 34).SetFixedWidth(52).SetInteractable(enabled);
                 }
-                markers[i] = string.Join("\n", flags);
+                Turn("‹", page.Number > 1, page.First - 1);
+                Turn("›", page.Number < page.Total, page.Last + 1);
+                Caption(b, T("pages", page.Number, page.Total) + "     " + range, Plot.Width - 116);
+                b.End();
             }
-            Plot.Draw(b, dates, names.ToArray(), values, null, markers, i => openDay(endpoints[i]));
+            else if (compare) Caption(b, range);
+
+            var rows = new PlotRow[previous ? 2 : 1];
+            for (int p = 0; p < rows.Length; p++)
+            {
+                var row = rows[p] = new PlotRow(metrics.Length, page.Columns.Length);
+                for (int i = 0; i < page.Columns.Length; i++)
+                {
+                    var period = page.Columns[i].Earlier(p * shift);
+                    row.Dates[i] = period.To < 1 ? "—" : Span(Math.Max(1, period.From), period.To);
+                    if (period.CanOpen(book)) row.Open[i] = () => openDay(period.To);
+                    var report = period.Read(book);
+                    if (report == null) { row.Notes[i] = T("chartMissing"); continue; }
+                    var seal = report.Complete ? book.LastClose(period.To)?.Seal : null;
+                    if (seal != null)
+                        for (int s = 0; s < metrics.Length; s++)
+                            row.Values[s][i] = metrics[s].Value(report, seal);
+                    row.Notes[i] = Events(book, report, seal, Views[view].Key, i == 0);
+                }
+            }
+            Plot.Draw(b, names, rows, false);
             Caption(b, T("chartHint"));
+        }
+
+        private static string Events(Book book, Report report, Entry seal, string view, bool first)
+        {
+            var events = new List<string>();
+            if (seal == null) events.Add(T("chartMissing"));
+            else if (!report.Verified) events.Add(T("chartCheck"));
+            else if (view == "chartMargins" && report.Revenue <= 0) events.Add(T("apWhynoRevenue"));
+            else if (view == "chartTurns" && !report.Turnover.HasValue)
+                events.Add(T(report.MeanInventory <= 0 ? "apWhynoInventory" : "apWhynoTurn"));
+            var previous = book.LastClose(report.From - 1)?.Seal;
+            bool changed = false, policy = false, rent = false, grace = false, loss = false, equipment = false;
+            foreach (var current in book.Entries(report.From, report.To))
+            {
+                policy |= current.Kind == Kind.Policy;
+                rent |= current.Kind == Kind.RentPayment;
+                grace |= current.Kind == Kind.Grace;
+                foreach (var line in current.Lines)
+                {
+                    loss |= line.Debit == A.Loss;
+                    equipment |= current.Kind == Kind.Buy && line.Debit == A.Equipment;
+                }
+                if (current.Kind != Kind.Seal) continue;
+                if (previous != null && (previous.Rate != current.Rate || previous.Model != current.Model))
+                    changed = true;
+                previous = current;
+            }
+            if (policy) events.Add(T("chartPolicy"));
+            if (rent) events.Add(T("kRentPayment"));
+            if (grace) events.Add(T("kGrace"));
+            if (report.Estimated) events.Add(T("chartEstimate"));
+            if (loss) events.Add(T("chartLoss"));
+            if (equipment) events.Add(T("chartEquipment"));
+            if (changed) events.Add(T("chartRate"));
+            if (seal != null && view == "chartHistory" && (changed || first))
+                events.Add(T("chartModel", seal.Model, Percent(seal.Rate)));
+            return string.Join(" · ", events);
         }
 
         private static void Projection(CustomUIBuilder b, Book book, int cutoff)
         {
-            var seal = book.IsClosed(cutoff)?book.LastClose(cutoff).Seal:null;
-            if (seal == null) { b.AddLabel(T("none")); return; }
+            var seal = book.IsClosed(cutoff) ? book.LastClose(cutoff).Seal : null;
+            if (seal == null) { Caption(b, T("dcfGap")); return; }
             var model = Dcf.AtClose(book, seal);
-            if (model == null) { b.AddLabel(T("apDifferentModel")); return; }
-            if (model.Cases == null || model.Cases.Length != 3)
+            if (model == null) { Caption(b, T("apDifferentModel")); return; }
+            if (model.Cases == null || model.Cases.Length != 3 || model.Cases[0].Forecast.Length == 0)
             {
-                b.AddLabel(T(string.IsNullOrEmpty(model.Reason) ? "none" : model.Reason));
+                Caption(b, T(string.IsNullOrEmpty(model.Reason) ? "dcfUnstable" : model.Reason));
                 return;
             }
-            var values = model.Cases.Select(c => c.Forecast.Select(v => (decimal?)v).ToArray()).ToArray();
-            var dates = Enumerable.Range(1, values[0].Length).Select(i => T("chartFuture", i)).ToArray();
             var names = new[] { T("chartDown"), T("chartBase"), T("chartUp") };
-            var markers = new string[dates.Length];
-            markers[0] = T("chartStart");
-            Caption(b, T("chartProjection", cutoff, Percent(seal.Rate)));
-            CustomUIElement detail = null;
-            Plot.Draw(b, dates, names, values, new[] { true, true, true }, markers, i =>
+            var row = new PlotRow(names.Length, model.Cases[0].Forecast.Length);
+            for (int i = 0; i < row.Dates.Length; i++)
             {
-                var cells = names.Select((name, s) => name + " " + values[s][i].Value.ToString("0.##", CultureInfo.InvariantCulture));
-                detail.SetText(dates[i] + "   " + string.Join("   ", cells));
-            });
+                row.Dates[i] = T("chartFuture", i + 1);
+                for (int s = 0; s < names.Length; s++) row.Values[s][i] = model.Cases[s].Forecast[i];
+            }
+            row.Notes[0] = T("chartStart");
+            Caption(b, T("chartProjection", cutoff, Percent(seal.Rate)));
+            Plot.Draw(b, names, new[] { row }, true);
             Caption(b, T("chartForecastHint"));
-            detail = b.Last;
         }
     }
 }

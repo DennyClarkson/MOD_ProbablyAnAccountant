@@ -50,6 +50,7 @@ namespace ProbablyAccountant
             WholesaleAndValues();
             Trades();
             StoryActions();
+            LoanReplay();
             int story = checks;
             Production();
             CraftingReplay();

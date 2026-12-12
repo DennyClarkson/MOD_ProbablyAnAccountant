@@ -2,21 +2,26 @@
 [CmdletBinding()]
 param(
     [string] $GamePath = 'F:\SteamLibrary\steamapps\common\Probably Stolen',
-    [switch] $Test, [switch] $OnlyTests, [switch] $Install, [switch] $Probe
+    [switch] $Test, [switch] $OnlyTests, [switch] $Install, [switch] $Probe, [switch] $ReaderQA
 )
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath $PSScriptRoot
+if($Probe -and $ReaderQA){throw 'Choose either -Probe or -ReaderQA.'}
 $managed=Join-Path $GamePath 'Probably Stolen_Data\Managed'
 $work=New-Item -ItemType Directory -Force -Path .scratch
-$target=New-Item -ItemType Directory -Force -Path $(if($Probe){'.scratch\probe\probably_accountant'}else{'dist\probably_accountant'})
+$target=New-Item -ItemType Directory -Force -Path $(if($Probe){'.scratch\probe\probably_accountant'}elseif($ReaderQA){'.scratch\reader-qa\probably_accountant'}else{'dist\probably_accountant'})
 foreach($lib in 'Microsoft.CodeAnalysis','Microsoft.CodeAnalysis.CSharp'){
     [void][Reflection.Assembly]::LoadFrom((Join-Path $PSHOME "$lib.dll"))
 }
 function Build-ManagedAssembly($files,$references,$output,$kind) {
     $options=[Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions]::new($kind).WithOptimizationLevel('Release').WithDeterministic($true)
     $compiler=[Microsoft.CodeAnalysis.CSharp.CSharpCompilation]::Create([IO.Path]::GetFileNameWithoutExtension($output)).WithOptions($options)
+    $parse=[Microsoft.CodeAnalysis.CSharp.CSharpParseOptions]::Default
+    if($ReaderQA -and $kind -eq 'DynamicallyLinkedLibrary'){
+        $parse=$parse.WithPreprocessorSymbols([string[]]@('READER_QA'))
+    }
     $trees=foreach($file in $files) {
-        [Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([IO.File]::ReadAllText($file.FullName),$null,$file.Name)
+        [Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([IO.File]::ReadAllText($file.FullName),$parse,$file.Name)
     }
     $metadata=foreach($reference in $references){[Microsoft.CodeAnalysis.MetadataReference]::CreateFromFile($reference.FullName)}
     $compiler=$compiler.AddSyntaxTrees([Microsoft.CodeAnalysis.SyntaxTree[]]$trees).AddReferences([Microsoft.CodeAnalysis.MetadataReference[]]$metadata)
@@ -45,6 +50,7 @@ if($Test -or $OnlyTests){
     if($OnlyTests){return}
 }
 $files=$core+@(Get-ChildItem ./Mod -Filter *.cs -File)
+if($ReaderQA){$files+=@(Get-Item 'tools\ReaderQA.cs');Write-Warning 'QA build: synthetic pages on first open. Reinstall the normal build after inspection.'}
 if($Probe){$files=@(Get-Item 'tools\Probe.cs','Mod\Entrances.cs','Mod\Language.cs')}
 $refs=Get-ChildItem $managed -File -Filter *.dll | Where-Object Name -Match '^(mscorlib|netstandard|System(\..*)?|0Harmony|UnityEngine(\..*)?|Unity\.TextMeshPro|Unity\.Localization|Unity\.ResourceManager|Assembly-CSharp(-firstpass)?|DOTween(Pro)?|Newtonsoft.Json)\.dll$'
 Build-ManagedAssembly $files $refs (Join-Path $target.FullName 'ProbablyAccountant.dll') DynamicallyLinkedLibrary

@@ -24,7 +24,7 @@ chartWeekly,按周汇总
 chartCompare,对比等长前期
 chartPrior,上期 · {0}
 chartPair,本期第 {0}–{1} 天 · 上期第 {2}–{3} 天
-chartNoPrior,上期早于开局
+chartNoPrior,上期无可用记录
 chartDay,第 {0} 天
 chartSpan,第 {0}–{1} 天
 chartFuture,第 +{0} 周
@@ -55,8 +55,8 @@ chartProjection,截至第 {0} 天 · 未来每周 FCFF · 月折现率 {1}%
 chartDown,保守
 chartBase,基准
 chartUp,乐观
-chartHint,悬停看数值和事件，点击查看当期末日。断线表示缺数或不适用。
-chartForecastHint,虚线为预测。点击任一周查看各情景的估计值。
+chartHint,悬停看读数和事件。点日期查该期末日，断线表示缺数或不适用。
+chartForecastHint,虚线为预测。悬停可预览，点击可固定该周的情景估计值。
 aCash,现金
 aRaw,原材料
 aWip,在制品
@@ -178,10 +178,10 @@ discrepancy,现金核对差额
 equityCheck,权益衔接差额
 positionCheck,资产减负债及权益
 noncash,非现金调整
-working,经营营运资本增加
+working,营运资本变动对现金的影响
 bridge,自由现金流核对差额
 otherBridge,其他现金与利润差异
-capex,现金资本开支
+capex,资本支出对现金的影响
 paid,现金流出
 received,现金流入
 fcff,融资前自由现金流
@@ -493,3 +493,70 @@ txnWineFinish,发酵完工
 txnWineCheck,核对瓶内成本
 txnWineLoss,倒掉酒液
 lotTape,磁带 {0}
+review,核对明细
+chartNoValue,暂无适用数值
+chartOffset,纵轴显示与 {0} 的差额
+operatingOther,经营性其他损益
+paidInterest,减去财务费用
+rewardModel,模型 3 将经营奖励和兑奖净额纳入现金核对。一次性奖励不计入预测销售利润率。
+historicCheck,这次估值沿用旧日结模型。下方可用现行口径复核当时的凭证，原估值保持不变。
+reviewDcf,核对第 {0}–{1} 天的估值样本
+daysMissing,已结 {0} / {1} 天 · 有缺口
+weekProgress,本周进度  {0} / {1} 天
+monthProgress,本月进度  {0} / {1} 天
+closedOne,已结 1 天
+coverageGap,记录缺口
+openChecks,查看核对差额、待核凭证和估计依据
+reviewClear,账目已核对
+reviewWhy,需要核对的事项
+reviewBooks,查看三张报表
+reviewGap,首段未日结期间为 {0}。这段时间没有完整的业绩记录。
+reviewSuspense,待核差异余额为 {0}，借方为正，贷方为负。
+reviewCarried,第 {0} 天日结时仍有成本或来源待核。差异可能来自较早的交易。
+reviewEarlier,追溯截至本期的待核凭证
+reviewIssues,待核凭证  {0}
+reviewEstimates,估计凭证  {0}
+reviewCorrections,冲销与更正  {0}
+reviewFlags,各组按原凭证标记统计，同一笔可同时属于两组。日结快照不重复计数。
+reviewOlderEst,查看期初估计的来源
+reviewLatest,本期最近的待核凭证
+reviewExact,四项差额均为 0。估计金额仍以凭证上的标记为准。
+explainGap,中断后重新接入，缺失交易未补记。
+explainSeal,日结时有未核成本或待核差异。
+explainCash,实存现金与账面不符，差额列为待核现金流。
+explainBase,成本来源未确认。可读的基础价值仅用于估计。
+explainStock,实物盘点与批次数量不符。
+explainInput,耗用或交付缺证据，仅保留已知成本。
+explainOpening,接入时缺少可靠成本。
+explainOther,游戏事件未能完全对应到现金或实物变动。
+giftNote,免费取得，只登记实收数量，不增加收入或现金。
+gapNote,以下分录用于重建期初余额，不影响本期经营现金流。
+correctionNote,已按期初物品核对。点击原凭证查看当时的盘点依据。
+resultsCount,共 {0} 条
+invalidDay,日期应在第 1 至 {0} 天之间。
+everyDate,全部日期
+clearFilter,清除筛选
+anyAccount,全部科目
+anyKind,全部事项
+anyQuality,全部状态
+anyFlow,全部现金流及非现金
+corrections,冲销与更正
+entrySummary,摘要
+quality,标记
+freeShort,零成本
+closedShort,已结
+matchesTotal,筛选合计  ·  {0} 个批次
+knownOnly,仅已知
+addInterest,加回财务费用
+lotQuery,物品、批次号或科目
+tDayError,请输入第 1 至 {0} 天之间的日期
+sourceLimit,仅列至 {0} 的期初来源。清除筛选后可查看或导出整日凭证。
+exactLot,精确追溯  ·  {0}
+allClosed,全部已结日
+evidence,比率计算依据
+evidenceFor,{0}  ·  期间日均 {1}
+dailyMean,当日平均
+evidenceDays,本期已结 {0} 天，应结 {1} 天。点击凭证号查当天的日结记录。
+txnGeorgioOpening,期初 · 乔治奥未还本金
+apBridgeLoan,经营价值 {0} ＋ 超额现金 {1} ＋ 未收本金 {2} − 债务 {3} ＝ 基准权益 {4}
+apLoan,可识别的乔治奥借款按未收回本金面值加入各情景。未赚取的利息和售货机待收款不另加。

@@ -30,7 +30,7 @@
 | 14 | 设备维修与升级 | 部分支持 `HiddenStashHelper.Repair` 和 `AnimalCage.Repair`。升级覆盖冰箱、制瓶机、RAS、反应堆、售货机、水箱、吸尘机器人和兽笼的 12 个入口 | 维修耗材列费用。升级仅向自有且独立入账的单台设备追加已销毁并离开容器的材料账面净额。`Tinkerer` 保留材料和模块移位不计成本。其他改良待支持。 |
 | 15 | 租金、服务、许可及人脉支出 | 部分支持。**实机** `OnRentPaid`、`OnServicePaid`。另接 `OnRentMissed`、`OnPermitBought`、`OnWildUpgradeBought`、`OnInspectorBribe` 及部分[剧情费用](story-hooks.md) | 店铺按周续租，逐日计提，付款冲应付。Wild 设备见第 13 项，其他已匹配项目按现金实扣列费用，消耗人情不等于花费现金。许可实物按账面净额列支。鉴定实收计收入，情报服务完成且扣款相符才列支。长期许可权和租赁使用权未计量。 |
 | 16 | 店铺买断、抵押、借款、提前清偿 | 部分支持 `OnStoreBoughtWithCash`、`OnMortgageTaken`、`OnMortgagePayment` | 买断列长期资产。首付列投资流出，融资部分确认负债。提前清偿循环触发逐期扣款，不另记一次总额。普通 `GetLoan` 和 `PaidLoan` 在此构建方法体为空，不能由 `loanValue` 认定存在另一笔借款。 |
-| 17 | 应收应付、预收预付 | 部分支持。**实机**[应付租金](../Core/Lease.cs)计提与清偿。另接 `OnGeorgioLoan`、`OnGeorgioPayback` 和机内待收款 | 借出列应收，收回按原借出额为限冲本金，多收计其他损益，均列投资现金流。机内款项领取时冲应收。宽限按实际结转欠款校准应付。其他赊购、预收和预付待支持。 |
+| 17 | 应收应付、预收预付 | 部分支持。**实机**[应付租金](../Core/Lease.cs)计提与清偿。另接 `OnGeorgioLoan`、`OnGeorgioPayback` 和机内待收款 | 借出列应收，分次收回按剩余本金为限，超额计其他损益，均列投资现金流。[贷款回放](../Tests/Adapters/LoanTests.cs)核对分次归还和累计通知排重。机内款项领取时冲应收。宽限按实际结转欠款校准应付。其他赊购、预收和预付待支持。 |
 | 18 | 奖励、赠品、拾取、免费取得 | 部分支持拾荒、通缉及 Lou 奖励、单张和批量兑奖、委托交付及[部分剧情奖励](story-hooks.md) | **实机**退休酿酒师套装 11 件。首次开隐藏箱、14 项 Wild 升级、[导师、供应商和分红](story.md)等按实收登记零成本。现金奖励计其他损益，兑奖核对销毁票券与实收，票成本冲收益。`StoreRequest.FillRequest` 须核对请求移除、交货对象数及 `creditReward` 后计销售。其他赠品待核。 |
 | 19 | 失窃、没收、丢弃、损毁 | 部分支持 `StealItem`、`DisposeContraband`、`ClearTrash`、`PlayerStore.Repo` 和部分剧情实物交接 | 失窃按入参物件、没收按 `GetSeizedItems` 清单、清理按垃圾桶移出对象（**实机**过夜清运成本 25）、追缴按自有库存移出对象结转损失。含 Eleanor 物资箱剧情追缴，原物仍在时不转销。独立腐烂、其他销毁及未经确认的结局清算待核。 |
 | 20 | 店主食用、用药等 | 部分支持 `StartingPerkContent.HandleNightEating`、`HealthData.ConsumeImmunivax(GameItem)`、`ConsumeNarcotic(GameItem)`、`TakeZeroChew` 和指定 `ActivateSlotItem` 动作 | 饮酒留瓶按前后 BASE 分摊。Eleanor 零价食物援助按自有实物转提款。夜间进食和补充剂按实减数量，注射与用药按回调中可确认自有的物件列业主提款。其他消耗的判定条件见[个人消费](#顾客退款和个人消费)。未确认日间通用进食结算。 |
@@ -67,7 +67,7 @@
 | [Acceptance.cs](../Tests/Acceptance.cs) 与 [DailyTests.cs](../Tests/DailyTests.cs) | 离线验证购销、在制、生产用电、固定电费、减值、升级与处置、出水成本及读档排重。 | 直接操作合成账簿，未触发游戏补丁。 |
 | [LeaseAndBaseTests.cs](../Tests/LeaseAndBaseTests.cs) | 离线验证周租计提、宽限、跨周付款、旧档期初、已知投入按 BASE 权重分配，以及全缺、部分缺失、已知零成本。 | 不含房东对话、机器身份与物品交付。 |
 | [VerifyAdapters.ps1](../tools/VerifyAdapters.ps1) | 离线回放库存、交易、剧情、制作、售货、设备租购、个人消费及隐藏箱。 | 合成游戏接口，不能核实游戏调用时序。 |
-| [VerifyHooks.ps1](../tools/VerifyHooks.ps1) | 本构建有 105 个静态指定目标和 41 个动态解析的剧情目标，共 146 个，含生命周期补丁。检查唯一性、方法体与观察器签名。 | 不执行补丁，不证明原版触发次数、条件或金额。 |
+| [VerifyHooks.ps1](../tools/VerifyHooks.ps1) | 本构建有 106 个静态指定目标和 41 个动态解析的剧情目标，共 147 个，含生命周期补丁。检查唯一性、方法体与观察器签名。 | 不执行补丁，不证明原版触发次数、条件或金额。 |
 
 `PlayerStore.EndNight` 每扣除一项启用服务的费用后调用一次 `OnServicePaid`。正常过夜由 [Main.cs](../Mod/Main.cs) 在 `BeginDay` 入口结清上一营业日，`SaveGame` 入口暂存检查点。读档时 `OnGameLoadedInit` 清空旧账套，`OnGameLoadedLate` 恢复当前账套。[保存时序](timing.md)记录了触发顺序及例外。
 
