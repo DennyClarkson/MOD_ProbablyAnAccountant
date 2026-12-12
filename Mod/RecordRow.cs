@@ -20,9 +20,14 @@ namespace ProbablyAccountant
             readonly PageHint tip;
             readonly List<TextMeshProUGUI> cells=new List<TextMeshProUGUI>(7);
             RectTransform spine,metricLine;
-            Button previous;
-            Action click,openPrevious;
-            int fields;
+            sealed class Hit
+            {
+                internal Button Button;
+                internal Action Open;
+            }
+            List<Hit> hits;
+            Action click;
+            int fields,targets;
             float left;
             internal bool Alive=>rect;
 
@@ -56,7 +61,8 @@ namespace ProbablyAccountant
             }
             internal void Park()
             {
-                click=openPrevious=null;
+                click=null;
+                if(hits!=null) foreach(var hit in hits) hit.Open=null;
                 if(!rect) return;
                 tip.tooltipText="";
                 rect.gameObject.SetActive(false);
@@ -78,8 +84,7 @@ namespace ProbablyAccountant
             {
                 tip.Dismiss();
                 click=open;
-                openPrevious=null;
-                if(previous) previous.gameObject.SetActive(false);
+                targets=0;
                 tip.tooltipText=hint;
                 fields=0;
                 left=0;
@@ -139,48 +144,64 @@ namespace ProbablyAccountant
                 left+=width+gap;
             }
 
-            // A child Button receives its own click, without forwarding to
-            // the row. Its image sits under the non-interactive TMP text.
-            // Keep the same parent tooltip for both date ranges.
-            internal void PriorCell(string amount,int width,Action open,bool total)
+            // Non-interactive labels share one layout row. Some columns have
+            // a separate destination. Keep their buttons behind the text,
+            // reuse them on page turns and drop any unused bindings in Show.
+            internal void Target(int width,Action open,bool prior=false)
             {
-                if(!previous)
+                if(open==null) return;
+                if(hits==null) hits=new List<Hit>(1);
+                if(targets==hits.Count)
                 {
-                    var child=Create(rect,"CSA.Prior");
+                    var child=Create(rect,"CSA.Link");
                     child.anchorMin=child.anchorMax=child.pivot=new Vector2(0,.5f);
                     child.SetAsFirstSibling();
                     var image=child.gameObject.AddComponent<Image>();
-                    previous=child.gameObject.AddComponent<Button>();
-                    previous.targetGraphic=image;
-                    previous.onClick.AddListener(()=>Invoke(openPrevious));
-                    var tint=previous.colors;
-                    tint.colorMultiplier=1;
-                    tint.fadeDuration=0;
-                    tint.normalColor=tint.selectedColor=new Color32(126,86,53,23);
-                    tint.highlightedColor=new Color32(246,199,117,255);
-                    tint.pressedColor=Paper.Mark;
-                    previous.colors=tint;
+                    var hit=new Hit{Button=child.gameObject.AddComponent<Button>()};
+                    hit.Button.targetGraphic=image;
+                    hit.Button.onClick.AddListener(()=>Invoke(hit.Open));
+                    hits.Add(hit);
                 }
-                openPrevious=open;
-                var area=(RectTransform)previous.transform;
+                var link=hits[targets++];
+                link.Open=open;
+                var control=link.Button;
+                control.name=prior?"CSA.Prior":"CSA.Link";
+                var area=(RectTransform)control.transform;
                 area.anchoredPosition=new Vector2(left,0);
                 area.sizeDelta=new Vector2(width,layout.preferredHeight);
-                previous.gameObject.SetActive(true);
+                var tint=control.colors;
+                tint.colorMultiplier=1;
+                tint.fadeDuration=0;
+                tint.normalColor=tint.selectedColor=prior?(Color)new Color32(126,86,53,23):Color.clear;
+                tint.highlightedColor=new Color32(246,199,117,255);
+                tint.pressedColor=Paper.Mark;
+                control.colors=tint;
+                control.gameObject.SetActive(true);
+            }
+
+            internal void PriorCell(string amount,int width,Action open,bool total)
+            {
+                Target(width,open,true);
                 Cell(amount,width,right:true,gap:0,bold:total);
             }
 
-            // Keep the account and the supporting reference on separate
-            // baselines. A long item name never shrinks the account above.
-            internal void AccountCell(string account,string detail,int width)
+            // Keep the title and supporting reference on separate baselines.
+            // A long item name never shrinks the account above.
+            internal void AccountCell(string account,string detail,int width) => Pair(account,detail,width);
+
+            internal void Pair(string title,string detail,int width,Color32? ink=null,bool right=false,Color32? noteInk=null)
             {
                 float x=left;
-                Cell(account,width,gap:0,bold:true);
-                var name=cells[fields-1].rectTransform;
-                name.sizeDelta=new Vector2(width,23);
-                name.anchoredPosition=new Vector2(x,10);
+                Cell(title,width,right,ink,gap:0,bold:true);
+                if(!string.IsNullOrEmpty(title))
+                {
+                    var name=cells[fields-1].rectTransform;
+                    name.sizeDelta=new Vector2(width,23);
+                    name.anchoredPosition=new Vector2(x,10);
+                }
                 if(string.IsNullOrEmpty(detail)) return;
                 left=x;
-                Cell(detail,width,ink:Paper.Secondary,gap:0);
+                Cell(detail,width,right,noteInk??Paper.Secondary,gap:0);
                 var note=cells[fields-1];
                 note.fontSizeMax=16;
                 note.rectTransform.sizeDelta=new Vector2(width,21);
@@ -244,6 +265,13 @@ namespace ProbablyAccountant
             internal void Show()
             {
                 for(int i=fields;i<cells.Count;i++) cells[i].gameObject.SetActive(false);
+                if(hits==null) return;
+                for(int i=targets;i<hits.Count;i++)
+                {
+                    var hit=hits[i];
+                    hit.Open=null;
+                    hit.Button.gameObject.SetActive(false);
+                }
             }
         }
 
@@ -262,6 +290,7 @@ namespace ProbablyAccountant
             var book=Book;
             var slots=new RecordRow[Math.Min(Rows,total)*parts];
             int entries=book.Journal.Count,day=book.Day,stock=book.Lots.Count;
+            var last=book.LastClose(day-1);
             string language=Language+T("indexDaily");
             void Fill()
             {
@@ -272,7 +301,8 @@ namespace ProbablyAccountant
             bool Turn()
             {
                 if(!ReferenceEquals(book,Book) || book.Day!=day || book.Journal.Count!=entries ||
-                    book.Lots.Count!=stock || language!=Language+T("indexDaily")) return false;
+                    book.Lots.Count!=stock || !ReferenceEquals(last,book.LastClose(day-1)) ||
+                    language!=Language+T("indexDaily")) return false;
                 foreach(var slot in slots) if(slot==null || !slot.Alive) return false;
                 Fill();
                 return true;

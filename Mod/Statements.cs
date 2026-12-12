@@ -129,6 +129,18 @@ namespace ProbablyAccountant
             bg.raycastTarget=false;
             bg.color=total?new UnityEngine.Color32(55,103,83,43):new UnityEngine.Color32(125,80,38,19);
         }
+        // The period can come from either a statement column or an archive
+        // row. Keep the calendar stride and omit non-operating transfers.
+        static void ProfitJournal(Report period,string metric,A[] accounts,int stride=0)
+        {
+            Navigate("journal",x=>{
+                x.From=period.From; x.To=period.To; x.SealedOnly=true;
+                x.Matched=x.Full?0:period.Expected;
+                if(stride>0) x.Span=stride;
+                x.Activity=ActivityFilter.Activity; x.Metric=metric; x.Focus=accounts;
+            });
+        }
+
         static void StatementDetail(int sheet,StatementLine line,Report period)
         {
             if(line.Movement.HasValue)
@@ -140,11 +152,7 @@ namespace ProbablyAccountant
             {
                 // Profit contributions exclude opening and closing transfers.
                 // Show the signed effect on profit, like the shop summary.
-                Navigate("journal",x=>{
-                    x.From=period.From; x.To=period.To; x.SealedOnly=true;
-                    x.Matched=x.Full?0:period.Expected;
-                    x.Activity=ActivityFilter.Activity; x.Metric=line.Key; x.Focus=line.Accounts;
-                });
+                ProfitJournal(period,line.Key,line.Accounts);
                 return;
             }
             if(sheet==1 && line.Individual && period.Days>0)

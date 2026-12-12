@@ -259,6 +259,12 @@ namespace ProbablyAccountant
             if(quiet) Button(T(v.ShowBalances?"quietHide":"quietShow"),()=>{
                 v.ShowBalances=!v.ShowBalances; Refresh();
             },272,v.ShowBalances);
+            else if(v.From==v.To && Book.IsClosed(v.To))
+            {
+                int seal=Book.LastClose(v.To).Next-1;
+                Button(T("daySlip")+"  "+VoucherId(seal),()=>Navigate("voucher",x=>x.Selected=seal),272);
+                Hint(T("tHow"));
+            }
             else Compact(T("tHow"),272);
             Button(T("navJournal"),()=>JournalFor(),168);
             End();

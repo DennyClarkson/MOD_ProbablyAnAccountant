@@ -570,7 +570,7 @@ allClosed,All closed days
 evidence,Ratio details
 evidenceFor,{0}  ·  Daily average {1}
 dailyMean,Daily mean
-evidenceDays,Closed {0} of {1} days. Select a voucher for its closing record.
+evidenceDays,{0} of {1} days on file have closed. Select a row for that day’s record.
 txnGeorgioOpening,Georgio opening loan
 apBridgeLoan,Enterprise {0} + excess cash {1} + loan principal {2} − debt {3} = base equity {4}
 apLoan,All cases add identifiable Georgio principal at face value. Future interest and vending receipts are excluded from this adjustment.
@@ -663,10 +663,10 @@ historyAll,All periods
 historyWeek,Weeks only
 historyMonth,Months only
 historyPeriod,Period
-historyTip,Select a period for statements or an amount for its records. Each month already includes its weeks.
+historyTip,Select a period for shop results or an amount for its transactions. The month includes the weeks below.
 txnRecycleOrphan,Unmatched recycler work
 historyCash,Cash from ops.
-historyTrace,Select a period for statements, an amount for its records or the status to review the books.
+historyTrace,Select a period for shop results or an amount for transactions. Open statements on the right.
 explainRecycle,The machine or progress no longer matches the ledger. Residual cost went to suspense.
 restartCash,Cash reset on reopening
 restartEquity,Equity reset on reopening
@@ -1257,3 +1257,24 @@ shortOpening,Partial opening period
 compareOpening,The first period starts when the book opens. Changes are hidden for that partial period.
 shortWeek,Partial week
 chartPriorShort,* The earlier period starts on day {0}. Changes are hidden when the day counts differ.
+archiveDays,{0}d
+historyDetail,Details
+archiveLoss,Loss {0}
+archiveGain,Profit {0}
+archiveEven,Even
+basisMath,({0} + {1}) ÷ 2 = {2}   Select an amount for accounts or a voucher for the close.
+basisMean,Each day counts once, using its opening and closing average. Select an amount for accounts or a voucher for the close.
+basisAccounts,View accounts
+basisCloseHint,Select this row for the day’s closing slip.
+daySlip,Daily close
+daySlipHelp,Select a total for transactions or shop results. The balances below cover this day.
+slipBalance,Daily balances
+slipMonth,Month end. Moving this month’s result to retained earnings does not change today’s profit.
+slipPlan,Shop value
+slipNoQuote,No estimate · See why
+slipPolicy,Stock write-downs {0} at close  ·  Monthly discount rate {1}
+slipEstimate,Some amounts for this day are estimates.
+slipT,Day’s T-accounts
+slipNet,Change
+slipOpen,Select for this day’s account details.
+slipRestart,The book restarted that day. Changes use the new opening balances.

@@ -54,24 +54,51 @@ namespace ProbablyAccountant
             if (FirstMissing == 0 && next <= to) { FirstMissing = next; LastMissing = to; }
         }
 
-        // Use exactly the same sequence of day seals and opening balances
-        // as the report. Missing days must never turn into synthetic zeroes.
-        internal static List<(int Index,decimal Start,decimal End,decimal Mean)> Daily(
-            Book book, Report period, Func<Totals,decimal> read)
+        // One indexed close per recorded day. A report and its evidence
+        // have the same lifetime. A new close or a restored book rebuilds
+        // the reader before a page can access a different set of vouchers.
+        internal static DailySeries Daily(Book book,Report period,Func<Totals,decimal> read) =>
+            new DailySeries(book,period,read);
+
+        internal sealed class DailySeries : IReadOnlyList<(int Index,decimal Start,decimal End,decimal Mean)>
         {
-            var result = new List<(int,decimal,decimal,decimal)>();
-            decimal start = read(period.Opening);
-            for (int i=period.FirstPosting; i<period.AfterPostings; i++)
+            readonly Book book;
+            readonly Report period;
+            readonly int first;
+            readonly Func<Totals,decimal> read;
+            public int Count=>period.Days;
+
+            internal DailySeries(Book book,Report period,Func<Totals,decimal> read)
             {
-                var e = book.Journal[i];
-                if (e.Kind==Kind.Gap && book.IsClosed(e.Day))
-                    start = read(Report.RestartOpening(book,i,period.AfterPostings));
-                if (e.Kind!=Kind.Seal) continue;
-                decimal end = read(book.LastClose(e.Day).End);
-                result.Add((i,start,end,(start+end)/2));
-                start = end;
+                this.book=book; this.period=period; this.read=read;
+                first=book.ClosedThrough(period.To)-period.Days;
             }
-            return result;
+
+            public (int Index,decimal Start,decimal End,decimal Mean) this[int index]
+            {
+                get
+                {
+                    if(index<0 || index>=Count) throw new ArgumentOutOfRangeException(nameof(index));
+                    var close=book.CloseAt(first+index);
+                    var opening=index==0?period.Opening:book.CloseAt(first+index-1).End;
+                    if(period.Gap && index>0)
+                    {
+                        // A restart can replace the opening between real
+                        // closes. Do not carry the abandoned balance through.
+                        int i=book.FirstIndex(close.Seal.Day);
+                        if(book.Journal[i].Kind==Kind.Gap)
+                            opening=Report.RestartOpening(book,i,close.Next);
+                    }
+                    decimal start=read(opening),end=read(close.End);
+                    return (close.Next-1,start,end,(start+end)/2);
+                }
+            }
+
+            public IEnumerator<(int Index,decimal Start,decimal End,decimal Mean)> GetEnumerator()
+            {
+                for(int i=0;i<Count;i++) yield return this[i];
+            }
+            System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator()=>GetEnumerator();
         }
 
         // Search by complete line key, never by an unanchored text prefix.

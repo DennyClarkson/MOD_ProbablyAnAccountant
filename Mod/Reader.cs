@@ -652,7 +652,8 @@ namespace ProbablyAccountant
                     ?e.Item.Substring(split+1).Trim():e.Item.Substring(0,split).Trim()),290);
             }
             QuantityLinks(e,i);
-            if(e.Kind==Kind.Policy || e.Kind==Kind.Seal) Text(T("policynow")+"   "+T(e.Impairment?"on":"off"));
+            if(e.Kind==Kind.Seal) DaySlip(e,i);
+            if(e.Kind==Kind.Policy) Text(T("policynow")+"   "+T(e.Impairment?"on":"off"));
             TransferNote(i);
             var flow=Flow.None;
             bool different=false;

@@ -52,6 +52,18 @@ namespace ProbablyAccountant
             index = new Reconciliation(b, 2, 7);
             Check(index.FirstMissing == 4 && index.LastMissing == 6 && index.Issues.Count == 2,
                 "recognize first nonconsecutive close and gap voucher");
+            int visits=0;
+            var across=Reconciliation.Daily(b,new Report(b,1,7),t=>{ visits++;return t[A.Cash]; });
+            Check(across.Count==3 && visits==0 && across[2].Start==10 && visits==2 &&
+                across[2].End==12 && b.Journal[across[2].Index].Day==7 &&
+                across[0].Start==100 && across[1].End==85,
+                "random access reads only requested seals and uses rebuilt opening");
+            Check(series.Count==2 && series[1].End==24 && series[0].Start==9 &&
+                Reconciliation.Daily(b,new Report(b,4,6),t=>t.Assets).Count==0,
+                "later closes do not extend an earlier evidence window or fill a gap");
+            bool rejected=false;
+            try {var unused=across[3];} catch(ArgumentOutOfRangeException) {rejected=true;}
+            Check(rejected,"daily evidence bounds");
             var q = new Book("review.base", 1);
             q.BaseReceipt("inventory.in#1", new Part("item/12","tape"),9);
             q.BaseReceipt("inventory.in#2", new Part("item/123","tape"),9);

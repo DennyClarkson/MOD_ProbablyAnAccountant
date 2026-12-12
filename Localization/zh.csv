@@ -570,7 +570,7 @@ allClosed,全部已结日
 evidence,比率计算依据
 evidenceFor,{0}  ·  期间日均 {1}
 dailyMean,当日平均
-evidenceDays,本期已结 {0} 天，应结 {1} 天。点击凭证号查当天的日结记录。
+evidenceDays,建账范围内共 {1} 天，其中 {0} 天已日结。点任意一行查看。
 txnGeorgioOpening,期初 · 乔治奥未还本金
 apBridgeLoan,经营价值 {0} ＋ 超额现金 {1} ＋ 未收本金 {2} − 债务 {3} ＝ 基准权益 {4}
 apLoan,可识别的乔治奥借款按未收回本金面值加入各情景。未赚取的利息和售货机待收款不另加。
@@ -663,10 +663,10 @@ historyAll,周月合看
 historyWeek,只看周报
 historyMonth,只看月报
 historyPeriod,会计期间
-historyTip,点周次或月份打开三张报表，点金额追查来源。月报包含下方各周，请勿重复相加。
+historyTip,点期间看简报，点金额查交易。月报已包含下方各周。
 txnRecycleOrphan,回收机余量待核
 historyCash,经营现金流
-historyTrace,点周次或月份查看三张报表，点金额查看明细，点状态核对账目。
+historyTrace,点期间看简报，点金额查交易，右侧打开三大报表。
 explainRecycle,机器或剩余进度与账簿不符，残余成本转入待核。
 restartCash,重建期初的现金变动
 restartEquity,重建期初的权益变动
@@ -1257,3 +1257,24 @@ shortOpening,建账未满一期，暂不比较
 compareOpening,建账前没有记录。首期只列已记金额，不计算差额。
 shortWeek,不足一周
 chartPriorShort,* 上期从第 {0} 天开始记账。两边天数不同时不计算差额。
+archiveDays,{0} 天
+historyDetail,展开查看
+archiveLoss,亏 {0}
+archiveGain,赚 {0}
+archiveEven,持平
+basisMath,({0} + {1}) ÷ 2 = {2}   点金额查当天账户，点凭证号看日结。
+basisMean,每天取期初和期末的平均数，再对所有已结日求平均。点金额查科目，点凭证号看日结。
+basisAccounts,查看相关科目
+basisCloseHint,点这一行查看当天的日结单。
+daySlip,日结单
+daySlipHelp,点金额查收支或经营简报。下表按当天的账面余额列示。
+slipBalance,当天账目
+slipMonth,今天也是月末。结转只移入留存收益，不再计算一次赚亏。
+slipPlan,店铺估值
+slipNoQuote,当天没有估值，查看原因
+slipPolicy,日结时存货减值 {0}  ·  月折现率 {1}
+slipEstimate,本日账面金额含估计。
+slipT,当天 T 账
+slipNet,余额变化
+slipOpen,点击查看这一天的账目明细。
+slipRestart,这天重新建账，余额变化从新期初算起。

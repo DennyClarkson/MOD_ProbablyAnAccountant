@@ -31,7 +31,7 @@ namespace ProbablyAccountant
             ShopT(A.Cash);
         }
 
-        static void MoneyStrip(ShopSummary s,Action profitPage=null)
+        static void MoneyStrip(ShopSummary s,Action profitPage=null,int sealDay=0)
         {
             bool visible=s.Days>0;
             void Profit()
@@ -50,10 +50,21 @@ namespace ProbablyAccountant
                 var line=OpenRow(222,67,open,hint,false);
                 line.Metric(label,amount,value<0?Paper.Rust:Paper.Sea,primary);
             }
-            Slot(T("shopReceived"),visible?s.Moves.Received:(decimal?)null,"receivedHint",()=>ActivityJournal(ActivityFilter.Received));
-            Slot(T("shopPaid"),visible?s.Moves.Paid:(decimal?)null,"paidHint",()=>ActivityJournal(ActivityFilter.Paid));
+            // A day slip can be opened from an entire month. Its links
+            // always belong to the seal, even when the caller was filtered.
+            void Journal(ActivityFilter filter,Flow? flow=null)
+            {
+                if(sealDay==0) { ActivityJournal(filter,flow:flow); return; }
+                Navigate("journal",x=>{
+                    x.From=x.To=sealDay; x.Span=1; x.SealedOnly=true;
+                    x.Activity=filter; x.CashFlow=flow;
+                });
+            }
+            void Cash() { if(sealDay>0) TraceDay(sealDay,A.Cash); else CashT(); }
+            Slot(T("shopReceived"),visible?s.Moves.Received:(decimal?)null,"receivedHint",()=>Journal(ActivityFilter.Received));
+            Slot(T("shopPaid"),visible?s.Moves.Paid:(decimal?)null,"paidHint",()=>Journal(ActivityFilter.Paid));
             bool cashPage=v.Page=="tDaily" && v.SingleAccount && Accounts[v.Account]==A.Cash;
-            Slot(T(s.Open?"shopCashNow":"cashEnd"),s.Cash,cashPage?"cashListHint":"cashNowHint",CashT);
+            Slot(T(s.Open?"shopCashNow":"cashEnd"),s.Cash,cashPage?"cashListHint":"cashNowHint",Cash);
             string profit=T(s.Profit<0?"resultLoss":s.Profit>0?"resultGain":"shopProfit");
             string mark=s.Provisional || s.Gap?"resultPending":s.Open?"resultOpen":s.Estimated?"estShort":null;
             if(mark!=null) profit+=" · "+T(mark);
@@ -63,7 +74,7 @@ namespace ProbablyAccountant
             {
                 Row();
                 Link(T("unknownMove",N(s.Moves.Unknown.Received),N(s.Moves.Unknown.Paid)),
-                    ()=>ActivityJournal(ActivityFilter.All,flow:Flow.Unclassified),903);
+                    ()=>Journal(ActivityFilter.All,Flow.Unclassified),903);
                 End();
             }
         }
@@ -137,9 +148,12 @@ namespace ProbablyAccountant
             }
             else
             {
-                if(CanIncludeToday) Button(T("includeToday"),IncludeToday,254,true);
-                Button(T("statements"),()=>Navigate("statements"),238);
-                Button(T("ratios"),()=>Navigate("ratios"),238);
+                bool today=CanIncludeToday;
+                if(today) Button(T("includeToday"),IncludeToday,186,true);
+                Button(T("statements"),()=>Navigate("statements"),today?183:222);
+                Button(T("ratios"),()=>Navigate("ratios"),today?167:222);
+                Button(T("journal"),()=>Navigate("journal"),today?184:222);
+                Button(T("charts"),()=>Navigate("charts"),today?162:222);
             }
             End();
         }

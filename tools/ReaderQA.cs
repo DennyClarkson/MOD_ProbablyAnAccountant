@@ -199,6 +199,12 @@ namespace ProbablyAccountant
                 Start(outing,"tDaily",1,balances:true);
                 Start(outing,"ratios",7);
                 Start(monday,"journal",1);
+                foreach(string metric in new[]{"days","inv"})
+                {
+                    var item=new View{Page="evidence",From=1,To=28,Span=28,Offset=2,Evidence=metric};
+                    special.Add(item,monday);
+                    pages.Add((lang,item));
+                }
                 foreach(string page in new[]{"overview","statements","ratios","review","history","charts","premises"})
                 {
                     var first=new View{Page=page,From=1,To=28,Span=28,Weekly=true,Expanded=-1};
@@ -280,6 +286,8 @@ namespace ProbablyAccountant
                 Add("statements",61,61);
                 Add("journal",57,61,x=>x.Quality=2);
                 Add("voucher",60,60,x=>x.Selected=giftSale);
+                foreach(int day in new[]{2,21,28,56,57,60,61})
+                    Add("voucher",1,61,x=>x.Selected=test.LastClose(day).Next-1);
                 Add("valuation",57,57,x=>x.Span=7);
                 Add("charts",1,57,x=>x.ChartDay=22);
                 Add("charts",1,57,x=>x.ChartDay=57);
@@ -380,6 +388,8 @@ namespace ProbablyAccountant
                     test.TraceCost(purchase,ProbablyAccountant.Book.CommissaryKey)!=5.10m) Emit("commissary transfer cost");
                 if(turns.Count<8 || blankChecks<1) Emit("sheet turn coverage "+turns.Count+" blanks="+blankChecks);
                 if(emptyRows<2 || listTurns.Count<24) Emit("insufficient list turns "+listTurns.Count+" blanks="+emptyRows);
+                if(listTurns.Count(t=>t.Page=="evidenceTurn")<20) Emit("missing evidence turns");
+                if(listTurns.Count(t=>t.Page=="historyTurn")<10) Emit("missing history turns");
                 foreach(var g in listTurns.GroupBy(t=>t.Page)) Timing(g.Key,g.ToList());
                 Timing("sheetTurn",turns);
                 if(reportTurns.Count<20) Emit("statement turn coverage "+reportTurns.Count);
@@ -461,6 +471,9 @@ namespace ProbablyAccountant
                 var buttons=page.GetComponentsInChildren<Button>(false).Where(b=>b.name=="CSA.Turn").ToArray();
                 if(buttons.Length<2) return;
                 bool stock=v.Page=="lots";
+                bool basis=v.Page=="evidence",days=v.Evidence=="days";
+                var closes=basis?Book.Journal.Select((e,i)=>(Entry:e,Index:i))
+                    .Where(x=>x.Entry.Kind==Kind.Seal && x.Entry.Day>=v.From && x.Entry.Day<=v.To).ToArray():null;
                 if(stock && v.Account!=0) return;
                 var owner=ui;
                 var old=page.GetComponentsInChildren<Button>(false).Where(b=>b.name=="CSA.Record").ToArray();
@@ -470,6 +483,12 @@ namespace ProbablyAccountant
                 JournalRows journal=null;
                 if(stock)
                     inventory=LotIndex.Sort(test.Lots.Where(p=>p.Key.Contains(v.Filter)),v.LotSort,k=>ItemNames.At(test,k));
+                else if(basis)
+                {
+                    if(days && !page.GetComponentsInChildren<TextMeshProUGUI>(false).Any(t=>
+                        t.text==T("evidenceDays",closes.Length,v.To-Math.Max(v.From,Book.First)+1)))
+                        Emit(at+" expected calendar days before opening");
+                }
                 else if(v.Page=="memoGroup") journal=new JournalRows(test.Journal,v.Selected,v.Until,group:false);
                 else
                 {
@@ -477,7 +496,7 @@ namespace ProbablyAccountant
                     var filter=Enumerable.Range(first,limit-first).Where(i=>Match(test.Journal[i],i)).ToList();
                     journal=new JournalRows(test.Journal,first,limit,filter,!v.Exact && !v.Individual);
                 }
-                int total=stock?inventory.Count:journal.Rows;
+                int total=stock?inventory.Count:basis?closes.Length:journal.Rows;
                 int pages=(total+Rows-1)/Rows;
                 int direction=original==pages-1?-1:1;
                 var sequence=new List<(int Button,int Page)>{(direction>0?1:0,original+direction),(direction>0?0:1,original)};
@@ -513,7 +532,8 @@ namespace ProbablyAccountant
                         if(pos>=total)
                         {
                             emptyRows++;
-                            if(values.Length!=0 || !string.IsNullOrEmpty(tip) || btn.interactable || btn.targetGraphic.raycastTarget)
+                            if(values.Length!=0 || !string.IsNullOrEmpty(tip) || btn.interactable || btn.targetGraphic.raycastTarget ||
+                                btn.GetComponentsInChildren<Button>(false).Length!=1)
                                 Emit(at+" retained old data");
                             continue;
                         }
@@ -525,6 +545,26 @@ namespace ProbablyAccountant
                             if(!tip.Contains(p.Key) || k%2==1 && !values.Any(t=>t.text==N(p.Value.Net)))
                                 Emit(at+" incorrect cost or lot");
                         }
+                        else if(basis)
+                        {
+                            var item=closes[pos];
+                            if(!tip.Contains(VoucherId(item.Index)) || values[0].text!=T("day",item.Entry.Day) ||
+                                btn.GetComponentsInChildren<Button>(false).Length!=(days?1:2))
+                                Emit(at+" stale daily close");
+                            if(days)
+                            {
+                                var daily=new Report(Book,item.Entry.Day,item.Entry.Day);
+                                if(values.Length!=5 || values[3].text!=Signed(daily.Cash-daily.Opening[A.Cash]) ||
+                                    values[4].text!=N(daily.Cash)) Emit(at+" stale daily cash");
+                            }
+                            else
+                            {
+                                decimal Read(Totals t)=>v.Evidence=="assets"?t.Assets:v.Evidence=="owners"?t.Equity:t.Inventory;
+                                decimal amount=Read(Book.LastClose(item.Entry.Day).End);
+                                if(values.Length!=5 || values[3].text!=AnalysisFormat.Number(amount))
+                                    Emit(at+" wrong daily closing amount");
+                            }
+                        }
                         else
                         {
                             var batch=journal.Newest(pos);
@@ -534,6 +574,19 @@ namespace ProbablyAccountant
                     }
                 }
                 if(v.Offset!=original) Emit(at+" original page lost");
+                if(!basis) return;
+                var entry=closes[original*Rows];
+                for(int i=0;i<(days?1:2);i++)
+                {
+                    var row=scroll.content.GetComponentsInChildren<Button>(false).First(b=>b.name=="CSA.Record");
+                    var target=i==0?row:row.GetComponentsInChildren<Button>(false).Single(b=>b.name=="CSA.Link");
+                    int before=Back.Count;
+                    target.onClick.Invoke();
+                    if(Back.Count!=before+1) { Emit(at+" no daily link"); return; }
+                    if(i==0 && !days?v.Page!="trial" || v.From!=entry.Entry.Day || v.To!=v.From || v.Span!=1:
+                        v.Page!="voucher" || v.Selected!=entry.Index) Emit(at+" daily evidence link");
+                    v=Back.Pop(); Render(); Canvas.ForceUpdateCanvases();
+                }
             }
             void CheckChartOptions(RectTransform page,string at)
             {
@@ -655,6 +708,119 @@ namespace ProbablyAccountant
                     Render();
                     Canvas.ForceUpdateCanvases();
                 }
+            }
+
+            void CheckSlip(string at)
+            {
+                int day=Book.Journal[v.Selected].Day;
+                var p=new Report(Book,day,day);
+                Button[] RowsOfSlip()=>scroll.content.GetComponentsInChildren<Button>(false).Where(b=>b.name=="CSA.Record").ToArray();
+                var rows=RowsOfSlip();
+                var amounts=new[]{p.Moves.Received,p.Moves.Paid,p.Cash,p.Profit,p.Cash,p.Inventory,-p.End[A.RentDue]};
+                if(rows.Length!=7+(p.Opening[A.Debt]!=0 || p.Debt!=0?1:0))
+                { Emit(at+" wrong closing slip size "+day);return; }
+                for(int i=0;i<amounts.Length;i++)
+                {
+                    var cells=rows[i].GetComponentsInChildren<TextMeshProUGUI>(false);
+                    if(cells.Last().text!=N(amounts[i])) Emit(at+" closing amount "+day+"/"+i);
+                }
+                string prefix=T("kTransfer")+"  ";
+                bool closing=scroll.content.GetComponentsInChildren<TextMeshProUGUI>(false).Any(t=>t.text.StartsWith(prefix,StringComparison.Ordinal));
+                if(closing!=(day%Period.Month==0)) Emit(at+" missing or extra monthly transfer "+day);
+                if(day!=28) return;
+                for(int i=0;i<8;i++)
+                {
+                    var target=i<7?RowsOfSlip()[i]:scroll.content.GetComponentsInChildren<Button>(false)
+                        .First(b=>b.GetComponentInChildren<TextMeshProUGUI>(false)?.text.StartsWith(prefix,StringComparison.Ordinal)==true);
+                    int previous=v.Selected, depth=Back.Count;
+                    target.onClick.Invoke();
+                    if(Back.Count!=depth+1) { Emit(at+" inactive seal link "+i);return; }
+                    if(i==7?v.Page!="voucher" || v.Selected!=previous-1:
+                        v.From!=day || v.To!=day || v.Span!=1 || v.Page!=new[]{"journal","journal","tDaily","overview","tDaily","trial","tDaily"}[i] ||
+                        i<2 && (!v.SealedOnly || v.Activity!=(i==0?ActivityFilter.Received:ActivityFilter.Paid)) ||
+                        v.Page=="tDaily" && (!v.SingleAccount || Accounts[v.Account]!=(i==6?A.RentDue:A.Cash)))
+                        Emit(at+" wrong seal link "+i);
+                    v=Back.Pop(); Render(); Canvas.ForceUpdateCanvases();
+                }
+            }
+
+            void CheckArchive(string at)
+            {
+                var periods=new PeriodIndex(Book.First,Book.Day-1,v.HistoryUnit);
+                if(periods.Count==0) return;
+                int start=v.Offset;
+                Button[] Records()=>scroll.content.GetComponentsInChildren<Button>(false).Where(b=>b.name=="CSA.Record").ToArray();
+                Button[] Targets(Button row)=>row.GetComponentsInChildren<Button>(false).Where(b=>b.name=="CSA.Link")
+                    .OrderBy(b=>((RectTransform)b.transform).anchoredPosition.x).ToArray();
+                void Inspect(int expected)
+                {
+                    var rows=Records();
+                    var leaf=periods.Page(expected);
+                    if(v.Offset!=expected || rows.Length!=leaf.Length) {Emit(at+" wrong report page");return;}
+                    var header=scroll.content.GetComponentsInChildren<TextMeshProUGUI>(false).Where(t=>t.name=="CSA.Band").ToArray();
+                    if(header.Length!=6) {Emit(at+" archive heading");return;}
+                    float Edge(TextMeshProUGUI l)=>l.rectTransform.TransformPoint(
+                        new Vector3(l.rectTransform.rect.xMax-l.margin.z,0,0)).x;
+                    for(int i=0;i<rows.Length;i++)
+                    {
+                        var p=periods[leaf.Start+i];
+                        var facts=new Report(Book,p.From,p.To);
+                        var t=rows[i].GetComponentsInChildren<TextMeshProUGUI>(false);
+                        var links=Targets(rows[i]);
+                        if(t.Length!=8 || links.Length!=(facts.Days>0?5:0) || t[1].text!=Range(facts.RecordedFrom,p.To) ||
+                            t[2].text!=ArchiveResult(facts) || t[3].text!=(facts.Days==0?"—":N(facts.Revenue)) ||
+                            t[4].text!=(facts.Days==0?"—":N(facts.Gross)) || t[5].text!=(facts.Days==0?"—":Signed(facts.Operating)))
+                        {Emit(at+" stale archive amounts "+i);continue;}
+                        for(int j=0;j<links.Length;j++)
+                        {
+                            var link=links[j];
+                            if(!link.interactable || !link.targetGraphic.raycastTarget ||
+                                Math.Abs(link.transform.position.x-t[j+2].transform.position.x)>1 ||
+                                Math.Abs(Edge(header[j+1])-Edge(t[j+2]))>1)
+                                Emit(at+" archive alignment "+i+"/"+j);
+                        }
+                    }
+                }
+                Inspect(start);
+                if(periods.Pages<=1) return;
+                void Turn(int expected)
+                {
+                    var owner=ui;
+                    var controls=scroll.content.GetComponentsInChildren<Button>(false).Where(b=>b.name=="CSA.Turn").ToArray();
+                    int index=expected>v.Offset?1:0;
+                    if(controls.Length<2 || !controls[index].interactable) { Emit(at+" no report turn");return; }
+                    int gc=GC.CollectionCount(0);
+                    var timer=System.Diagnostics.Stopwatch.StartNew();
+                    controls[index].onClick.Invoke();
+                    double click=timer.Elapsed.TotalMilliseconds;
+                    Canvas.ForceUpdateCanvases();
+                    timer.Stop();
+                    listTurns.Add(("historyTurn",click,timer.Elapsed.TotalMilliseconds,GC.CollectionCount(0)-gc));
+                    if(!ReferenceEquals(owner,ui)) Emit(at+" history frame replaced");
+                    Inspect(expected);
+                }
+                int target=start==0?1:start-1;
+                Turn(target);
+                if(v.HistoryUnit==0 && start==0 && fixture==test)
+                {
+                    var p=periods[periods.Page(target).Start];
+                    for(int i=-1;i<5;i++)
+                    {
+                        var row=Records()[0];
+                        var tap=i<0?row:Targets(row)[i];
+                        var depth=Back.Count;
+                        tap.onClick.Invoke();
+                        if(Back.Count!=depth+1) {Emit(at+" report link inactive");return;}
+                        string page=i<0?"overview":i==4?"statements":"journal";
+                        if(v.Page!=page || v.From!=p.From || v.To!=p.To || v.Span!=p.Span ||
+                            page=="journal" && (!v.SealedOnly || (i<3?
+                            v.Metric!=new[]{"net","aSales","gross"}[i] || v.Activity!=ActivityFilter.Activity:v.CashFlow!=Flow.Operating)))
+                            Emit(at+" wrong archive link "+i);
+                        v=Back.Pop(); Render(); Canvas.ForceUpdateCanvases();
+                        Inspect(target);
+                    }
+                }
+                Turn(start);
             }
 
             void CheckReportRows(RectTransform page,string at)
@@ -850,7 +1016,7 @@ namespace ProbablyAccountant
                     if(active.Length!=usedRows || active.Length>MaxRecords || records.Count>MaxRecords) Emit(at+" record count");
                     foreach(var record in active)
                     {
-                        if(!record.interactable && (v.Page=="tDaily" || v.Page=="journal" || v.Page=="lots" || v.Page=="memoGroup") && !record.targetGraphic.raycastTarget &&
+                        if(!record.interactable && (v.Page=="tDaily" || v.Page=="journal" || v.Page=="lots" || v.Page=="memoGroup" || v.Page=="evidence") && !record.targetGraphic.raycastTarget &&
                             record.GetComponentsInChildren<TextMeshProUGUI>(false).Length==0) continue;
                         if(!record.targetGraphic.raycastTarget || record.GetComponentsInChildren<TextMeshProUGUI>(false).Any(cell=>cell.raycastTarget))
                             Emit(at+" fragmented hit area");
@@ -1004,6 +1170,8 @@ namespace ProbablyAccountant
                                     Emit(at+" out="+key+" x="+(int)left.x+".."+(int)right.x);
                             }
                             if(v.Page=="statements" || v.Page=="trial") CheckReportRows(scroll.content,at);
+                            if(v.Page=="history") CheckArchive(at);
+                            if(v.Page=="voucher" && v.Selected>=0 && Book.Journal[v.Selected].Kind==Kind.Seal) CheckSlip(at);
                             if(v.Page=="notes") CheckSettings(at);
                             if(v.Page=="ratios") CheckRatios(scroll.content,at);
                             if(v.Page=="charts") CheckChartOptions(scroll.content,at);
@@ -1032,7 +1200,7 @@ namespace ProbablyAccountant
                                     Emit(at+" settlement link");
                                 if(Back.Count==before+1) {v=Back.Pop();Render();}
                             }
-                            if(v.Page=="lots" || v.Page=="journal" && v.Selected<0 || v.Page=="memoGroup")
+                            if(v.Page=="lots" || v.Page=="journal" && v.Selected<0 || v.Page=="memoGroup" || v.Page=="evidence")
                                 CheckListTurns(page,at);
                             count++;
                             Advance();

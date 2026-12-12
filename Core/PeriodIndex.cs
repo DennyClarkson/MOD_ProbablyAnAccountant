@@ -9,7 +9,8 @@ namespace ProbablyAccountant
     {
         const int Weeks=Period.Month/Period.Week;
         readonly int through, unit, lastMonth, lastWeek, newestWeeks;
-        internal readonly int Count;
+        internal const int RowsPerPage=Weeks+1;
+        internal readonly int Count,Pages;
 
         internal PeriodIndex(int first,int through,int unit=0)
         {
@@ -23,6 +24,18 @@ namespace ProbablyAccountant
             newestWeeks=1+(lastWeek-1)%Weeks;
             if(unit!=Period.Month) Count+=1+lastWeek-Period.Number(first,Period.Week);
             if(unit!=Period.Week) Count+=1+lastMonth-Period.Number(first,Period.Month);
+            Pages=unit==0?1+lastMonth-Period.Number(first,Period.Month):(Count-1)/RowsPerPage+1;
+        }
+
+        // Keep each month and its own weeks on one leaf, even when the
+        // newest month has just one close. Single-grain lists pack normally.
+        internal (int Start,int Length) Page(int number)
+        {
+            if(number<0 || number>=Pages) throw new ArgumentOutOfRangeException(nameof(number));
+            int start=number*RowsPerPage;
+            if(unit==0 && number>0) start-=Weeks-newestWeeks;
+            int capacity=unit==0 && number==0?newestWeeks+1:RowsPerPage;
+            return (start,Math.Min(Count-start,capacity));
         }
 
         internal (int From,int To,int Span) this[int index]

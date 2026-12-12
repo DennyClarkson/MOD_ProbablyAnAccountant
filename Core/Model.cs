@@ -174,7 +174,8 @@ namespace ProbablyAccountant
                 Next=next, Seal=e, End=new Totals(balances), OpeningEstimate=openingEstimate
             });
         }
-        int ClosedThrough(int through)
+        internal Closing CloseAt(int index)=>closes[index];
+        internal int ClosedThrough(int through)
         {
             int lo=0,hi=closes.Count;
             while(lo<hi)

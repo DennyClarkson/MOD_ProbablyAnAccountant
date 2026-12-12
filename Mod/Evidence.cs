@@ -33,59 +33,88 @@ namespace ProbablyAccountant
 
         static void Evidence()
         {
-            bool days=v.Evidence=="days", inventory=v.Evidence=="inv";
-            var accounts=inventory?StockAccounts:v.Evidence=="assets"?Assets:Rights;
-            decimal Read(Totals t)=>inventory?t.Inventory:v.Evidence=="assets"?t.Assets:t.Equity;
+            if(r.Days==0) { Text(T("apWhynoDays")); return; }
+            var basis=v.Evidence;
+            bool days=basis=="days", inventory=basis=="inv", assets=basis=="assets";
+            var accounts=inventory?StockAccounts:assets?Assets:Rights;
+            decimal Read(Totals t)=>days?t[A.Cash]:inventory?t.Inventory:assets?t.Assets:t.Equity;
             var points=Reconciliation.Daily(Book,r,Read);
-            if(days) Text(T("evidenceDays",r.Days,r.Expected),878,true);
+            if(days) Text(T("evidenceDays",r.Days,r.To-r.RecordedFrom+1),TWidth,true);
             else
             {
-                if(r.Days==0 || r.Gap){ Text(T("partialWarning"));return; }
+                if(!r.Observed){ Text(T("partialWarning"));return; }
+                decimal average=inventory?r.MeanInventory:assets?r.MeanAssets:r.MeanEquity;
                 Row();
-                Text(T("evidenceFor",T(v.Evidence),Number(points.Average(x=>x.Mean))),595,true);
-                Button(T("trace"),()=>Focus(accounts),268);
+                Compact(T("evidenceFor",T(basis),Number(average)),628,true);
+                Button(T("basisAccounts"),()=>Focus(accounts),272);
                 End();
-                Text(T("apMean"));
+                Text(T("basisMean"),TWidth);
                 if(inventory)
                 {
                     Row();
-                    Text(T("apFormulaturnover"),480);
-                    Button(T("aCost")+"   "+Number(r.Cost),()=>Focus(new[]{A.Cost},r,"aCost",p=>p.Cost),253);
-                    Figure(r.Turnover.HasValue?T("apUnittimes",Number(r.Turnover.Value)):"—",127,true);
+                    Compact(T("apFormulaturnover"),436);
+                    Button(T("aCost")+"   "+Number(r.Cost),()=>ProfitJournal(r,"aCost",new[]{A.Cost}),248);
+                    Figure(r.Turnover.HasValue?T("apUnittimes",Number(r.Turnover.Value)):"—",210,true);
                     End();
                 }
             }
-            Row();
-            Text(T("date"),130,true);
-            Text(T("kSeal"),162,true);
-            if(!days)
+            void Header()
             {
-                RightLabel(T("begin"),190,true);RightLabel(T("end"),190,true);
-                RightLabel(T("dailyMean"),190,true);
-            }
-            else Text(T("quality"),350,true);
-            End();
-            Rule(886,1);
-            int stripe=0;
-            foreach(var p in Paginate(points))
-            {
-                int i=p.Index;
-                var seal=Book.Journal[i];
-                Row();
-                if((stripe++&1)!=0) Shade(false);
-                Text(T("day",seal.Day),130);
-                Button(VoucherId(i),()=>Navigate("voucher",x=>x.Selected=i),162);
-                if(days) Text(Status(seal),550);
+                TableStrip();
+                ColumnLabel("date",129);
+                ColumnLabel("kSeal",163);
+                if(days)
+                {
+                    ColumnLabel("quality",196);
+                    ColumnLabel("cashActivity",196,true);
+                    ColumnLabel("cashEnd",198,true);
+                }
                 else
                 {
-                    void DailyBalances()=>Navigate("trial",x=>{
-                        x.From=x.To=seal.Day;x.Span=1;x.Focus=accounts.Intersect(Accounts).ToArray();
-                    });
-                    Amount(p.Start,DailyBalances,190);Amount(p.End,DailyBalances,190);
-                    Figure(Number(p.Mean),190,true);
+                    ColumnLabel("begin",196,true);
+                    ColumnLabel("end",196,true);
+                    ColumnLabel("dailyMean",198,true);
                 }
                 End();
             }
+            void Show(int slot,int index,RecordRow[] slots)
+            {
+                if(index<0) { ListRow(ref slots[slot],TWidth,null,"",false).Show(); return; }
+                var point=points[index];
+                int i=point.Index;
+                var seal=Book.Journal[i];
+                void Voucher()=>Navigate("voucher",x=>x.Selected=i);
+                void Open()
+                {
+                    if(days) { Voucher();return; }
+                    Navigate("trial",x=>{
+                        x.From=x.To=seal.Day; x.Span=1;
+                        x.Focus=accounts.Intersect(Accounts).ToArray();
+                    });
+                }
+                string date=T("day",seal.Day), id=VoucherId(i);
+                string hint=date+"    "+id+"\n"+(days?T("basisCloseHint"):T("basisMath",
+                    Number(point.Start),Number(point.End),Number(point.Mean)));
+                var row=ListRow(ref slots[slot],TWidth,Open,hint,(slot&1)!=0);
+                row.Cell(date,129);
+                if(!days) row.Target(163,Voucher);
+                row.Cell(id+"   ›",163,ink:Paper.Sea,bold:true);
+                if(days)
+                {
+                    row.Cell(seal.Missing || seal.Estimated?Status(seal):T("closedShort"),196,
+                        ink:seal.Missing?Paper.Rust:Paper.Secondary);
+                    row.Cell(Signed(point.End-point.Start),196,true);
+                    row.Cell(N(point.End),198,true,bold:true);
+                }
+                else
+                {
+                    row.Cell(Number(point.Start),196,true);
+                    row.Cell(Number(point.End),196,true);
+                    row.Cell(Number(point.Mean),198,true,bold:true);
+                }
+                row.Show();
+            }
+            ListPage(points.Count,Header,Show);
         }
     }
 }
