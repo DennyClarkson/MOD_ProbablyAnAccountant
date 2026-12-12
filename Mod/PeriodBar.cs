@@ -88,12 +88,15 @@ namespace ProbablyAccountant
             // amounts. Keep comparisons with the reports they describe.
             if(!live && empty && v.Page!="charts" && v.Page!="overview")
             {
-                Row();
-                if(Book.Day>Period.Week)
-                    Button(T("lastWeek"),()=>Jump(Period.Start(Book.Day,Period.Week)-Period.Week,Period.Week,"statements"),245);
-                if(Book.Day>Period.Month)
-                    Button(T("lastMonth"),()=>Jump(Period.Start(Book.Day,Period.Month)-Period.Month,Period.Month,"statements"),245);
-                End();
+                int week=Navigation.PreviousStart(Book,Period.Week);
+                int month=Navigation.PreviousStart(Book,Period.Month);
+                if(week>0 || month>0)
+                {
+                    Row();
+                    if(week>0) Button(T("lastWeek"),()=>ChangePeriod(week,Period.Week),245);
+                    if(month>0) Button(T("lastMonth"),()=>ChangePeriod(month,Period.Month),245);
+                    End();
+                }
             }
             else if(!live && v.Page!="overview" && r!=null && r.Days>0)
             {

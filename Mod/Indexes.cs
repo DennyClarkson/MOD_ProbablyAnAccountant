@@ -42,6 +42,16 @@ namespace ProbablyAccountant
             OnReturn(apply);
         }
 
+        static void ClearButton(TMP_InputField search,bool active)
+        {
+            // A typed but unsubmitted query should be dismissible in one tap.
+            Button(T("clearFilter"),ClearFilters,112,enabled:true);
+            if(active || !search) return;
+            var clear=ui.Last.button;
+            Paper.EnableTurn(clear,!string.IsNullOrEmpty(search.text));
+            search.onValueChanged.AddListener(value=>Paper.EnableTurn(clear,!string.IsNullOrEmpty(value)));
+        }
+
         static void ClearFilters()
         {
             v.Filter=""; v.Account=v.Type=v.Quality=v.Offset=v.Until=0; v.CashFlow=null;v.Exact=false;
@@ -60,6 +70,9 @@ namespace ProbablyAccountant
         static bool ComponentDetail=>v.Focus!=null && v.Activity==ActivityFilter.Activity;
         static decimal DetailAmount(Entry e)=>ComponentDetail?ShopSummary.Contribution(e,v.Focus):
             CashMovements.Amount(e,v.Activity,v.CashFlow);
+
+        static bool HasFilters=>v.Services || v.Exact || v.Filter!="" || v.CashFlow.HasValue || v.Account!=0 ||
+            v.Type!=0 || v.Quality!=0 || v.Activity!=ActivityFilter.All || v.Focus!=null;
 
         static void Journal()
         {
@@ -84,8 +97,7 @@ namespace ProbablyAccountant
                 v.Filter=query;
             }
             void Filter() { ApplyQuery();v.Offset=0;Refresh(); }
-            bool filtered=v.Services || v.Exact || v.Filter!="" || v.CashFlow.HasValue || v.Account!=0 || v.Type!=0 ||
-                v.Quality!=0 || v.Activity!=ActivityFilter.All || v.Focus!=null;
+            bool filtered=HasFilters;
             int lo=Book.FirstIndex(v.From),hi=v.Until>0?v.Until:
                 v.To==int.MaxValue?Book.Journal.Count:Book.FirstIndex(v.To+1);
             // The unfiltered journal is contiguous. Avoid enumerating it
@@ -109,6 +121,7 @@ namespace ProbablyAccountant
             bool show=v.Filters;
             Row();
             Search(query,310,s=>query=s,Filter,v.Exact?"lotReplace":"search");
+            var search=ui.Last.input;
             Button(T("query"),Filter,91);
             Button(T("everyDate"),()=>{
                 ApplyQuery();v.Until=v.Matched=v.Anchor=0;v.SealedOnly=false;
@@ -116,7 +129,7 @@ namespace ProbablyAccountant
                 v.Offset=0;Refresh();
             },125);
             Button(T(show?"hideFilters":"showFilters"),()=>{ApplyQuery();v.Filters=!show;Refresh();},122,show);
-            Button(T("clearFilter"),ClearFilters,112,enabled:filtered || v.Until>0 || show);
+            ClearButton(search,filtered || v.Until>0 || show);
             Button(T("tView"),()=>Section("tDaily"),111);
             End();
             if(filtered || v.Until>0)
@@ -163,6 +176,13 @@ namespace ProbablyAccountant
 
             var folded=new JournalRows(Book.Journal,lo,hi,matches,!v.Exact);
             var rows=v.Individual?new JournalRows(Book.Journal,lo,hi,matches,false):folded;
+            if(rows.Rows==0 && !filtered && v.Until==0 && v.From==Book.Day && v.To==Book.Day)
+            {
+                Text(T("openingTrade"),896,true);
+                YesterdayRow("journal");
+                RentReminder(true);
+                return;
+            }
             JournalTable(rows,folded);
             if(rows.Rows>0 && Sibling(-1)>0)
                 Button(T("compareItems"),()=>{Push();v.Matched=v.To-v.From+1;Browse(-1);},221);
@@ -304,12 +324,13 @@ namespace ProbablyAccountant
             void Filter() { v.Filter=query;v.Offset=0;Refresh(); }
             Row();
             Search(query,284,s=>query=s,Filter,"lotQuery");
+            var search=ui.Last.input;
             Choice(new[]{T("anyAccount")}.Concat(accounts
                 .Select(a=>T("a"+a))).ToArray(),v.Account,225,i=>{v.Account=i;v.Filter=query;});
             Choice(new[]{T("anyQuality"),T("missingShort"),T("estShort"),T("freeShort")},v.Quality,164,
                 i=>{v.Quality=i;v.Filter=query;});
             Button(T("query"),Filter,90);
-            Button(T("clearFilter"),ClearFilters,112,enabled:v.Filter!="" || v.Account!=0 || v.Quality!=0);
+            ClearButton(search,v.Filter!="" || v.Account!=0 || v.Quality!=0);
             End();
             var matches=Book.Lots.Where(x=>{
                 var l=x.Value;

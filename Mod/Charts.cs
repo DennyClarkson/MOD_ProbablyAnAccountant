@@ -54,13 +54,34 @@ namespace ProbablyAccountant
                 remember(day);
                 redraw?.Invoke();
             }
-            b.BeginRow(10);
-            b.AddDropdown(Views.Select(v => T(v.Key)).ToArray(), view, i => { view = i; redraw?.Invoke(); });
-            b.Last.SetPreferredSize(355, 40).SetFixedWidth(355);
-            b.AddToggle(T("chartWeekly"), weekly, value => { weekly = value; Focus(cutoff); });
-            var weeklyButton = b.Last.SetPreferredSize(185, 40).SetFixedWidth(185);
-            b.AddToggle(T("chartCompare"), compare, value => { compare = value; redraw?.Invoke(); });
-            var compareButton = b.Last.SetPreferredSize(334, 40).SetFixedWidth(334);
+            // The native toggle caption has almost the same ink as our paper.
+            // Give both choices a labelled target and keep the date in view.
+            b.BeginRow(6, UnityEngine.TextAnchor.MiddleLeft);
+            b.AddDropdown(Views.Select(v => T(v.Key)).ToArray(), view, i => {
+                if (view == i) return;
+                view = i; redraw?.Invoke();
+            });
+            b.Last.SetPreferredSize(320, 40).SetFixedWidth(320);
+            CustomUIElement Option(string key,int width,bool time,bool value)
+            {
+                b.AddButton(T(key), () => {
+                    if ((time ? weekly : compare) == value) return;
+                    if (time) weekly = value; else compare = value;
+                    redraw?.Invoke();
+                });
+                var e=b.Last.SetPreferredSize(width,40).SetFixedWidth(width);
+                e.text.richText=false;
+                e.text.enableAutoSizing=true;
+                e.text.fontSizeMin=14; e.text.fontSizeMax=18;
+                e.text.enableWordWrapping=false;
+                return e;
+            }
+            var dailyButton=Option("chartDaily",110,true,false);
+            var weeklyButton=Option("chartWeekly",121,true,true);
+            var singleButton=Option("chartSingle",145,false,false);
+            var compareButton=Option("chartCompare",186,false,true);
+            Caption(b,T("chartForecastUnit"),580);
+            var forecastNote=b.Last;
             b.End();
             b.BeginColumn(6);
             var host = b.CurrentContainer;
@@ -75,8 +96,17 @@ namespace ProbablyAccountant
                 CustomUIBuilder.ClearContainer(host);
                 var content = new CustomUIBuilder(CustomUIManager.Instance, window, host);
                 bool forecast = Views[view].Key == "chartForecast";
-                weeklyButton.SetBool(forecast || weekly, false).SetInteractable(!forecast);
-                compareButton.SetBool(!forecast && compare, false).SetInteractable(!forecast);
+                void Select(CustomUIElement option,bool selected)
+                {
+                    option.SetVisible(!forecast);
+                    Paper.Tab(option,selected,false);
+                    if(!initial && !forecast) Paper.ButtonInk(option.button,false);
+                }
+                Select(dailyButton,!weekly);
+                Select(weeklyButton,weekly);
+                Select(singleButton,!compare);
+                Select(compareButton,compare);
+                forecastNote.SetVisible(forecast);
                 if (forecast) Projection(content, book, cutoff);
                 else History(content, book, new ChartPage(from, cutoff, weekly, focus), shift, view, compare, Focus, openDay, remember);
                 // Reader applies the paper style to the entire page on first render.

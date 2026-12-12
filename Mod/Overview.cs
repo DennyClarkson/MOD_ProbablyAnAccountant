@@ -31,12 +31,13 @@ namespace ProbablyAccountant
             ShopT(A.Cash);
         }
 
-        static void MoneyStrip(ShopSummary s)
+        static void MoneyStrip(ShopSummary s,Action profitPage=null)
         {
             bool visible=s.Days>0;
             void Profit()
             {
-                if(v.Page=="tDaily") Navigate(s.Open?"preview":"overview");
+                if(profitPage!=null) profitPage();
+                else if(v.Page=="tDaily") Navigate(s.Open?"preview":"overview");
                 else if(v.Explain) {v.Explain=false; Refresh();}
                 else if(s.Open) ActivityJournal(ActivityFilter.Activity,"net",ProbablyAccountant.Book.Income);
                 else Navigate("statements");
@@ -102,6 +103,11 @@ namespace ProbablyAccountant
                 return;
             }
             var s=new ShopSummary(Book,v.From,v.To,r);
+            if(s.Open && OpeningPeriod && !v.Explain)
+            {
+                OpeningDigest(s);
+                return;
+            }
             MoneyStrip(s);
             Row();
             Button(T("howProfit"),()=>{if(v.Explain){v.Explain=false;Refresh();}},236,!v.Explain,height:37);
@@ -123,7 +129,10 @@ namespace ProbablyAccountant
             if(s.Open)
             {
                 bool explain=v.Explain;
-                Button(T("sealedSummary"),()=>Navigate("overview",x=>x.Explain=explain),271);
+                bool weekStart=Book.Day==Book.First || Period.Start(Book.Day,Period.Week)==Book.Day;
+                if(OpeningPeriod || v.Span==1 && weekStart)
+                    Button(T("openingHome"),()=>Jump(Period.Start(Book.Day,Period.Week),Period.Week,"overview"),271);
+                else Button(T("sealedSummary"),()=>Navigate("overview",x=>x.Explain=explain),271);
                 Button(T("tDaily"),()=>Section("tDaily"),262);
             }
             else

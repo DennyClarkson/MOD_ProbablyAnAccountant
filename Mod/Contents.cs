@@ -116,7 +116,13 @@ namespace ProbablyAccountant
 
         static void Section(string page)
         {
-            if(page==v.Page && v.Focus==null) return;
+            if(page==v.Page && v.Focus==null)
+            {
+                if(page=="tDaily" && v.SingleAccount) Navigate("tDaily");
+                else if(page=="journal" && (HasFilters || v.Until>0 || v.Filters)) ClearFilters();
+                return;
+            }
+            if(page=="overview" && v.Page=="preview" && OpeningPeriod && !v.Explain) return;
             if(page=="premises")
             {
                 int eventDay=EntryDay(v);
@@ -145,9 +151,34 @@ namespace ProbablyAccountant
                     x.SingleAccount=x.Account>=0;
                 }
                 else if(page=="journal" && previous.Page=="tDaily" && previous.SingleAccount) x.Account=previous.Account+1;
+                // Opening a report from the index on Monday should go to
+                // the last actual report. An explicitly selected empty date
+                // is still available from the date bar.
+                if(page!="overview" && Dated(page) && !Live(page) && x.To<x.From &&
+                    Navigation.OpeningPeriod(x.From,x.To,x.Span,Book.First,Book.Day))
+                {
+                    int priorStart=Navigation.PreviousStart(Book,x.Span);
+                    if(priorStart>0) x.From=priorStart;
+                }
                 int slot=Array.IndexOf(Menu,page);
                 x.Advanced=slot>=AdvancedStart && slot<SettingsIndex;
             });
+        }
+
+        static string BookmarkLabel(View page)
+        {
+            if(page==null) return T("noBookmark");
+            int day=EntryDay(page);
+            if(day!=0)
+                return T("day",day)+"  ·  "+VoucherId(page.Selected)+"  ·  "+Summary(Book.Journal[page.Selected]);
+            string title=T(page.Page);
+            if(page.Page=="lotCard") return title+"  ·  "+ItemNames.Brief(ItemNames.At(Book,page.Filter),36);
+            if(!Dated(page.Page) && page.Page!="exportBook") return title;
+            string period=page.To<page.From?T("noClose"):Range(page.From,page.To);
+            if(page.Page=="tDaily" && page.SingleAccount && page.Account>=0 && page.Account<Accounts.Length)
+                title=T("a"+Accounts[page.Account])+"  ·  "+title;
+            if(page.Page=="journal" && page.Metric!=null) title=T(page.Metric);
+            return title+"  ·  "+period;
         }
 
         static void Toolbar(int to)
@@ -172,12 +203,10 @@ namespace ProbablyAccountant
             {
                 Row();
                 Button(T("bookmark"),()=>{
-                    Remember();v.Bookmarks=false;mark=v.Copy();notice=T("savedMark",T(v.Page));Render();
+                    Remember();v.Bookmarks=false;mark=v.Copy();notice=T("savedMark",BookmarkLabel(mark));Render();
                 },162);
                 Button(T("recall"),()=>{v.Bookmarks=false;Push();v=mark.Copy();Render();},155,enabled:mark!=null);
-                Compact(mark==null?T("noBookmark"):T(mark.Page)+" · "+(mark.Page=="lotCard"?
-                    ItemNames.At(Book,mark.Filter):!Dated(mark.Page)?T("bookmarks"):mark.To<mark.From?T("noClose"):
-                    Range(mark.From,mark.To)),580);
+                Compact(BookmarkLabel(mark),580);
                 End();
             }
             if(Main.Blocked)

@@ -128,9 +128,15 @@ namespace ProbablyAccountant
         }
         readonly List<Closing> closes=new List<Closing>();
         bool openingEstimate;
+        internal bool HasLegacyDepreciation { get; private set; }
         void IndexEntry(Entry e,int next)
         {
             IndexGeorgio(e);
+            // Preserve old accounts even after disposal or a month close.
+            // This flag follows the journal, never the currently open window.
+            if(!HasLegacyDepreciation)
+                HasLegacyDepreciation=e.Kind==Kind.Depreciation ||
+                    balances[(int)A.Accum]!=0 || balances[(int)A.Depreciation]!=0;
             if(e.Kind==Kind.Gap) openingEstimate=false;
             if(e.Kind==Kind.Opening) openingEstimate|=e.Estimated;
             // Since model 3 the seal records whether the remaining lots
@@ -199,7 +205,7 @@ namespace ProbablyAccountant
             ids.Clear();
             closes.Clear();
             georgioEntries.Clear();
-            openingEstimate=false;
+            openingEstimate=HasLegacyDepreciation=false;
             Array.Clear(balances,0,balances.Length);
             int last=First,next=0,sealedDay=0;
             foreach(var e in Journal)

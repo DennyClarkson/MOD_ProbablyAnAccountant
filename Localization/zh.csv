@@ -20,8 +20,8 @@ chartInputs,生产投入与电力
 chartMargins,利润率
 chartHistory,历史估值
 chartForecast,未来自由现金流
-chartWeekly,按周汇总
-chartCompare,对比等长前期
+chartWeekly,每周一点
+chartCompare,对比上期
 chartPrior,上期 · {0}
 chartNoPrior,上期无可用记录
 chartDay,第 {0} 天
@@ -630,7 +630,7 @@ zoomOut,缩小
 zoomTip,在标准与大字版之间切换并记住选择。
 liveSummary,现金 {0}    ·    今日 {1} 张凭证
 weeklySummary,本周已结净利 {0}    ·    {1}
-weekWaiting,本周尚未日结
+weekWaiting,睡觉后自动出报表
 txnLiAid,回访物资援助
 txnTutorial,教程赠品
 txnWelfare,福利券领取
@@ -950,7 +950,7 @@ allClosing,期末科目合计
 cashOnly,只看现金
 postingCount,共 {0} 行分录
 overview,经营简报
-preview,营业中简报
+preview,实时简报
 shopReceived,收到现金
 shopPaid,付出现金
 shopCashNow,手头现金
@@ -1119,3 +1119,22 @@ planQuote,按关店时所选服务的报价估算，假定每晚相同，不含�
 planOnly,今晚服务费预计 {0}    ·    只扣这笔后{1}
 planDetails,查看预算
 rentSettledAt,今天已付房租 {0}，本周房租已结清。
+openingToday,第 {0} 天的买卖已计入，夜费还没扣。
+openingMonth,上月回顾
+openingWeek,上周回顾
+openingOther,其他收支（含房租）
+openingReview,上期赚亏明细
+openingHome,回到经营简报
+openingGuide,第一次看账
+openingTrade,买卖成交后自动记账。点金额能查到每笔交易。
+openingStock,进货的钱先记在货里，卖出时再扣这件货的成本。
+openingRent,每晚算一天房租，交租时一次付清。
+openingSleep,睡觉后自动结账，明天就能看到今天的结果。
+openingYesterday,昨日小结 · 第 {0} 天
+openingCash,现金变动 {0}
+openingResult,赚亏 {0}
+openingLook,回看
+priorWeekSummary,上周净利 {0}    ·    {1}
+chartDaily,每日一点
+chartSingle,只看本期
+chartForecastUnit,按周预测，基于所选截止日的日结数据。

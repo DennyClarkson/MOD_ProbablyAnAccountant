@@ -36,13 +36,14 @@ namespace ProbablyAccountant
             {
                 int count=book.Journal.Count-book.FirstIndex(book.Day);
                 left=L.T("liveSummary",Reader.N(book.Cash),count);
-                var week=Report.WeekToDate(book);
-                if(week.Days==0) right=L.T("weekWaiting");
+                bool monday=Period.Start(book.Day,Period.Week)==book.Day;
+                var week=monday?Navigation.PreviousPeriod(book,Period.Week):Report.WeekToDate(book);
+                if(week==null || week.Days==0) right=L.T("weekWaiting");
                 else
                 {
                     string status=week.Gap?L.T("coverageGap"):week.Provisional?L.T("provisional"):
                         week.Estimated?L.T("estShort"):L.T("verified");
-                    right=L.T("weeklySummary",Reader.N(week.Profit),status);
+                    right=L.T(monday?"priorWeekSummary":"weeklySummary",Reader.N(week.Profit),status);
                 }
             }
             ScriptFontSwap.Apply(Daily,left);

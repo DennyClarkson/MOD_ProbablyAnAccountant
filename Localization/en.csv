@@ -20,8 +20,8 @@ chartInputs,Production and power
 chartMargins,Margins
 chartHistory,Saved valuations
 chartForecast,Projected FCFF
-chartWeekly,Weekly
-chartCompare,Compare prior period
+chartWeekly,Plot weeks
+chartCompare,Compare prior
 chartPrior,Prior · {0}
 chartNoPrior,No prior records in range
 chartDay,Day {0}
@@ -630,7 +630,7 @@ zoomOut,Smaller
 zoomTip,Switch between standard and large print. This setting is saved.
 liveSummary,Cash {0}    ·    Vouchers today {1}
 weeklySummary,Week net {0}    ·    {1}
-weekWaiting,No closes this week
+weekWaiting,Reports update after sleep
 txnLiAid,Li Bei Wen aid
 txnTutorial,Tutorial supplies
 txnWelfare,Welfare stamp
@@ -1119,3 +1119,22 @@ planQuote,Uses closing prices for the selected services each night. Excludes oth
 planOnly,Est. services tonight  {0}    ·    {1} after services alone
 planDetails,Budget
 rentSettledAt,Paid {0} today. This week’s rent is settled.
+openingToday,Day {0} so far, before tonight’s bill.
+openingMonth,Last month
+openingWeek,Last week
+openingOther,Other costs & income
+openingReview,Prior profit breakdown
+openingHome,Shop results
+openingGuide,Getting started
+openingTrade,Sales and purchases appear automatically. Select a total to see the transactions.
+openingStock,A purchase goes into stock. Its cost reduces profit when you sell the item.
+openingRent,Each night adds a day’s rent. Payment settles the bill.
+openingSleep,Sleep to close the day. Today’s results will be here tomorrow.
+openingYesterday,Yesterday · Day {0}
+openingCash,Cash change {0}
+openingResult,Profit {0}
+openingLook,Review
+priorWeekSummary,Last week net {0}    ·    {1}
+chartDaily,Plot days
+chartSingle,This period
+chartForecastUnit,Weekly forecast based on the selected closing date.

@@ -51,6 +51,10 @@ namespace ProbablyAccountant
             v.Scroll=1;
             Render();
         }
+        static readonly A[] AllAccounts=(A[])Enum.GetValues(typeof(A));
+        static readonly A[] CurrentAccounts=AllAccounts.Where(a=>a!=A.Accum && a!=A.Depreciation).ToArray();
+        static readonly Kind[] AllKinds=(Kind[])Enum.GetValues(typeof(Kind));
+        static readonly Kind[] CurrentKinds=AllKinds.Where(k=>k!=Kind.Depreciation).ToArray();
         static A[] Accounts;
         static Kind[] Kinds;
         static bool legacy;
@@ -78,9 +82,9 @@ namespace ProbablyAccountant
         {
             if(Book==null) return;
             Back.Clear();
-            legacy=Book.Journal.Any(e=>e.Kind==Kind.Depreciation);
-            Accounts=Enum.GetValues(typeof(A)).Cast<A>().Where(a=>legacy || a!=A.Accum && a!=A.Depreciation).ToArray();
-            Kinds=Enum.GetValues(typeof(Kind)).Cast<Kind>().Where(k=>legacy || k!=Kind.Depreciation).ToArray();
+            legacy=Book.HasLegacyDepreciation;
+            Accounts=legacy?AllAccounts:CurrentAccounts;
+            Kinds=legacy?AllKinds:CurrentKinds;
             v=new View{Page=reports?"overview":"tDaily"};
             Current(reports?Period.Week:1);
 #if READER_QA
@@ -196,6 +200,10 @@ namespace ProbablyAccountant
         static void Render()
         {
             if(Book==null || CustomUIManager.Instance==null) return;
+            if(v.Page=="overview" && OpeningPeriod)
+            {
+                v.Page="preview"; v.To=Book.Day; v.SealedOnly=false;
+            }
             ItemNames.Prepare();
             Vector2? pos=ui?.Handle?.root ? ((RectTransform)ui.Handle.root.transform).anchoredPosition : (Vector2?)null;
             int to=Math.Min(v.To,Book.Day-1);

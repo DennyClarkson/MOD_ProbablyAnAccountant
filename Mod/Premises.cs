@@ -147,11 +147,26 @@ namespace ProbablyAccountant
 
         // The landlord is paid before that night's services. Put both figures
         // on the front page, even when the payment alone would be affordable.
-        static void RentReminder()
+        static void Invoices(NightBudget night)=>Navigate("journal",x=>{
+            x.From=x.To=night.Day-1; x.Span=1; x.Activity=ActivityFilter.Paid;
+            x.Services=true; x.SealedOnly=true;
+        });
+
+        static void RentReminder(bool showTonight=false)
         {
             if(v.To!=Book.Day) return;
             var night=TodayBudget(out var plan);
             if(night==null || plan==null && !night.Rate.HasValue) return;
+            if(plan!=null && plan.Days>0 && night.Rate.HasValue && (showTonight || night.AfterServices<0))
+            {
+                string tonight=BudgetDetail(night,null);
+                bool receipts=night.LastBill.HasValue && !night.Quote.HasValue;
+                void Open() { if(receipts) Invoices(night); else OpenShop(night.Day); }
+                var bill=OpenRow(TWidth,39,Open,tonight+"\n"+BudgetSource(night),false);
+                bill.Cell(tonight,TWidth-178,ink:night.AfterServices<0?Paper.Rust:Paper.Ink,gap:0,bold:true);
+                bill.Cell(T(receipts?"planInvoices":"planDetails")+"  ›",178,true,Paper.Sea,gap:0,bold:true);
+                bill.Show();
+            }
             string tip=plan==null?"":RentSummary(plan)+"\n";
             tip+=night.Rate.HasValue?BudgetDetail(night,plan)+"\n"+BudgetSource(night):T("rentReminderHint");
             Row();
@@ -190,12 +205,8 @@ namespace ProbablyAccountant
             bool shortfall=(plan?.AfterNight??night.AfterServices)<0;
             if(night.LastBill.HasValue)
             {
-                void Invoices()=>Navigate("journal",x=>{
-                    x.From=x.To=night.Day-1; x.Span=1; x.Activity=ActivityFilter.Paid;
-                    x.Services=true; x.SealedOnly=true;
-                });
                 Row();
-                var line=OpenRow(890,42,Invoices,detail+"\n"+BudgetSource(night),true);
+                var line=OpenRow(890,42,()=>Invoices(night),detail+"\n"+BudgetSource(night),true);
                 line.Cell(detail,710,ink:shortfall?Paper.Rust:Paper.Ink,gap:0,bold:true,wrap:true);
                 line.Cell(T("planInvoices")+"  ›",180,true,Paper.Sea,gap:0,bold:true);
                 line.Show();

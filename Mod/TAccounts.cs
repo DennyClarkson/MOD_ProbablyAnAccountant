@@ -124,7 +124,7 @@ namespace ProbablyAccountant
         static void FillSheet(PairedLedger data,RecordRow[] slots)
         {
             bool stripe=false;
-            int lines=slots?.Length??Math.Max(3,data.Rows.Count);
+            int lines=slots?.Length??(data.Count==0?1:Math.Max(3,data.Rows.Count));
             for(int k=0;k<lines;k++)
             {
                 if(k<data.Rows.Count)
@@ -146,7 +146,6 @@ namespace ProbablyAccountant
                 else
                 {
                     TRow();
-                    if(data.Count==0 && (k&1)!=0) Shade(false);
                     int height=data.Count==0?34:46;
                     TLabel(data.Count==0 && k==0?T(v.SingleAccount?"tNo":"tNoPosts"):" ",TSide,height);
                     Spine(height);
@@ -215,7 +214,9 @@ namespace ProbablyAccountant
             End();
 
             Row();
-            if(t.Count==0 && v.Span==1 && Sibling(-1)>0)
+            bool quiet=t.Count==0 && v.Span==1 && v.To==Book.Day && !v.SingleAccount;
+            if(t.Count==0 && v.Span==1 && Sibling(-1)>0 &&
+                (v.To!=Book.Day || Period.Start(Book.Day,Period.Week)!=Book.Day))
             {
                 if(v.To==Book.Day) Button(T("weekActivity"),()=>ChangePeriod(Book.Day,Period.Week),215);
                 else Button(T("prev"),()=>Browse(-1),215);
@@ -265,9 +266,9 @@ namespace ProbablyAccountant
             if(!account.HasValue || account==A.Cash) Hint(net+"\n"+T(account.HasValue?"tDeltaHint":"tDifferenceTip"));
             else if(net.Length>11) Hint(net);
             End();
-            if(!v.SingleAccount && t.Count==0 && v.To==Book.Day && v.Span==1)
-                Text(T("tExample"),903);
-            RentReminder();
+            if(quiet) Text(T("tExample"),903);
+            RentReminder(quiet);
+            if(quiet) YesterdayRow("tDaily");
         }
     }
 }

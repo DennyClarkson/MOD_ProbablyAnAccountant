@@ -21,6 +21,31 @@ namespace ProbablyAccountant
             return (first,End(first,span,live?today:today-1,0));
         }
 
+        // A week or month can have no closed day yet. The shop home may
+        // show today's activity in that case. Statements keep their cutoff.
+        internal static bool OpeningPeriod(int from,int to,int span,int first,int today)
+        {
+            return (span==Period.Week || span==Period.Month) && (to==today-1 || to==today) &&
+                from==Period.Start(today,span) && Math.Max(first,from)==today;
+        }
+
+        // Never label an older week as "last week" across an installation
+        // gap. A partially observed period keeps its actual coverage flag.
+        internal static int PreviousStart(Book book,int span)
+        {
+            if(span!=1 && span!=Period.Week && span!=Period.Month) return 0;
+            int end=Period.Start(book.Day,span)-1;
+            int start=end-span+1;
+            if(start<1 || end<book.First || (book.LastClose(end)?.Seal.Day??0)<start) return 0;
+            return start;
+        }
+
+        internal static Report PreviousPeriod(Book book,int span)
+        {
+            int start=PreviousStart(book,span);
+            return start>0?new Report(book,start,start+span-1):null;
+        }
+
         // A calendar-aligned range can straddle the installation date or a
         // disabled period. Keep both drilldowns, but never subtract partial sums.
         internal static Comparison Compare(Report current, Report prior)

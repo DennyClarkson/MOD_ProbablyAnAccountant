@@ -225,7 +225,7 @@ namespace ProbablyAccountant
             if(text) text.color=enabled?Ink:Rgb(0x806b50);
         }
 
-        static void ButtonInk(Button btn,bool daily)
+        internal static void ButtonInk(Button btn,bool daily)
         {
             var bg=btn.targetGraphic as Image;
             if(!bg) return;

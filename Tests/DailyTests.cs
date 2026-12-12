@@ -213,7 +213,7 @@ namespace ProbablyAccountant
             var held = new Report(b, 3, last);
             Check(held.Verified && held.Profit == 0 && held.Depreciation == 0 && held.Cash == 680 &&
                 held.Assets == 960 && b.Lots["press"].Net == 280, "long-term upgraded asset stays at cost");
-            Check(!b.Journal.Any(e => e.Kind == Kind.Depreciation), "no periodic equipment entries");
+            Check(!b.HasLegacyDepreciation && !b.Journal.Any(e => e.Kind == Kind.Depreciation), "no periodic equipment entries");
             Totals(new TAccount(b, A.Accum, 1, last), 0, 0, 0, 0, "no accumulated depreciation");
             b.Sell("disposal", 250, new Part("press", "machine", 1, 1, A.Equipment));
             b.Close(last + 1, 930);
@@ -228,6 +228,7 @@ namespace ProbablyAccountant
             var b = new Book("legacy", 1) { AssetLife = 10 };
             b.Import(new Part("press", "machine", 1, 1, A.Equipment), 200, false);
             b.Post("dep/1/press", A.Depreciation, A.Accum, 20);
+            Check(b.HasLegacyDepreciation, "legacy balances are visible with older event labels");
             b.Journal.Last().Kind = Kind.Depreciation;
             b.Lots["press"].Life = 10;
             b.Lots["press"].Used = 1;
@@ -242,10 +243,15 @@ namespace ProbablyAccountant
                 b.Journal.Count(e => e.Kind == Kind.Depreciation) == 1, "legacy history preserved");
             b.Sell("sale", 190, new Part("press", "machine", 1, 1, A.Equipment));
             b.Close(3, 190);
+            Check(b.HasLegacyDepreciation && RoundTrip(b).HasLegacyDepreciation,
+                "zero accumulated depreciation after disposal keeps prior history visible");
             var disposal = new Report(RoundTrip(b), 3, 3);
             Check(disposal.Verified && !disposal.Estimated && disposal.Profit == 10 && disposal.Investing == 190 &&
                 disposal.End[A.Equipment] == 0 && disposal.End[A.Accum] == 0 && disposal.Depreciation == 0,
                 "legacy sale clears only the historical reserve and releases net cost");
+            b.Journal.Clear();
+            b.RestoreIndex();
+            Check(!b.HasLegacyDepreciation, "a replacement history clears the legacy flag");
         }
 
         static void Portions()

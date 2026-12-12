@@ -137,8 +137,34 @@ namespace ProbablyAccountant
             foreach(var lot in test.Lots)
                 test.Nrv[lot.Key]=lot.Key=="item/1002/nutrifruit"?4:lot.Value.Cost;
             test.Close(61,test.Cash,true);
+            var special=new Dictionary<View,Book>();
+            var monday=new Book("opening-period",2);
+            monday.Opening(A.Cash,190);
+            for(int day=2;day<=28;day++)
+            {
+                var item=new Part("test/pear"+day,"pear");
+                monday.Buy(monday.Id("stock"),12.25m,item);
+                monday.Sell(monday.Id("sale"),21,item);
+                monday.Post("service/"+day+"/CLEANING",A.Expense,A.Cash,15,Flow.Operating);
+                monday.Close(day,monday.Cash);
+            }
+            var firstSession=new Book("opening-session",25);
+            firstSession.Opening(A.Cash,250);
             foreach(string lang in new[]{"English","简体中文"})
             {
+                void Start(Book opening,string section,int span,bool quote=false)
+                {
+                    int day=opening.Day;
+                    var f=new View{Page=section,From=Period.Start(day,span),To=section=="overview"?day-1:day,Span=span,Compare=quote};
+                    special.Add(f,opening);
+                    pages.Add((lang,f));
+                }
+                Start(firstSession,"overview",7);
+                Start(firstSession,"overview",28,true);
+                Start(monday,"overview",7);
+                Start(monday,"overview",28,true);
+                Start(monday,"tDaily",1);
+                Start(monday,"journal",1);
                 foreach(var key in Menu.Concat(new[]{"voucher","account","review"}))
                 {
                     int n=key=="statements"?4:key=="charts"?10:key=="ratios"?12:1;
@@ -428,6 +454,53 @@ namespace ProbablyAccountant
                 }
                 if(v.Offset!=original) Emit(at+" original page lost");
             }
+            void CheckChartOptions(RectTransform page,string at)
+            {
+                if(!page.GetComponentsInChildren<TMP_Dropdown>(false).Any()) return;
+                if(v.Chart==9)
+                {
+                    if(!page.GetComponentsInChildren<TextMeshProUGUI>(false).Any(t=>t.text==T("chartForecastUnit")))
+                        Emit(at+" missing forecast unit");
+                    return;
+                }
+                var keys=new[]{"chartDaily","chartWeekly","chartSingle","chartCompare"};
+                var options=new Button[keys.Length];
+                for(int i=0;i<keys.Length;i++)
+                {
+                    string label=T(keys[i]);
+                    var found=page.GetComponentsInChildren<Button>(false).Where(b=>
+                        b.GetComponentInChildren<TextMeshProUGUI>()?.text==label).ToArray();
+                    if(found.Length!=1) { Emit(at+" chart option missing "+keys[i]); return; }
+                    options[i]=found[0];
+                }
+                void Check()
+                {
+                    for(int i=0;i<options.Length;i++)
+                    {
+                        bool selected=i==0?!v.Weekly:i==1?v.Weekly:i==2?!v.Compare:v.Compare;
+                        var b=options[i];
+                        var label=b.GetComponentInChildren<TextMeshProUGUI>();
+                        if(!b.interactable || !b.gameObject.activeSelf || !label || !label.isActiveAndEnabled ||
+                            b.name!=(selected?"CSA.Active":"CSA.Control") ||
+                            label.color!=(Color)(selected?Paper.Cream:Paper.Ink) ||
+                            selected && b.colors.normalColor!=(Color)Paper.Sea)
+                            Emit(at+" unreadable or inactive "+keys[i]);
+                    }
+                }
+                Check();
+                if(v.ChartDay==0) return;
+                var day=v.ChartDay;
+                bool weeks=v.Weekly, comparison=v.Compare;
+                foreach(int i in new[]{weeks?0:1,comparison?2:3,weeks?1:0,comparison?3:2})
+                {
+                    options[i].onClick.Invoke();
+                    Canvas.ForceUpdateCanvases();
+                    Check();
+                }
+                if(day!=v.ChartDay || weeks!=v.Weekly || comparison!=v.Compare)
+                    Emit(at+" date lost across chart changes");
+            }
+
             void Advance()
             {
                 try
@@ -435,10 +508,11 @@ namespace ProbablyAccountant
                     if(!ReferenceEquals(source,Main.Current) || !ui.Handle.root || count>=pages.Count) {Restore();return;}
                     var shell=ui.Handle;
                     var section=indexLeaf;
-                    bool sameIndex=fixture==test && Language==pages[count].Item1;
-                    fixture=test;
-                    Language=pages[count].Item1;
                     v=pages[count].Item2;
+                    var next=special.TryGetValue(v,out var example)?example:test;
+                    bool sameIndex=fixture==next && Language==pages[count].Item1;
+                    fixture=next;
+                    Language=pages[count].Item1;
                     int gc=GC.CollectionCount(0);
                     var timer=System.Diagnostics.Stopwatch.StartNew();
                     Render();
@@ -465,6 +539,23 @@ namespace ProbablyAccountant
                             Emit(at+" fragmented hit area");
                         var tip=record.GetComponent<PageHint>();
                         if(!tip || string.IsNullOrEmpty(tip.tooltipText)) Emit(at+" missing row tooltip");
+                    }
+                    if(fixture!=test)
+                    {
+                        var copy=page.GetComponentsInChildren<TextMeshProUGUI>(false).Select(label=>label.text).ToArray();
+                        if(v.Span==1)
+                        {
+                            if(!copy.Contains(T("openingYesterday",28))) Emit(at+" missing yesterday strip");
+                        }
+                        else if(v.Page!="preview" || v.To!=fixture.Day || !copy.Contains(T("openingToday",fixture.Day)) ||
+                            !copy.Contains(T(fixture==firstSession?"openingGuide":v.Span==7?"openingWeek":"openingMonth")) ||
+                            copy.Contains(T("emptyWeek")) || copy.Contains(T("emptyMonth"))) Emit(at+" incorrect opening summary");
+                        if(fixture==monday && v.Span>1)
+                        {
+                            var period=Navigation.PreviousPeriod(fixture,v.Span);
+                            if(!copy.Contains(Range(period.From,period.To)) || !copy.Contains(Signed(period.Profit)) ||
+                                !copy.Contains(Signed(period.Activity[A.Cash]))) Emit(at+" incorrect prior period");
+                        }
                     }
                     if(v.Page=="memoGroup" || v.Page=="voucher" && (v.Selected==tap || v.Selected==pour))
                     {
@@ -533,6 +624,7 @@ namespace ProbablyAccountant
                                 if(left.x<root.rect.xMin+12 || right.x>root.rect.xMax-15)
                                     Emit(at+" out="+key+" x="+(int)left.x+".."+(int)right.x);
                             }
+                            if(v.Page=="charts") CheckChartOptions(scroll.content,at);
                             if(v.Page=="tDaily") CheckTurns(page,at);
                             if(v.Page=="lots" || v.Page=="journal" && v.Selected<0 || v.Page=="memoGroup")
                                 CheckListTurns(page,at);

@@ -82,7 +82,15 @@ namespace ProbablyAccountant
                 "closed and working daily cutoffs");
             Check(Navigation.PeriodAt(16,7,17,false)==(15,16) && Navigation.PeriodAt(16,7,17,true)==(15,17) &&
                 Navigation.PeriodAt(16,28,37,true)==(1,28),"change scale around selected day");
+            Check(Navigation.OpeningPeriod(22,21,7,2,22) && Navigation.OpeningPeriod(22,22,7,2,22) &&
+                !Navigation.OpeningPeriod(22,22,7,2,23) && !Navigation.OpeningPeriod(22,21,1,2,22),
+                "first trading morning and live week only");
+            Check(Navigation.OpeningPeriod(29,28,28,2,29) && !Navigation.OpeningPeriod(1,21,28,2,22) &&
+                Navigation.OpeningPeriod(1,10,28,11,11) && !Navigation.OpeningPeriod(8,14,7,11,22) &&
+                !Navigation.OpeningPeriod(22,20,7,2,22),"new month or first session, never a stale selection");
             var b=new Book("summary",27);
+            Check(Navigation.PreviousPeriod(b,1)==null && Navigation.PreviousPeriod(b,7)==null &&
+                Navigation.PreviousPeriod(b,28)==null,"do not invent history for a new ledger");
             b.Opening(A.Cash,80);
             b.LeaseOpening(70,0);
             var part=new Part("fruit","pear");
@@ -111,6 +119,22 @@ namespace ProbablyAccountant
                 yesterday.Profit==-1 && yesterday.Moves.Paid==7,"open preview leaves prior report untouched");
             b.Close(28,b.Cash);
             month=Verify(b,27,28);
+            Check(Navigation.PreviousStart(b,7)==22 && Navigation.PreviousStart(b,28)==1 &&
+                Navigation.PreviousStart(b,3)==0 && Navigation.PreviousStart(b,1)==28,
+                "opening links stay on their own calendar grain");
+            var gapBook=new Book("inactive",1);
+            gapBook.Opening(A.Cash,4);
+            gapBook.Close(1,4);
+            gapBook.Day=22;
+            Check(Navigation.PreviousStart(gapBook,7)==0 && Navigation.PreviousPeriod(gapBook,1)==null,
+                "do not call an older close yesterday or last week");
+            var lastWeek=Navigation.PreviousPeriod(b,7);
+            var lastMonth=Navigation.PreviousPeriod(b,28);
+            Check(lastWeek.From==22 && lastWeek.To==28 && lastWeek.Days==2 && lastWeek.Gap &&
+                lastMonth.From==1 && lastMonth.To==28 && lastMonth.Days==2 && lastMonth.Gap &&
+                lastWeek.Profit==month.Profit && lastMonth.Profit==month.Profit &&
+                Navigation.PreviousPeriod(b,1).Profit==month.Profit-yesterday.Profit,
+                "partial prior week, prior month and yesterday have different dated scopes");
             Check(month.Profit==-16 && month.Moves.Operating.Paid==82 && month.Moves.Investing.Paid==30 &&
                 month.Moves.Financing.Received==100,"month-end closing and rent payment");
             b.Post("cancel",A.Expense,A.Cash,12,Flow.Operating);
