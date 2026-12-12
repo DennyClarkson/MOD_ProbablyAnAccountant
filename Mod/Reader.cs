@@ -280,12 +280,20 @@ namespace ProbablyAccountant
                 }
             }
         }
-        static IEnumerable<int> PageIndices(int total,int size=Rows,JournalRows memos=null)
+        static IEnumerable<int> PageIndices(int total,int size=Rows)
+        {
+            PageBar(total,size);
+            int start=v.Offset*size;
+            return Enumerable.Range(start,Math.Min(total-start,size));
+        }
+        static void PageBar(int total,int size,JournalRows memos=null,Func<bool> rebind=null,bool hasSummary=false)
         {
             int count=1+Math.Max(0,total-1)/size;
             v.Offset=Math.Max(0,Math.Min(v.Offset,count-1));
+            if(total==0) { Text(T(hasSummary?"noStock":"noEntry")); return; }
+            if(hasSummary && count==1) return;
             Row();
-            PageControls(count);
+            if(count>1) PageControls(count,rebind);
             if(memos!=null && memos.Rows<memos.Vouchers)
             {
                 Compact(T("memoCount",memos.Vouchers,total),166);
@@ -294,11 +302,8 @@ namespace ProbablyAccountant
                 },142);
                 Hint(T("memoGroupHint"));
             }
-            else Compact(T("resultsCount",total),206);
+            else if(!hasSummary) Compact(T("resultsCount",total),206);
             End();
-            if(total==0) Text(T("noEntry"));
-            int start=v.Offset*size;
-            return Enumerable.Range(start,Math.Min(total-start,size));
         }
         static void PageControls(int count,Func<bool> rebind=null)
         {

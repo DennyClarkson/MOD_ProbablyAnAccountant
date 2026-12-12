@@ -189,7 +189,7 @@ qty,Quantity
 cost,Gross cost
 reserve,Deductions
 carrying,Book value
-lotToday,Live stock. Select a name for history or book value for details.
+lotToday,Live stock. Select a name for history or a figure for costs.
 lotSort,Sort by
 lotSortId,Lowest ID first
 lotSortNet,Highest value first
@@ -559,7 +559,7 @@ entrySummary,Description
 quality,Status
 freeShort,Zero cost
 closedShort,Closed
-matchesTotal,Total  ·  Lots {0}
+matchesTotal,Stock total  ·  {0} lots
 knownOnly,Known only
 addInterest,Add back interest expense
 lotQuery,Item, lot ID or account
@@ -1103,3 +1103,14 @@ sealedSummary,Closed days only
 explainChange,See cash details
 useLikeDays,Match day count
 useFullPeriod,Use full prior period
+lotHistory,Item / batch   ·   History
+lotCosts,Costs
+lotDetail,View
+lotNetCost,Total cost
+lotAverage,Unit cost
+lotReplace,Search for something else
+noStock,No items match your search.
+lotClass,Category
+lotGoods,Goods
+lotWip,In progress
+lotEquipment,Equipment

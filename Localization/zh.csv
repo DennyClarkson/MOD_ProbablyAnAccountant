@@ -189,7 +189,7 @@ qty,数量
 cost,原始成本
 reserve,累计扣减
 carrying,账面价值
-lotToday,今日在库。点名称查流水，点账面价值看明细。
+lotToday,今日在库。点名称查来历，点右侧看成本。
 lotSort,排序
 lotSortId,编号从小到大
 lotSortNet,账面净额从高到低
@@ -559,7 +559,7 @@ entrySummary,摘要
 quality,标记
 freeShort,零成本
 closedShort,已结
-matchesTotal,筛选合计  ·  {0} 个批次
+matchesTotal,在库合计  ·  {0} 个批次
 knownOnly,仅已知
 addInterest,加回财务费用
 lotQuery,物品、批次号或科目
@@ -1103,3 +1103,14 @@ sealedSummary,只看已结账
 explainChange,看现金变化
 useLikeDays,改比相同天数
 useFullPeriod,对比完整上期
+lotHistory,物品或批次   ·   查来历
+lotCosts,成本
+lotDetail,明细
+lotNetCost,总成本
+lotAverage,单位成本
+lotReplace,输入新关键词另查
+noStock,没有符合条件的在库物品
+lotClass,类别
+lotGoods,商品
+lotWip,制作中
+lotEquipment,设备

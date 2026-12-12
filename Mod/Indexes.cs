@@ -69,15 +69,18 @@ namespace ProbablyAccountant
                 string key=v.Filter;
                 bool available=Book.Lots.ContainsKey(key);
                 Row();
-                Text(T("exactLot",ItemNames.Lot(key)),available?627:896,true);
+                Text(T("exactLot",ItemNames.At(Book,key)),available?627:896,true);
                 Hint(key.Replace("<","(").Replace(">",")"));
                 if(available) Button(T("openLotCard"),()=>OpenLot(key),260);
                 End();
             }
-            string query=v.Filter;
+            // Keep an exact lot key out of the search input. Changing dates,
+            // sorting or exposing filters must not weaken an exact match.
+            string query=v.Exact?"":v.Filter;
             void ApplyQuery()
             {
-                v.Exact=v.Exact && v.Filter==query;
+                if(v.Exact && query.Length==0) return;
+                v.Exact=false;
                 v.Filter=query;
             }
             void Filter() { ApplyQuery();v.Offset=0;Refresh(); }
@@ -105,7 +108,7 @@ namespace ProbablyAccountant
             }
             bool show=v.Filters;
             Row();
-            Search(query,310,s=>query=s,Filter);
+            Search(query,310,s=>query=s,Filter,v.Exact?"lotReplace":"search");
             Button(T("query"),Filter,91);
             Button(T("everyDate"),()=>{
                 ApplyQuery();v.Until=v.Matched=v.Anchor=0;v.SealedOnly=false;
@@ -160,7 +163,7 @@ namespace ProbablyAccountant
 
             var folded=new JournalRows(Book.Journal,lo,hi,matches,!v.Exact);
             var rows=v.Individual?new JournalRows(Book.Journal,lo,hi,matches,false):folded;
-            JournalTable(rows,PageIndices(rows.Rows,memos:folded));
+            JournalTable(rows,folded);
             if(rows.Rows>0 && Sibling(-1)>0)
                 Button(T("compareItems"),()=>{Push();v.Matched=v.To-v.From+1;Browse(-1);},221);
         }
@@ -180,10 +183,10 @@ namespace ProbablyAccountant
             End();
             Text(T("memoGroupHint"),890);
             var rows=new JournalRows(Book.Journal,first,last+1,group:false);
-            JournalTable(rows,PageIndices(rows.Rows));
+            JournalTable(rows);
         }
 
-        static void MemoRow(JournalRows.Range batch)
+        static void MemoRow(JournalRows.Range batch,ref RecordRow slot)
         {
             var head=Book.Journal[batch.First];
             string label=Summary(head), ids=VoucherId(batch.First)+" – "+VoucherId(batch.Last);
@@ -191,7 +194,7 @@ namespace ProbablyAccountant
             void Open()=>Navigate("memoGroup",x=>{
                 x.From=x.To=head.Day;x.Span=1;x.Selected=batch.First;x.Until=batch.Last+1;
             });
-            var line=OpenRow(JournalWidth,34,Open,tip,false,true);
+            var line=ListRow(ref slot,JournalWidth,Open,tip,false,true);
             line.Cell(T("memoSize",batch.Count),104,ink:Paper.Rust,bold:true);
             line.Cell(T("day",head.Day),77);
             line.Cell(label,SummaryWidth,name:"CSA.Summary",wrap:true);
@@ -204,28 +207,53 @@ namespace ProbablyAccountant
         const int JournalWidth=104+77+SummaryWidth+DetailWidth+128+118+5*6;
         const int TraceWidth=104+77+175+207+96+107+89+6*6;
 
-        static void JournalTable(JournalRows rows,IEnumerable<int> display)
+        static void TableStrip()
         {
-            if(rows.Rows==0) return;
+            Row();
+            var band=ui.CurrentContainer.gameObject.AddComponent<UnityEngine.UI.Image>();
+            band.raycastTarget=false;
+            band.color=Paper.Sea;
+        }
+
+        static void ColumnLabel(string key,int width,bool amount=false)
+        {
+            Compact(T(key),width);
+            ui.Last.SetPreferredSize(width,32);
+            var cell=ui.Last.text;
+            cell.name="CSA.Band";
+            cell.alignment=amount?TextAlignmentOptions.MidlineRight:TextAlignmentOptions.MidlineLeft;
+            cell.fontStyle=FontStyles.Bold;
+            cell.margin=amount?new UnityEngine.Vector4(4,0,10,0):new UnityEngine.Vector4(4,0,3,0);
+        }
+
+        static void JournalTable(JournalRows rows,JournalRows folded=null)
+        {
             int summary=v.Exact?175:SummaryWidth, detail=v.Exact?207:DetailWidth;
             int money=v.Exact?107:128, quality=v.Exact?89:118;
-            if(v.Exact)
+            int width=v.Exact?TraceWidth:JournalWidth;
+            void Heading()
             {
-                Compact(T("traceCostHelp"),896);
-                Hint(T("traceBlank"));
+                if(v.Exact)
+                {
+                    Compact(T("traceCostHelp"),896);
+                    Hint(T("traceBlank"));
+                }
+                TableStrip();
+                ColumnLabel("voucher",104);
+                ColumnLabel("date",77);
+                ColumnLabel("entrySummary",summary);
+                ColumnLabel("lot",detail);
+                if(v.Exact) ColumnLabel("traceUnit",96,true);
+                ColumnLabel(v.Adjustment?"effectAmount":ComponentDetail?"profitImpact":v.Exact?"traceCash":"cashActivity",money,true);
+                ColumnLabel("quality",quality);
+                End();
             }
-            Row();
-            Compact(T("voucher"),104,true);Compact(T("date"),77,true);
-            Compact(T("entrySummary"),summary,true);Compact(T("lot"),detail,true);
-            if(v.Exact) RightLabel(T("traceUnit"),96,true);
-            RightLabel(T(v.Adjustment?"effectAmount":ComponentDetail?"profitImpact":v.Exact?"traceCash":"cashActivity"),money,true);Compact("  "+T("quality"),quality,true);
-            End();
-            Rule(v.Exact?TraceWidth:JournalWidth,1);
-            int stripe=0;
-            foreach(int row in display)
+
+            void Show(int n,int row,RecordRow[] slots)
             {
+                if(row<0) { ListRow(ref slots[n],width,null,"",false).Show(); return; }
                 var batch=rows.Newest(row);
-                if(batch.Count>1) {MemoRow(batch);stripe=0;continue;}
+                if(batch.Count>1) { MemoRow(batch,ref slots[n]); return; }
                 int i=batch.First;
                 var e=Book.Journal[i];
                 string id=VoucherId(i), label=v.Exact?LotStep(e,v.Filter):Summary(e);
@@ -236,7 +264,7 @@ namespace ProbablyAccountant
                 void Open()=>Navigate("voucher",x=>x.Selected=i);
                 decimal? cost=v.Exact?Book.TraceCost(i,v.Filter):null;
                 if(v.Exact) tooltip+="\n"+T(cost.HasValue?"traceCostHelp":"traceBlank");
-                var line=OpenRow(v.Exact?TraceWidth:JournalWidth,34,Open,tooltip,(stripe++&1)!=0);
+                var line=ListRow(ref slots[n],width,Open,tooltip,(n&1)!=0);
                 line.Cell(id,104,ink:Paper.Sea,bold:true);
                 line.Cell(T("day",e.Day),77);
                 line.Cell(label,summary,name:"CSA.Summary",wrap:true);
@@ -250,6 +278,7 @@ namespace ProbablyAccountant
                 line.Cell(state,quality,ink:e.Missing?Paper.Rust:Paper.Ink);
                 line.Show();
             }
+            ListPage(rows.Rows,Heading,Show,folded);
         }
 
         static void Lots()
@@ -280,43 +309,120 @@ namespace ProbablyAccountant
             Choice(new[]{T("anyQuality"),T("missingShort"),T("estShort"),T("freeShort")},v.Quality,164,
                 i=>{v.Quality=i;v.Filter=query;});
             Button(T("query"),Filter,90);
-            Button(T("clearFilter"),ClearFilters,112);
+            Button(T("clearFilter"),ClearFilters,112,enabled:v.Filter!="" || v.Account!=0 || v.Quality!=0);
             End();
             var matches=Book.Lots.Where(x=>{
                 var l=x.Value;
                 if(v.Account>0 && l.Account!=accounts[v.Account-1]) return false;
                 if(v.Quality==1 && !l.Missing || v.Quality==2 && !l.HasEstimatedCost ||
                     v.Quality==3 && (l.Missing || l.Cost!=0)) return false;
-                return v.Filter=="" || Has(x.Key,v.Filter) || Has(l.Type,v.Filter) || Has(T("a"+l.Account),v.Filter)
+                return v.Filter=="" || Has(x.Key,v.Filter) || Has(l.Type,v.Filter) || Has(T("a"+l.Account),v.Filter) || Has(LotClass(l.Account),v.Filter)
                     || Has(ItemNames.At(Book,x.Key),v.Filter)
                     || x.Key.EndsWith("/wine_bottle",StringComparison.Ordinal) && Has(ItemNames.Lot(x.Key),v.Filter);
             });
             var lots=LotIndex.Sort(matches,v.LotSort,key=>ItemNames.At(Book,key));
-            var display=Paginate(lots);
-            if(lots.Count==0) return;
-            Row(); Shade(true);
-            Compact(T("matchesTotal",lots.Count),318,true); Figure(" ",98);
-            foreach(decimal amount in new[]{lots.Sum(p=>p.Value.Cost),lots.Sum(p=>p.Value.Reserve),lots.Sum(p=>p.Value.Net)})
-                Figure(N(amount),111,true);
-            Compact(lots.Any(x=>x.Value.Missing)?T("knownOnly"):"",112,true);End();
-            Row();Text(T("lot"),318,true);RightLabel(T("qty"),98,true);
-            foreach(string key in new[]{"cost","reserve","carrying"}) RightLabel(T(key),111,true);
-            Compact("  "+T("quality"),112,true);End();
-            int stripe=0;
-            foreach(var p in display)
+            StockTable(lots);
+        }
+
+        static string LotClass(A account)
+        {
+            switch(account)
             {
-                var lot=p.Value;
-                Row();if((stripe++&1)!=0) Shade(false);
-                LotLink(p.Key,318); Figure(LotIndex.Units(lot.Qty),98);
-                bool unknown=lot.Missing && lot.Cost==0;
-                Figure(unknown?"—":N(lot.Cost),111);Figure(unknown?"—":N(lot.Reserve),111);
-                if(unknown) Button("—",()=>OpenLot(p.Key),111);
-                else Amount(lot.Net,()=>OpenLot(p.Key),111);
-                Hint(T("openLotCard"));
-                Compact("  "+(lot.Missing?T("missingShort"):lot.HasEstimatedCost?T("estShort"):
-                    lot.Cost==0?T("freeShort"):""),112,lot.Missing);
+                case A.Goods: return T("lotGoods");
+                case A.Equipment: return T("lotEquipment");
+                case A.Wip: return T("lotWip");
+                default: return T("a"+account);
+            }
+        }
+
+        static void StockTable(List<KeyValuePair<string,Lot>> lots)
+        {
+            const int nameWidth=306,qtyWidth=86,basisWidth=98,eachWidth=149,flagWidth=91,linkWidth=84;
+            const int details=TWidth-nameWidth-6;
+            bool reduced=false,incomplete=false,units=false;
+            decimal cost=0,reserve=0,net=0;
+            foreach(var item in lots)
+            {
+                var lot=item.Value;
+                reduced|=lot.Reserve!=0;
+                units|=lot.Qty!=1;
+                incomplete|=lot.Missing;
+                cost+=lot.Cost;
+                reserve+=lot.Reserve;
+                net+=lot.Net;
+            }
+            int valueWidth=reduced?107:160;
+            void Heading()
+            {
+                Row(); Shade(true);
+                Compact(T("matchesTotal",lots.Count),nameWidth+qtyWidth+6,true);
+                if(reduced)
+                {
+                    Figure(N(cost),basisWidth,true);
+                    Figure(N(reserve),basisWidth,true);
+                }
+                else Compact("",eachWidth);
+                Figure(N(net),valueWidth,true);
+                ui.Last.text.fontStyle=FontStyles.Bold;
+                Compact(incomplete?T("knownOnly"):"",flagWidth+linkWidth+6,true);
+                End();
+                TableStrip();
+                ColumnLabel("lotHistory",nameWidth);
+                ColumnLabel("qty",qtyWidth,true);
+                if(reduced)
+                {
+                    ColumnLabel("cost",basisWidth,true);
+                    ColumnLabel("reserve",basisWidth,true);
+                }
+                else ColumnLabel(units?"lotAverage":"lotClass",eachWidth,units);
+                ColumnLabel(reduced?"carrying":"lotNetCost",valueWidth,true);
+                ColumnLabel("quality",flagWidth);
+                ColumnLabel("lotCosts",linkWidth);
                 End();
             }
+            void Show(int n,int index,RecordRow[] slots)
+            {
+                int left=n*2,right=left+1;
+                bool create=slots[left]==null;
+                if(create) Row();
+                if(index<0)
+                {
+                    ListRow(ref slots[left],nameWidth,null,"",false).Show();
+                    ListRow(ref slots[right],details,null,"",false).Show();
+                }
+                else
+                {
+                    string key=lots[index].Key;
+                    var lot=lots[index].Value;
+                    bool stripe=(n&1)!=0;
+                    string name=ItemNames.At(Book,key);
+                    string title=(key==name?key:name+"\n"+key).Replace("<","(").Replace(">",")");
+                    var label=ListRow(ref slots[left],nameWidth,()=>Find(key),title+"\n"+T("lotJournal"),stripe);
+                    label.Cell(ItemNames.IndexLabel(name,"",31)+"  ›",nameWidth,ink:Paper.Sea,wrap:true,bold:true);
+                    label.Show();
+
+                    bool unknown=lot.Missing && lot.Cost==0;
+                    string amount=unknown?"—":N(lot.Net),qty=LotIndex.Units(lot.Qty);
+                    string flag=lot.Missing?T(lot.HasEstimatedCost?"estBoth":"missingShort"):
+                        lot.HasEstimatedCost?T("estShort"):lot.Cost==0?T("freeShort"):"";
+                    string tip=title+"\n"+T("qty")+"  "+qty+"    "+T("carrying")+"  "+amount+"\n"+T("openLotCard");
+                    var row=ListRow(ref slots[right],details,()=>OpenLot(key),tip,stripe);
+                    row.Cell(qty,qtyWidth,true);
+                    if(reduced)
+                    {
+                        row.Cell(unknown?"—":N(lot.Cost),basisWidth,true);
+                        row.Cell(unknown?"—":N(lot.Reserve),basisWidth,true);
+                    }
+                    else if(units) row.Cell(LotIndex.UnitValue(lot)??"—",eachWidth,true);
+                    else row.Cell(LotClass(lot.Account),eachWidth,wrap:true);
+                    row.Cell(amount,valueWidth,true,bold:true);
+                    row.Cell(flag,flagWidth,ink:lot.Missing?Paper.Rust:Paper.Ink,wrap:true);
+                    row.Cell(T("lotDetail")+"  ›",linkWidth,ink:Paper.Sea,bold:true);
+                    row.Show();
+                }
+                if(create) End();
+            }
+            ListPage(lots.Count,Heading,Show,parts:2);
         }
     }
 }

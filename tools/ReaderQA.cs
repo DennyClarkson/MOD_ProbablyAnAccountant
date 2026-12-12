@@ -26,7 +26,8 @@ namespace ProbablyAccountant
             // layout is flushed. Do not mistake deferring work for saving it.
             var renderedPages=new List<(string Page,double Millis,double ThroughLayout,int Collections)>();
             var turns=new List<(string Page,double Millis,double ThroughLayout,int Collections)>();
-            int blankChecks=0;
+            var listTurns=new List<(string Page,double Millis,double ThroughLayout,int Collections)>();
+            int blankChecks=0,emptyRows=0;
             void Timing(string group,List<(string Page,double Millis,double ThroughLayout,int Collections)> samples)
             {
                 if(samples.Count==0) return;
@@ -130,7 +131,12 @@ namespace ProbablyAccountant
             test.Power("service/61/POWER_SERVICE",null,6);
             test.Post("service/61/INSURANCE_SERVICE",A.Expense,A.Cash,5,Flow.Operating);
             test.Post("service/61/JANITORIAL_SERVICE",A.Expense,A.Cash,4,Flow.Operating);
-            test.Close(61,test.Cash);
+            test.Buy("discount",7,new Part("item/1002/nutrifruit","nutrifruit"));
+            for(int n=1;n<=43;n++)
+                test.Buy(test.Id("stock"),n*.01m,new Part("item/"+(2100+n)+"/wine_berry","wine_berry",n));
+            foreach(var lot in test.Lots)
+                test.Nrv[lot.Key]=lot.Key=="item/1002/nutrifruit"?4:lot.Value.Cost;
+            test.Close(61,test.Cash,true);
             foreach(string lang in new[]{"English","简体中文"})
             {
                 foreach(var key in Menu.Concat(new[]{"voucher","account","review"}))
@@ -193,6 +199,13 @@ namespace ProbablyAccountant
                 Add("history",1,61,x=>x.HistoryUnit=7);
                 Add("history",1,61,x=>x.HistoryUnit=28);
                 Add("lots",60,61,x=>x.Account=6);
+                Add("lots",60,61,x=>x.Filter="nutrifruit");
+                Add("lots",60,61,x=>x.Filter="water");
+                Add("lots",60,61,x=>x.Filter="item/###");
+                Add("lots",60,61,x=>{x.Filter="wine_berry";x.Offset=4;});
+                Add("lots",60,61,x=>{x.Filter="wine_berry";x.LotSort=LotOrder.Quantity;});
+                Add("journal",61,61,x=>{x.Activity=ActivityFilter.Paid;x.Offset=4;});
+                Add("journal",61,61,x=>x.Filter="wine_berry");
                 foreach(var key in new[]{jug.Key, jar.Key, ProbablyAccountant.Book.CommissaryKey,
                     "test/coffee", "item/760/wine_berry", "item/398/wine_bottle"})
                     Add("lotCard",62,62,x=>x.Filter=key);
@@ -257,6 +270,8 @@ namespace ProbablyAccountant
                 if(test.TraceCost(redeem,ProbablyAccountant.Book.CommissaryKey)!=17 ||
                     test.TraceCost(purchase,ProbablyAccountant.Book.CommissaryKey)!=5.10m) Emit("commissary transfer cost");
                 if(turns.Count<8 || blankChecks<1) Emit("sheet turn coverage "+turns.Count+" blanks="+blankChecks);
+                if(emptyRows<2 || listTurns.Count<24) Emit("insufficient list turns "+listTurns.Count+" blanks="+emptyRows);
+                foreach(var g in listTurns.GroupBy(t=>t.Page)) Timing(g.Key,g.ToList());
                 Timing("sheetTurn",turns);
                 Timing("all",renderedPages);
                 foreach(var g in renderedPages.GroupBy(p=>p.Page).OrderBy(g=>g.Key)) Timing(g.Key,g.ToList());
@@ -330,6 +345,85 @@ namespace ProbablyAccountant
                 }
                 if(v.Offset!=original) Emit(at+" wrong sheet restored");
             }
+            void CheckListTurns(RectTransform page,string at)
+            {
+                var buttons=page.GetComponentsInChildren<Button>(false).Where(b=>b.name=="CSA.Turn").ToArray();
+                if(buttons.Length<2) return;
+                bool stock=v.Page=="lots";
+                if(stock && v.Account!=0) return;
+                var owner=ui;
+                var old=page.GetComponentsInChildren<Button>(false).Where(b=>b.name=="CSA.Record").ToArray();
+                int part=stock?2:1,original=v.Offset;
+                if(old.Length!=Rows*part) {Emit(at+" wrong initial table length");return;}
+                List<KeyValuePair<string,Lot>> inventory=null;
+                JournalRows journal=null;
+                if(stock)
+                    inventory=LotIndex.Sort(test.Lots.Where(p=>p.Key.Contains(v.Filter)),v.LotSort,k=>ItemNames.At(test,k));
+                else if(v.Page=="memoGroup") journal=new JournalRows(test.Journal,v.Selected,v.Until,group:false);
+                else
+                {
+                    int first=test.FirstIndex(v.From),limit=test.FirstIndex(v.To+1);
+                    var filter=Enumerable.Range(first,limit-first).Where(i=>Match(test.Journal[i],i)).ToList();
+                    journal=new JournalRows(test.Journal,first,limit,filter,!v.Exact && !v.Individual);
+                }
+                int total=stock?inventory.Count:journal.Rows;
+                int pages=(total+Rows-1)/Rows;
+                int direction=original==pages-1?-1:1;
+                var sequence=new List<(int Button,int Page)>{(direction>0?1:0,original+direction),(direction>0?0:1,original)};
+                if(pages>3 && buttons.Length!=4) {Emit(at+" missing jumps");return;}
+                if(pages>3 && (original==0 || original==pages-1))
+                {
+                    sequence.Add(original==0?(3,pages-1):(2,0));
+                    sequence.Add(original==0?(2,0):(3,original));
+                }
+                foreach(var turn in sequence)
+                {
+                    var button=buttons[turn.Button];
+                    if(!button.interactable) {Emit(at+" blocked page");return;}
+                    int gc=GC.CollectionCount(0);
+                    var timer=System.Diagnostics.Stopwatch.StartNew();
+                    button.onClick.Invoke();
+                    double click=timer.Elapsed.TotalMilliseconds;
+                    Canvas.ForceUpdateCanvases();
+                    timer.Stop();
+                    listTurns.Add((v.Page+"Turn",click,timer.Elapsed.TotalMilliseconds,GC.CollectionCount(0)-gc));
+                    var active=page.GetComponentsInChildren<Button>(false).Where(b=>b.name=="CSA.Record").ToArray();
+                    if(!ReferenceEquals(owner,ui) || v.Offset!=turn.Page || !active.SequenceEqual(old) ||
+                        buttons[0].interactable!=(v.Offset>0) || buttons[1].interactable!=(v.Offset<pages-1))
+                        { Emit(at+" controls replaced or stale"); return; }
+                    if(!page.GetComponentsInChildren<TextMeshProUGUI>(false).Any(t=>t.text==T("pages",turn.Page+1,pages)))
+                        Emit(at+" wrong page label");
+                    for(int k=0;k<Rows*part;k++)
+                    {
+                        int pos=turn.Page*Rows+k/part;
+                        var btn=old[k];
+                        var values=btn.GetComponentsInChildren<TextMeshProUGUI>(false);
+                        var tip=btn.GetComponent<PageHint>().tooltipText;
+                        if(pos>=total)
+                        {
+                            emptyRows++;
+                            if(values.Length!=0 || !string.IsNullOrEmpty(tip) || btn.interactable || btn.targetGraphic.raycastTarget)
+                                Emit(at+" retained old data");
+                            continue;
+                        }
+                        if(values.Length==0 || string.IsNullOrEmpty(tip) || !btn.interactable || !btn.targetGraphic.raycastTarget)
+                            Emit(at+" missing row");
+                        if(stock)
+                        {
+                            var p=inventory[pos];
+                            if(!tip.Contains(p.Key) || k%2==1 && !values.Any(t=>t.text==N(p.Value.Net)))
+                                Emit(at+" incorrect cost or lot");
+                        }
+                        else
+                        {
+                            var batch=journal.Newest(pos);
+                            if(!tip.Contains(VoucherId(batch.First)) || !tip.Contains(VoucherId(batch.Last)))
+                                Emit(at+" incorrect voucher");
+                        }
+                    }
+                }
+                if(v.Offset!=original) Emit(at+" original page lost");
+            }
             void Advance()
             {
                 try
@@ -358,7 +452,7 @@ namespace ProbablyAccountant
                     if(active.Length!=usedRows || active.Length>MaxRecords || records.Count>MaxRecords) Emit(at+" record count");
                     foreach(var record in active)
                     {
-                        if(!record.interactable && v.Page=="tDaily" && !record.targetGraphic.raycastTarget &&
+                        if(!record.interactable && (v.Page=="tDaily" || v.Page=="journal" || v.Page=="lots" || v.Page=="memoGroup") && !record.targetGraphic.raycastTarget &&
                             record.GetComponentsInChildren<TextMeshProUGUI>(false).Length==0) continue;
                         if(!record.targetGraphic.raycastTarget || record.GetComponentsInChildren<TextMeshProUGUI>(false).Any(cell=>cell.raycastTarget))
                             Emit(at+" fragmented hit area");
@@ -433,6 +527,8 @@ namespace ProbablyAccountant
                                     Emit(at+" out="+key+" x="+(int)left.x+".."+(int)right.x);
                             }
                             if(v.Page=="tDaily") CheckTurns(page,at);
+                            if(v.Page=="lots" || v.Page=="journal" && v.Selected<0 || v.Page=="memoGroup")
+                                CheckListTurns(page,at);
                             count++;
                             Advance();
                         }

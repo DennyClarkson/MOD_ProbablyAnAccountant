@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using static ProbablyAccountant.L;
 
 namespace ProbablyAccountant
 {
@@ -215,9 +216,45 @@ namespace ProbablyAccountant
         // Only rows from this open window are eligible. Park them beneath the
         // index, inactive and unbound. ForgetIndex drops the pool on close,
         // book change or language change. No game item or report is retained.
-        const int MaxRecords=Rows+5;
+        internal const int MaxRecords=Rows*2;
         static readonly List<RecordRow> records=new List<RecordRow>(MaxRecords);
         static int usedRows;
+
+        // A list keeps its original result set only for the lifetime of its
+        // controls. Refresh the query, headers and totals on a ledger change.
+        static void ListPage(int total,Action header,Action<int,int,RecordRow[]> draw,
+            JournalRows memos=null,int parts=1)
+        {
+            var book=Book;
+            var slots=new RecordRow[Math.Min(Rows,total)*parts];
+            int entries=book.Journal.Count,day=book.Day,stock=book.Lots.Count;
+            string language=Language+T("indexDaily");
+            void Fill()
+            {
+                int start=v.Offset*Rows;
+                for(int i=0;i<slots.Length/parts;i++)
+                    draw(i,start+i<total?start+i:-1,slots);
+            }
+            bool Turn()
+            {
+                if(!ReferenceEquals(book,Book) || book.Day!=day || book.Journal.Count!=entries ||
+                    book.Lots.Count!=stock || language!=Language+T("indexDaily")) return false;
+                foreach(var slot in slots) if(slot==null || !slot.Alive) return false;
+                Fill();
+                return true;
+            }
+            PageBar(total,Rows,memos,Turn,hasSummary:parts==2);
+            if(total==0) return;
+            header();
+            Fill();
+        }
+
+        static RecordRow ListRow(ref RecordRow slot,int width,Action open,string hint,bool stripe,bool grouped=false)
+        {
+            if(slot==null) slot=OpenRow(width,36,open,hint,stripe,grouped);
+            else slot.Replace(open,hint,stripe,grouped);
+            return slot;
+        }
 
         static RecordRow OpenRow(float width,int height,Action open,string hint,bool stripe,bool grouped=false)
         {
