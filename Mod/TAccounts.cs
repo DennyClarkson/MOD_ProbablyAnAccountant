@@ -79,7 +79,7 @@ namespace ProbablyAccountant
             End();
         }
 
-        static void TPosting(PairedLedger.Posting row,bool oneAccount)
+        static void TPosting(PairedLedger.Posting row,bool oneAccount,bool stripe)
         {
             const int height=46;
             var e=Book.Journal[row.Index];
@@ -94,15 +94,12 @@ namespace ProbablyAccountant
                 T("debit")+"  "+debit+"    "+T("credit")+"  "+credit+"    "+amount+"\n"+
                 (name!=details?name+"\n":"")+details).Trim().Replace("<","(").Replace(">",")");
             void Open()=>Navigate("voucher",x=>x.Selected=row.Index);
+            var record=OpenRow(TWidth,height,Open,info,stripe);
             void Side(A? label,string detail)
             {
-                if(!label.HasValue) {TLabel(" ",TSide,height);return;}
-                Button(T("a"+label.Value)+"\n"+detail,Open,TCaption,height:height);
-                ui.Last.button.name="CSA.Posting";
-                ui.WithTooltip(info);
-                Button(amount,Open,TNumber,height:height);
-                ui.Last.button.name="CSA.TNumber";
-                ui.WithTooltip(info);
+                if(!label.HasValue) {record.Cell(null,TSide,gap:0);return;}
+                record.Cell(T("a"+label.Value)+"\n"+detail,TCaption,gap:0);
+                record.Cell(amount,TNumber,true,name:"CSA.TNumber",gap:0);
             }
             // Reserve the second line for provenance. Both halves open the
             // same source even when the voucher has equal-price items.
@@ -116,8 +113,9 @@ namespace ProbablyAccountant
             string item=string.IsNullOrEmpty(name)?summary:name;
             string single=oneAccount?Detail(reference,item):null;
             Side(row.Left,single??Detail(id,summary));
-            Spine(height);
+            record.Divide();
             Side(row.Right,single??Detail(flag,item));
+            record.Show();
         }
 
         static void DailyT()
@@ -151,7 +149,8 @@ namespace ProbablyAccountant
             Button(T("journal"),()=>JournalFor(),154);
             End();
             if(v.To<Book.First) {Text(T("tOld"));return;}
-            var t=new PairedLedger(Book,v.From,v.To,account,v.Offset,5);
+            const int pageSize=5;
+            var t=new PairedLedger(Book,v.From,v.To,account,v.Offset,pageSize);
             v.Offset=t.Page;
             if(!t.Observed) {Text(T("tNoRecords"),TWidth,true);return;}
 
@@ -181,19 +180,21 @@ namespace ProbablyAccountant
             ui.BeginColumn(TGap,TextAnchor.UpperLeft);
             THeader(account);
             Bal("begin",t.Opening);
-            for(int k=0;k<Math.Max(3,t.Rows.Count);k++)
+            // On the last page leave the page turners under the pointer.
+            // Don't fabricate clickable entries to fill a short sheet.
+            for(int k=0;k<(t.Pages>1?pageSize:Math.Max(3,t.Rows.Count));k++)
             {
-                TRow();
-                if((k&1)!=0) Shade(false);
-                if(k<t.Rows.Count) TPosting(t.Rows[k],v.SingleAccount);
+                if(k<t.Rows.Count) TPosting(t.Rows[k],v.SingleAccount,(k&1)!=0);
                 else
                 {
+                    TRow();
+                    if((k&1)!=0) Shade(false);
                     int height=t.Count==0?34:46;
                     TLabel(t.Count==0 && k==0?T(account.HasValue?"tNo":"tNoPosts"):" ",TSide,height);
                     Spine(height);
                     TLabel(" ",TSide,height);
+                    End();
                 }
-                End();
             }
             Rule(TWidth,1);
             TRow();

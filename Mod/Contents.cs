@@ -17,6 +17,8 @@ namespace ProbablyAccountant
         {
             indexLeaf=null; indexOwner=null; indexLanguage=null;
             sections=null;
+            usedRows=0;
+            records.Clear();
         }
 
         static void ResetPage(RectTransform root)
@@ -30,6 +32,8 @@ namespace ProbablyAccountant
             }
             // Only the bound controls to the right change. Remove them from
             // layout and hit testing synchronously before the next layout pass.
+            for(int i=0;i<usedRows;i++) records[i].Park();
+            usedRows=0;
             for(int i=root.childCount-1;i>=0;i--)
             {
                 var child=root.GetChild(i);
@@ -123,8 +127,14 @@ namespace ProbablyAccountant
             }
             End();
             Rule(940,2);
-            if(Main.Blocked) ui.AddWarning(T("locked"));
-            if(notice!=null) {Text(notice,918,true);notice=null;}
+            if(Main.Blocked)
+            {
+                // Keep recovery instructions legible even without an optional
+                // warning prefab in the selected game theme.
+                Text(T("locked"),918,true);
+                ui.Last.text.name="CSA.Warning";
+            }
+            if(notice!=null && v.Page!="exportBook") {Text(notice,918,true);notice=null;}
             if(!period) return;
             bool live=Live(v.Page);
             int cut=live?v.To:to;

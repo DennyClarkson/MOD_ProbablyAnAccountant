@@ -84,18 +84,40 @@ namespace ProbablyAccountant
             foreach (var x in r.Ratios())
             {
                 int index=++row;
-                var accounts = Sources[x.Key];
                 RectTransform fold = null;
-                var parent = b.CurrentContainer;
+                bool ready=false;
+                void Explain(CustomUIBuilder target)
+                {
+                    var accounts = Sources[x.Key];
+                    Text(target, "apFormula" + x.Key);
+                    Text(target, "apAbout" + x.Key);
+                    if (r.Days > 0)
+                    {
+                        bool days = x.Key == "inventoryDays";
+                        string num = days ? T("apUnitdays", Number(x.Num)) : Number(x.Num);
+                        string den = days ? r.Turnover.HasValue ? T("apUnittimes", Number(r.Turnover.Value)) : T("none")
+                            : Number(x.Den);
+                        target.BeginRow(8);
+                        RatioButton(target, T("apNumerator", num), () => details(x.Key,true,accounts.Top));
+                        RatioButton(target, T("apDenominator", den), () => details(x.Key,false,accounts.Bottom));
+                        target.End();
+                    }
+                    ready=true;
+                }
                 b.BeginRow(8, TextAnchor.MiddleLeft);
                 b.AddButton(T("apName" + x.Key), () =>
                 {
+                    if(!fold) return;
                     bool show=!fold.gameObject.activeSelf;
-                    if(opened) opened.gameObject.SetActive(false);
+                    if(opened && opened!=fold) opened.gameObject.SetActive(false);
+                    if(show && !ready)
+                    {
+                        Explain(new CustomUIBuilder(CustomUIManager.Instance,b.Handle,fold));
+                        Paper.Letter(fold,false);
+                    }
                     expand(show?index:-1);
                     opened=show?fold:null;
                     fold.gameObject.SetActive(show);
-                    CustomUIBuilder.RebuildLayout(parent);
                 }).Last.SetPreferredSize(308, 42);
                 b.AddLabel(Value(x)).Last.SetFixedWidth(288);
                 if (previous != null && previous.TryGetValue(x.Key, out var old))
@@ -103,19 +125,7 @@ namespace ProbablyAccountant
                 b.End();
                 b.BeginColumn(4);
                 fold = b.CurrentContainer;
-                Text(b, "apFormula" + x.Key);
-                Text(b, "apAbout" + x.Key);
-                if (r.Days > 0)
-                {
-                    bool days = x.Key == "inventoryDays";
-                    string num = days ? T("apUnitdays", Number(x.Num)) : Number(x.Num);
-                    string den = days ? r.Turnover.HasValue ? T("apUnittimes", Number(r.Turnover.Value)) : T("none")
-                        : Number(x.Den);
-                    b.BeginRow(8);
-                    RatioButton(b, T("apNumerator", num), () => details(x.Key,true,accounts.Top));
-                    RatioButton(b, T("apDenominator", den), () => details(x.Key,false,accounts.Bottom));
-                    b.End();
-                }
+                if(index==expanded) Explain(b);
                 b.End();
                 fold.gameObject.SetActive(index==expanded);
                 if(index==expanded) opened=fold;

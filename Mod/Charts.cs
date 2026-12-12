@@ -67,6 +67,7 @@ namespace ProbablyAccountant
             // GetWindow() hides the active window in this build.
             var window = b.Handle;
             b.End();
+            bool initial = true;
             redraw = () =>
             {
                 if (!host) return;
@@ -78,10 +79,11 @@ namespace ProbablyAccountant
                 compareButton.SetBool(!forecast && compare, false).SetInteractable(!forecast);
                 if (forecast) Projection(content, book, cutoff);
                 else History(content, book, new ChartPage(from, cutoff, weekly, focus), shift, view, compare, Focus, openDay, remember);
-                Paper.Letter(host, false);
-                CustomUIBuilder.RebuildLayout(host);
+                // Reader applies the paper style to the entire page on first render.
+                if (!initial) Paper.Letter(host, false);
             };
             redraw();
+            initial = false;
         }
 
         private static string Percent(decimal rate) => (100 * rate).ToString("0.####", CultureInfo.InvariantCulture);

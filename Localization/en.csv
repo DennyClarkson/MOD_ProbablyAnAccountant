@@ -471,7 +471,7 @@ lotPrint,Print · {0}
 lotRecycle,Recycle · {0}
 estShort,Estimate
 missingShort,Provisional
-estBoth,Est. · provisional
+estBoth,Est. · prov.
 sourceItem,Original record
 txnCoverage,Opening stock added
 txnTapeCorrection,Starter tape equity
@@ -728,7 +728,7 @@ txnLiquidCheck,Unconfirmed transfer cost
 txnWaterStart,Water processing
 txnWaterCollect,Water collected
 txnWaterPurify,Water purified
-txnWaterCheck,Unconfirmed water processing cost
+txnWaterCheck,Unknown water cost
 lotWaterBatch,Water batch #{0}
 waterBasis,Estimates can come from the power source, a shared invoice or splitting the original container and liquid cost.
 waterNote,Only the power cost of this run is added to the liquid. Container cost and quantity stay unchanged.
@@ -922,3 +922,7 @@ actualWeek,Days {0}–{1}    Sales {2}    Free cash flow {3}    {4}
 sampleGap,Days {0}–{1}    Incomplete records
 lotStage,Dismantling step #{0}
 lotDismantle,Dismantling batch #{0}
+copyFolder,Copy folder path
+pasteFolder,Paste into the File Explorer address bar to open.
+folderCopied,Folder path copied.
+copyFailed,Could not copy. Use the path above to find the file.

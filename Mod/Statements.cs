@@ -66,7 +66,8 @@ namespace ProbablyAccountant
                 Figure(N(r.Opening[a]),123); Figure(N(r.Debit[a]),123); Figure(N(r.Credit[a]),123);
                 Figure(N(r.End[a]),123,true); Figure(prior==null?"—":N(prior.End[a]),123); End();
             }
-            ui.AddSeparator();
+            // The paper theme in 1.0.1.5 has no separator prefab.
+            Rule(919,2);
             Row(); Text(T(v.Focus==null?"total":"subtotal"),274,true);
             foreach(var totals in new[]{r.Opening,r.Debit,r.Credit,r.End}) Figure(N(keys.Sum(a=>totals[a])),123,true);
             End();
@@ -108,13 +109,7 @@ namespace ProbablyAccountant
             var display=PageIndices(refs.Count,6);
             ui.BeginColumn(TGap,UnityEngine.TextAnchor.UpperLeft);
             THeader(a);
-            foreach(int i in display)
-            {
-                TRow();
-                if((i&1)!=0) Shade(false);
-                TPosting(refs[i],true);
-                End();
-            }
+            foreach(int i in display) TPosting(refs[i],true,(i&1)!=0);
             Rule(TWidth,1);
             End();
             Compact(T("tAccountNote"),TWidth);

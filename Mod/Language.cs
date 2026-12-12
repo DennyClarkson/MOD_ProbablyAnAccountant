@@ -23,9 +23,9 @@ namespace ProbablyAccountant
                 }
                 Cache[code] = table;
             }
-            return table.TryGetValue(key, out string value)
-                ? string.Format(CultureInfo.InvariantCulture, value, args)
-                : ModHelper.GetLocalized(Id, key, args);
+            if (!table.TryGetValue(key, out string value)) return ModHelper.GetLocalized(Id, key, args);
+            if (args.Length==0 && value.IndexOf('{')<0 && value.IndexOf('}')<0) return value;
+            return string.Format(CultureInfo.InvariantCulture, value, args);
         }
     }
 }

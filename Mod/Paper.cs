@@ -182,9 +182,8 @@ namespace ProbablyAccountant
             bool selected=btn.name=="CSA.Active" || good || alert;
             bool red=alert || daily && !good;
             bool index=btn.name=="CSA.Index";
-            bool posting=btn.name=="CSA.Posting";
-            bool amount=btn.name=="CSA.Number" || btn.name=="CSA.TNumber";
-            bool link=btn.name=="CSA.Link" || amount || posting;
+            bool amount=btn.name=="CSA.Number";
+            bool link=btn.name=="CSA.Link" || amount;
             bg.sprite=link?null:Ticket();
             bg.type=link?Image.Type.Simple:Image.Type.Sliced;
             bg.color=Color.white;
@@ -210,10 +209,10 @@ namespace ProbablyAccountant
                     var parent=btn.GetComponent<HorizontalOrVerticalLayoutGroup>();
                     if(parent) parent.enabled=false;
                     rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;
-                    rect.offsetMin=new Vector2(posting?10:amount?4:5,1);
-                    rect.offsetMax=new Vector2(amount?-10:posting?-4:-3,-1);
+                    rect.offsetMin=new Vector2(amount?4:5,1);
+                    rect.offsetMax=new Vector2(amount?-10:-3,-1);
                     txt.alignment=amount?TextAlignmentOptions.MidlineRight:TextAlignmentOptions.MidlineLeft;
-                    txt.enableWordWrapping=!amount && !posting;
+                    txt.enableWordWrapping=!amount;
                     txt.margin=Vector4.zero;
                 }
                 txt.overflowMode=TextOverflowModes.Ellipsis;
@@ -245,6 +244,7 @@ namespace ProbablyAccountant
         {
             foreach(var txt in root.GetComponentsInChildren<TextMeshProUGUI>(true))
             {
+                if(txt.name=="CSA.Cell" || txt.name=="CSA.TNumber" || txt.name=="CSA.Summary") continue;
                 if(txt.GetComponentInParent<TMP_Dropdown>() || txt.GetComponentInParent<TMP_InputField>()) continue;
                 if(txt.name=="CSA.Print" || txt.name=="Label" && ((Color32)txt.color).r==55) continue;
                 Color32 color=txt.color;
@@ -254,7 +254,7 @@ namespace ProbablyAccountant
                 Typeface(txt,txt.name=="CSA.Figure");
             }
             foreach(var btn in root.GetComponentsInChildren<Button>(true))
-                if(btn.name!="Date" && !btn.GetComponentInParent<TMP_Dropdown>() &&
+                if(btn.name!="Date" && btn.name!="CSA.Record" && !btn.GetComponentInParent<TMP_Dropdown>() &&
                     !btn.GetComponentInParent<TMP_InputField>()) ButtonInk(btn,daily);
             foreach(var bar in root.GetComponentsInChildren<Scrollbar>(true))
                 if(bar.targetGraphic) bar.targetGraphic.color=Rgb(0xb98156);
@@ -351,13 +351,6 @@ namespace ProbablyAccountant
             var layout=content.GetComponent<LayoutGroup>();
             if(layout) layout.padding=new RectOffset(246,30,15,38);
             Letter(content,daily);
-            // A short page should not start scrolled to its foot after switching sections.
-            var list=content.GetComponentInChildren<ScrollRect>(true);
-            if(list && list.content)
-            {
-                list.content.pivot=new Vector2(list.content.pivot.x,1);
-                list.verticalNormalizedPosition=1;
-            }
         }
     }
 }

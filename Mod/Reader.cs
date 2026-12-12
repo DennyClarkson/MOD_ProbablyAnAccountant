@@ -15,6 +15,8 @@ namespace ProbablyAccountant
         sealed class View
         {
             public string Page="journal", Filter="";
+            public string ExportPath;
+            public int ExportFiles;
             public int From,To,Span,Offset,Type,Account,Selected=-1;
             public A[] Focus;
             public string Metric;
@@ -241,10 +243,19 @@ namespace ProbablyAccountant
             Paper.Apply(ui.Handle,daily);
             if(!reuse) ui.Show();
             Paper.Fit(ui.Handle,Main.LargePrint,pos);
-            if(scroll)
+            // Setting normalizedPosition on a fresh ScrollRect can force a
+            // synchronous layout of every canvas in the game. The prefab is
+            // top-anchored. Let Unity lay out new pages once before painting.
+            if(scroll && scroll.content)
             {
-                CustomUIBuilder.RebuildLayout(ui.Handle.ContentRoot);
-                scroll.verticalNormalizedPosition=v.Scroll;
+                var body=scroll.content;
+                body.pivot=new Vector2(body.pivot.x,1);
+                if(v.Scroll>=.9999f) body.anchoredPosition=new Vector2(body.anchoredPosition.x,0);
+                else
+                {
+                    CustomUIBuilder.RebuildLayout(ui.Handle.ContentRoot);
+                    scroll.verticalNormalizedPosition=v.Scroll;
+                }
             }
         }
         static IEnumerable<int> PageIndices(int total,int size=Rows,JournalRows memos=null)

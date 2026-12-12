@@ -922,3 +922,7 @@ actualWeek,第 {0}–{1} 天    收入 {2}    自由现金流 {3}    {4}
 sampleGap,第 {0}–{1} 天    期间记录不全
 lotStage,分步拆解 #{0}
 lotDismantle,整机拆解 #{0}
+copyFolder,复制文件夹路径
+pasteFolder,在资源管理器地址栏粘贴即可打开。
+folderCopied,已复制文件夹路径。
+copyFailed,复制失败，请按上方路径查找文件。

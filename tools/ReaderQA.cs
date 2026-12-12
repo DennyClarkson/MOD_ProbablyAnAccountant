@@ -22,6 +22,21 @@ namespace ProbablyAccountant
             var view=v;
             var language=Language;
             int count=0, labels=0, warnings=0;
+            // Record both the callback and the time until pending canvas
+            // layout is flushed. Do not mistake deferring work for saving it.
+            var renderedPages=new List<(string Page,double Millis,double ThroughLayout,int Collections)>();
+            void Timing(string group,List<(string Page,double Millis,double ThroughLayout,int Collections)> samples)
+            {
+                if(samples.Count==0) return;
+                var ordered=samples.Select(s=>s.Millis).OrderBy(x=>x).ToArray();
+                var settled=samples.Select(s=>s.ThroughLayout).OrderBy(x=>x).ToArray();
+                string Quantile(double q)=>ordered[(int)Math.Ceiling(q*ordered.Length)-1].ToString("0.00",
+                    System.Globalization.CultureInfo.InvariantCulture);
+                Main.Warn("QA time "+group+" n="+ordered.Length+" median="+Quantile(.5)+" p95="+Quantile(.95)+
+                    " max="+Quantile(1)+" ms gc="+samples.Sum(s=>s.Collections)+
+                    " canvasMedian="+settled[(settled.Length-1)/2].ToString("0.00",System.Globalization.CultureInfo.InvariantCulture)+
+                    " canvasP95="+settled[(int)Math.Ceiling(.95*settled.Length)-1].ToString("0.00",System.Globalization.CultureInfo.InvariantCulture));
+            }
             var recorded=new HashSet<string>();
             var pages=new List<(string,View)>();
             var summaryKeys=ModHelper.ReadModFileText(Id,"Localization/en.csv").Split('\n')
@@ -160,9 +175,14 @@ namespace ProbablyAccountant
                 foreach(int index in new[]{paid,loan,pour,tap}) Add("voucher",1,61,x=>x.Selected=index);
                 Add("tDaily",1,56,x=>{x.SingleAccount=true;x.Account=Array.IndexOf(Accounts,A.RentDue);});
                 Add("tDaily",1,1,x=>{x.SingleAccount=true;x.Account=Array.IndexOf(Accounts,A.Cash);});
+                Add("tDaily",1,56,x=>x.Offset=int.MaxValue);
                 Add("exportBook",1,62);
                 Add("exportBook",62,62);
                 Add("exportBook",29,56);
+                Add("exportBook",29,56,x=>{
+                    x.ExportFiles=21;
+                    x.ExportPath=new string('W',90)+"/exports/D29-56-20261212-080000-1234567/00-index.csv";
+                });
                 Add("premises",8,14);
                 Add("premises",15,21);
                 Add("premises",1,28,x=>x.Offset=2);
@@ -206,6 +226,8 @@ namespace ProbablyAccountant
                 if(summaries!=2*summaryKeys.Length) Emit("summary coverage="+summaries+" expected="+2*summaryKeys.Length);
                 if(test.TraceCost(redeem,ProbablyAccountant.Book.CommissaryKey)!=17 ||
                     test.TraceCost(purchase,ProbablyAccountant.Book.CommissaryKey)!=5.10m) Emit("commissary transfer cost");
+                Timing("all",renderedPages);
+                foreach(var g in renderedPages.GroupBy(p=>p.Page).OrderBy(g=>g.Key)) Timing(g.Key,g.ToList());
                 Main.Warn("QA result pages="+count+" labels="+labels+" summaries="+summaries+" flags="+warnings+" synthetic="+
                     test.LastClose(56).Seal.Valuation+" sourceUnchanged="+ReferenceEquals(source,Main.Current));
             }
@@ -224,13 +246,28 @@ namespace ProbablyAccountant
                     fixture=test;
                     Language=pages[count].Item1;
                     v=pages[count].Item2;
+                    int gc=GC.CollectionCount(0);
+                    var timer=System.Diagnostics.Stopwatch.StartNew();
                     Render();
+                    double callback=timer.Elapsed.TotalMilliseconds;
+                    Canvas.ForceUpdateCanvases();
+                    timer.Stop();
+                    renderedPages.Add((v.Page,callback,timer.Elapsed.TotalMilliseconds,GC.CollectionCount(0)-gc));
                     var page=ui.Handle.ContentRoot;
                     var at=(Language=="English"?"en":"zh")+"/"+v.Page;
                     if(shell!=ui.Handle || sameIndex && indexLeaf!=section) Emit(at+" replaced window or index");
                     foreach(var button in page.GetComponentsInChildren<Button>(true))
                         if(button.name.StartsWith("CSA.",StringComparison.Ordinal) && button.colors.fadeDuration!=0)
                             Emit(at+" fading "+button.name);
+                    var active=page.GetComponentsInChildren<Button>(false).Where(button=>button.name=="CSA.Record").ToArray();
+                    if(active.Length!=usedRows || active.Length>Rows || records.Count>Rows) Emit(at+" record count");
+                    foreach(var record in active)
+                    {
+                        if(!record.targetGraphic.raycastTarget || record.GetComponentsInChildren<TextMeshProUGUI>(false).Any(cell=>cell.raycastTarget))
+                            Emit(at+" fragmented hit area");
+                        var tip=record.GetComponent<CustomUITooltipTrigger>();
+                        if(!tip || string.IsNullOrEmpty(tip.tooltipText)) Emit(at+" missing row tooltip");
+                    }
                     if(v.Page=="memoGroup" || v.Page=="voucher" && (v.Selected==tap || v.Selected==pour))
                     {
                         var copy=page.GetComponentsInChildren<TextMeshProUGUI>(false).Select(label=>label.text).ToArray();
@@ -243,11 +280,10 @@ namespace ProbablyAccountant
                         // Exercise every localised summary in the real cell,
                         // with the same available width, wrapping and typeface.
                         int i=v.Selected;
-                        foreach(var btn in page.GetComponentsInChildren<Button>(false))
+                        foreach(var txt in page.GetComponentsInChildren<TextMeshProUGUI>(false))
                         {
                             if(i>=summaryKeys.Length || i>=v.Selected+Rows) break;
-                            if(btn.name!="CSA.Link" || btn.GetComponent<LayoutElement>()?.preferredWidth!=SummaryWidth) continue;
-                            var txt=btn.GetComponentInChildren<TextMeshProUGUI>(false);
+                            if(txt.name!="CSA.Summary") continue;
                             txt.text=T(summaryKeys[i++]);
                             Paper.Typeface(txt);
                             summaries++;
@@ -273,8 +309,8 @@ namespace ProbablyAccountant
                                 }
                                 var captions=page.GetComponentsInChildren<TextMeshProUGUI>(false)
                                     .Where(t=>t.name=="CSA.Band" && t.text==T("amount")).Select(Right).ToArray();
-                                var numbers=page.GetComponentsInChildren<Button>(false).Where(b=>b.name=="CSA.TNumber")
-                                    .Select(b=>b.GetComponentInChildren<TextMeshProUGUI>()).ToList();
+                                var numbers=page.GetComponentsInChildren<TextMeshProUGUI>(false)
+                                    .Where(t=>t.name=="CSA.TNumber").ToList();
                                 if(v.Page=="tDaily")
                                     numbers.AddRange(page.GetComponentsInChildren<TextMeshProUGUI>(false)
                                         .Where(t=>t.name=="CSA.Figure" && Math.Abs(t.rectTransform.rect.width-TNumber)<1));

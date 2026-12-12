@@ -163,15 +163,18 @@ namespace ProbablyAccountant
             void Open()=>Navigate("memoGroup",x=>{
                 x.From=x.To=head.Day;x.Span=1;x.Selected=batch.First;x.Until=batch.Last+1;
             });
-            Row(); Shade(true);
-            Button(T("memoSize",batch.Count),Open,104,true); ui.WithTooltip(tip);
-            Compact(T("day",head.Day),77);
-            Link(label,Open,SummaryWidth); ui.WithTooltip(tip);
-            Link(ids,Open,DetailWidth); ui.WithTooltip(tip);
-            Figure("—",128);
-            Compact("  "+T("freeShort"),118);
-            End();
+            var line=OpenRow(JournalWidth,34,Open,tip,false,true);
+            line.Cell(T("memoSize",batch.Count),104,ink:Paper.Rust,bold:true);
+            line.Cell(T("day",head.Day),77);
+            line.Cell(label,SummaryWidth,name:"CSA.Summary",wrap:true);
+            line.Cell(ids,DetailWidth);
+            line.Cell("—",128,true);
+            line.Cell(T("freeShort"),118);
+            line.Show();
         }
+
+        const int JournalWidth=104+77+SummaryWidth+DetailWidth+128+118+5*6;
+        const int TraceWidth=104+77+175+207+96+107+89+6*6;
 
         static void JournalTable(JournalRows rows,IEnumerable<int> display)
         {
@@ -189,7 +192,7 @@ namespace ProbablyAccountant
             if(v.Exact) RightLabel(T("traceUnit"),96,true);
             RightLabel(T(v.Exact?"traceCash":"cashActivity"),money,true);Compact("  "+T("quality"),quality,true);
             End();
-            Rule(888,1);
+            Rule(v.Exact?TraceWidth:JournalWidth,1);
             int stripe=0;
             foreach(int row in display)
             {
@@ -203,30 +206,21 @@ namespace ProbablyAccountant
                 string context=v.Exact && details!=shown+units?shown+units+"\n":"";
                 string tooltip=(label+"\n"+context+(details==""?"":details+"\n")+e.Id).Replace("<","(").Replace(">",")");
                 void Open()=>Navigate("voucher",x=>x.Selected=i);
-                Row();
-                if((stripe++&1)!=0) Shade(false);
-                Button(id,Open,104); ui.WithTooltip(tooltip);
-                Compact(T("day",e.Day),77);
-                Link(label,Open,summary); ui.WithTooltip(tooltip);
-                if(!string.IsNullOrEmpty(shown))
-                {
-                    Link(v.Exact?ItemNames.IndexLabel(shown,units,24):ItemNames.Brief(shown),Open,detail);
-                    ui.WithTooltip(tooltip);
-                }
-                else Compact("—",detail);
-                if(v.Exact)
-                {
-                    decimal? cost=Book.TraceCost(i,v.Filter);
-                    if(cost.HasValue) Amount(cost.Value,Open,96);
-                    else Figure("—",96);
-                    ui.WithTooltip(cost.HasValue?T("traceCostHelp"):T("traceBlank"));
-                }
+                decimal? cost=v.Exact?Book.TraceCost(i,v.Filter):null;
+                if(v.Exact) tooltip+="\n"+T(cost.HasValue?"traceCostHelp":"traceBlank");
+                var line=OpenRow(v.Exact?TraceWidth:JournalWidth,34,Open,tooltip,(stripe++&1)!=0);
+                line.Cell(id,104,ink:Paper.Sea,bold:true);
+                line.Cell(T("day",e.Day),77);
+                line.Cell(label,summary,name:"CSA.Summary",wrap:true);
+                line.Cell(string.IsNullOrEmpty(shown)?"—":v.Exact?ItemNames.IndexLabel(shown,units,24):ItemNames.Brief(shown),
+                    detail,wrap:true);
+                if(v.Exact) line.Cell(cost.HasValue?N(cost.Value):"—",96,true);
                 decimal cash=e.Lines.Where(l=>!v.CashFlow.HasValue || l.Flow==v.CashFlow.Value).Sum(l=>l.Delta(A.Cash));
-                if(cash!=0 || e.Kind==Kind.Sell || e.Kind==Kind.Buy) Amount(cash,Open,money); else Figure("—",money);
+                line.Cell(cash!=0 || e.Kind==Kind.Sell || e.Kind==Kind.Buy?N(cash):"—",money,true);
                 string state=e.Missing?T(e.Estimated?"estBoth":"missingShort"):e.Estimated?T("estShort"):
                     e.Kind==Kind.Gift || ZeroExit(e)?T("freeShort"):e.Kind==Kind.Seal?T("closedShort"):"";
-                Compact("  "+state,quality,e.Missing);
-                End();
+                line.Cell(state,quality,ink:e.Missing?Paper.Rust:Paper.Ink);
+                line.Show();
             }
         }
 
