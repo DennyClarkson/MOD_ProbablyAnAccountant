@@ -42,9 +42,30 @@ namespace ProbablyAccountant
             return root.Length <= InlineBytes ? Token(root) : External + Store(root, write, read);
         }
 
+        // A missing external block may be restored only after the game has
+        // advanced. Bind the first failed load day to this exact save token.
+        // Catching up to a future branch must never make that branch eligible.
+        internal static string RecoveryMark(string token,int day)
+        {
+            Require(!string.IsNullOrEmpty(token) && day>0);
+            return Hash(Utf8.GetBytes(token))+"."+day.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        internal static int RecoveryDay(string token,string mark,int gameDay)
+        {
+            Require(gameDay>0);
+            if(string.IsNullOrEmpty(mark)) return gameDay;
+            Require(mark.Length>=66 && mark[64]=='.');
+            if(!mark.StartsWith(Hash(Utf8.GetBytes(token))+".",StringComparison.Ordinal)) return gameDay;
+            Require(int.TryParse(mark.Substring(65),System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture,out int day) && day>0);
+            return Math.Min(day,gameDay);
+        }
+
         public static Book RestoreForDay(string token, string run, int day, Func<string,byte[]> read,
             Action detachFuture)
         {
+            Require(day >= 1);
             // Validate the entire history before changing the active reference. Missing
             // blocks or an invalid journal must keep their original token for recovery.
             var book = Decode(token, run, read);
@@ -87,7 +108,8 @@ namespace ProbablyAccountant
                         Missing = r.ReadBoolean(), Estimated = r.ReadBoolean(),
                         Life = r.ReadInt32(), Used = r.ReadInt32()
                     };
-                    Require(lot.Account <= A.Shop);
+                    Require(!string.IsNullOrWhiteSpace(key) && lot.Account <= A.Shop &&
+                        lot.Qty > 0 && lot.Reserve >= 0 && lot.Cost >= lot.Reserve);
                     book.Lots.Add(key, lot);
                 }
                 int total = Count(r);
@@ -215,11 +237,9 @@ namespace ProbablyAccountant
         {
             string hash = Hash(bytes), path = PathFor(hash);
             var check = read(path);
-            if (check == null || Hash(check) != hash)
-            {
-                write(path, bytes);
-                check = read(path);
-            }
+            if (check != null && Hash(check) == hash) return hash;
+            write(path, bytes);
+            check = read(path);
             Require(check != null && Hash(check) == hash);
             return hash;
         }

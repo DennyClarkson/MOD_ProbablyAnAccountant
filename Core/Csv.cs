@@ -82,23 +82,19 @@ namespace ProbablyAccountant
                 return label;
             }
             string Flag(bool value) => T(value ? "csvYes" : "csvNo");
-            var closed = new HashSet<int>();
-            foreach (var entry in book.Journal)
-                if (entry.Kind == Kind.Seal && entry.Day >= from && entry.Day <= to) closed.Add(entry.Day);
-
             using (var bytes = new MemoryStream())
             {
                 using (var writer = new StreamWriter(bytes, new UTF8Encoding(true), 4096, true))
                 {
                     WriteRow(writer, Array.ConvertAll(Columns, T));
                     int day = 0, order = 0;
+                    bool closed = false;
                     var seen = new HashSet<string>(StringComparer.Ordinal);
-                    for (int i = 0; i < book.Journal.Count; i++)
+                    for (int i = book.FirstIndex(from); i < book.Journal.Count; i++)
                     {
                         var entry = book.Journal[i];
-                        if (entry.Day < from) continue;
                         if (entry.Day > to) break;
-                        if (day != entry.Day) { day = entry.Day; order = 0; }
+                        if (day != entry.Day) { day = entry.Day; order = 0; closed = book.IsClosed(day); }
                         order++;
                         string voucher = "V" + (i + 1).ToString("D5", Invariant);
                         string description = summary(entry);
@@ -111,7 +107,7 @@ namespace ProbablyAccountant
                             bool cost = line != null && (line.Debit == A.Cost || line.Credit == A.Cost);
                             string key = line?.Item;
                             WriteRow(writer, day, order, voucher, line == null ? (int?)null : j + 1,
-                                T(closed.Contains(day) ? "csvClosed" : "csvOpen"), T("k" + entry.Kind), description, entry.Id,
+                                T(closed ? "csvClosed" : "csvOpen"), T("k" + entry.Kind), description, entry.Id,
                                 line == null ? null : T("a" + line.Debit), line == null ? null : T("a" + line.Credit),
                                 line?.Amount, line?.Amount, T("csvCredits"), flow ? T("f" + line.Flow) : null,
                                 flow ? (decimal?)line.Delta(A.Cash) : null, cost ? (decimal?)line.Delta(A.Cost) : null,

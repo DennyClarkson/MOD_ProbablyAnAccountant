@@ -102,7 +102,7 @@ namespace ProbablyAccountant
                 Dcf.Evaluate(live, 14, live.Rate).Equity != saved.Valuation, "future information leaked");
             var checkpoint = Storage.Encode(live, (_, __) => throw new Exception("unexpected sidecar"), _ => null);
             var restored = Storage.Decode(checkpoint, live.Run, _ => null).Journal.Single(e => e.Id == "seal/14");
-            Check(restored.Valuation == saved.Valuation && restored.Rate == rate && restored.Model == 1,
+            Check(restored.Valuation == saved.Valuation && restored.Rate == rate && restored.Model == 2,
                 "historical valuation changed");
             Check(Dcf.AtClose(live,restored)?.Equity==saved.Valuation,"chart uses original monthly rate");
             restored.Model++;
@@ -110,6 +110,44 @@ namespace ProbablyAccountant
             restored.Model--;
             restored.Valuation+=1;
             Check(Dcf.AtClose(live,restored)==null,"unreproducible forecast");
+            EquipmentBridge(rate);
+        }
+
+        static void EquipmentBridge(decimal rate)
+        {
+            var b=new Book("conversion",1){ Rate=rate };
+            b.Opening(A.Cash,100);
+            var machine=new Part("press","press",1,1,A.Equipment);
+            var part=new Part("part","part",1,1,A.Raw);
+            b.Import(machine,50,false);
+            b.Import(part,10,false);
+            for(int day=1;day<=14;day++)
+            {
+                b.Post(b.Id("sale"),A.Cash,A.Sales,10,Flow.Operating);
+                if(day==7) b.Upgrade("improve",part,machine.Key);
+                b.Close(day,b.Cash);
+            }
+            var current=b.LastClose(14).Seal;
+            var first=new Report(b,1,7);
+            Check(first.BridgeCheck==0 && first.WorkingChange==0 && first.Capex==0 &&
+                first.Free==70 && first.End[A.Equipment]==60,"upgrades do not create operating cash");
+            Check(current.Model==2 && current.Valuation.HasValue &&
+                Dcf.AtClose(b,current)?.Equity==current.Valuation,"new model at close");
+            var legacy=new Entry { Kind=Kind.Seal,Model=1,Rate=rate,Day=14 };
+            Check(Dcf.AtClose(b,legacy)?.Reason=="dcfGap","legacy unbridged sample was silently revalued");
+            b.Use("destroy",machine,A.Loss);
+            b.Post("down",A.Shop,A.Cash,20,Flow.Investing);
+            b.ReversePost("down");
+            b.Close(15,b.Cash);
+            var lost=new Report(b,15,15);
+            Check(lost.NonCash==60 && lost.Profit==-60 && lost.Free==0 && lost.Capex==0 &&
+                lost.BridgeCheck==0 && lost.Verified,"non-cash equipment loss and reversed purchase");
+            var oldBook=History();
+            var oldSeal=oldBook.LastClose(14).Seal;
+            oldSeal.Rate=rate;
+            oldSeal.Valuation=Dcf.Evaluate(oldBook,14,rate).Equity;
+            Check(oldSeal.Model==1 && oldSeal.Valuation.HasValue &&
+                Dcf.AtClose(oldBook,oldSeal)?.Equity==oldSeal.Valuation,"legacy valuation unavailable");
         }
     }
 }

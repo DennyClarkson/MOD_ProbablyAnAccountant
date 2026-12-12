@@ -37,10 +37,24 @@ namespace ProbablyAccountant
             ? x.Unit == "pct" ? Percent(x.Value.Value) : T("apUnit" + x.Unit, Number(x.Value.Value))
             : T("apNA", T("apWhy" + x.Reason));
 
-        private static void Text(CustomUIBuilder b, string key, params object[] args) =>
-            b.AddLabel(T(key, args)).Last.SetPreferredSize(850, 0);
+        private static void Text(CustomUIBuilder b, string key, params object[] args)
+        {
+            var e=b.AddLabel(T(key,args)).Last.SetFixedWidth(878);
+            e.text.fontSize=19;
+            e.text.enableWordWrapping=true;
+            e.text.richText=false;
+        }
 
-        public static void Ratios(CustomUIBuilder b, Report r, Report prior, Action<A[]> details)
+        private static void Title(CustomUIBuilder b,string title)
+        {
+            b.AddSpace(8);
+            var e=b.AddLabel(title).Last.SetFixedWidth(880);
+            e.text.fontStyle=TMPro.FontStyles.Bold;
+            e.text.fontSize=22;
+            e.SetTextColor(new Color32(253,210,135,255));
+        }
+
+        public static void Ratios(CustomUIBuilder b, Report r, Report prior, Action<A[]> details,int expanded,Action<int> expand)
         {
             if (r == null) { b.AddLabel(T("none")); return; }
             var previous = prior?.Ratios().ToDictionary(x => x.Key);
@@ -49,20 +63,32 @@ namespace ProbablyAccountant
             if (prior != null && prior.Days > 0) Text(b, "apPrior", prior.From, prior.To, prior.Days);
             Text(b, "apMean");
             if (r.Estimated) Text(b, "apEstimate");
+            b.BeginRow(8,TextAnchor.MiddleLeft);
+            b.AddLabel(T("metric")).Last.SetFixedWidth(308);
+            b.AddLabel(T("current")).Last.SetFixedWidth(288);
+            if(previous!=null) b.AddLabel(T("prior")).Last.SetFixedWidth(288);
+            b.End();
+            int row=-1;
+            RectTransform opened=null;
             foreach (var x in r.Ratios())
             {
+                int index=++row;
                 var accounts = Sources[x.Key];
                 RectTransform fold = null;
                 var parent = b.CurrentContainer;
                 b.BeginRow(8, TextAnchor.MiddleLeft);
                 b.AddButton(T("apName" + x.Key), () =>
                 {
-                    fold.gameObject.SetActive(!fold.gameObject.activeSelf);
+                    bool show=!fold.gameObject.activeSelf;
+                    if(opened) opened.gameObject.SetActive(false);
+                    expand(show?index:-1);
+                    opened=show?fold:null;
+                    fold.gameObject.SetActive(show);
                     CustomUIBuilder.RebuildLayout(parent);
                 }).Last.SetPreferredSize(308, 42);
-                b.AddLabel(Value(x)).Last.SetPreferredSize(255, 0);
+                b.AddLabel(Value(x)).Last.SetFixedWidth(288);
                 if (previous != null && previous.TryGetValue(x.Key, out var old))
-                    b.AddLabel(Value(old)).Last.SetPreferredSize(255, 0);
+                    b.AddLabel(Value(old)).Last.SetFixedWidth(288);
                 b.End();
                 b.BeginColumn(4);
                 fold = b.CurrentContainer;
@@ -80,7 +106,8 @@ namespace ProbablyAccountant
                     b.End();
                 }
                 b.End();
-                fold.gameObject.SetActive(false);
+                fold.gameObject.SetActive(index==expanded);
+                if(index==expanded) opened=fold;
             }
         }
 
@@ -88,10 +115,10 @@ namespace ProbablyAccountant
         {
             if (r == null || book == null) { b.AddLabel(T("none")); return; }
             int cutoff = Math.Min(r.To, book.Day - 1);
-            var seal = book.Journal.LastOrDefault(e => e.Day == cutoff && e.Kind == Kind.Seal);
+            var seal = book.IsClosed(cutoff)?book.LastClose(cutoff).Seal:null;
             if (seal == null) { b.AddLabel(T(cutoff < book.First ? "dcfHistory" : "dcfGap")); return; }
             Text(b, "apSnapshot", cutoff, seal.Model, Percent(seal.Rate));
-            if (seal.Valuation.HasValue) b.AddHeader(T("apValue", Reader.N(seal.Valuation.Value)));
+            if (seal.Valuation.HasValue) Title(b,T("apValue", Reader.N(seal.Valuation.Value)));
             Text(b, "apDCFIntro");
             // The saved point is authoritative. Never replace it with a new model or today's rate.
             var model = Dcf.AtClose(book, seal);
@@ -112,26 +139,27 @@ namespace ProbablyAccountant
             for (int i = 0; i < cases.Length; i++)
             {
                 var c = cases[i];
-                b.AddHeader(T("apCase", T("apScenario" + i), Reader.N(c.Equity)));
+                Title(b,T("apCase", T("apScenario" + i), Reader.N(c.Equity)));
                 Text(b, "apAssumptions", Percent(c.Growth), Percent(c.Margin), Percent(c.Reinvestment));
                 Text(b, "apCaseBridge", Reader.N(c.Enterprise), Percent(c.TerminalShare),
                     Reader.N(c.Forecast[0]), Reader.N(c.Forecast[c.Forecast.Length - 1]));
             }
-            b.AddHeader(T("apSensitivity"));
+            Title(b,T("apSensitivity"));
             Text(b, "apShock", Percent(seal.Rate * .9m), Reader.N(model.SensitivityDown),
                 Percent(seal.Rate * 1.1m), Reader.N(model.SensitivityUp));
-            b.AddHeader(T("apMethod"));
+            Title(b,T("apMethod"));
             Text(b, "apSampleRule");
             Text(b, "apTrend");
             Text(b, "apFCFF");
             Text(b, "apInvestment");
+            if(seal.Model>=2) Text(b,"reclassModel");
             Text(b, "apTerminal", Period.Week, Period.Month);
         }
 
         public static void Notes(CustomUIBuilder b, Report r)
         {
             if (r == null) { b.AddLabel(T("none")); return; }
-            b.AddHeader(T("apScope"));
+            Title(b,T("apScope"));
             Text(b, "apBasis", Period.Week, Period.Month);
             Text(b, "apBoundary");
             if (r.Days > 0)
@@ -141,7 +169,7 @@ namespace ProbablyAccountant
                 if (!r.Verified) Text(b, "apIncomplete");
             }
             else Text(b, "apWhynoDays");
-            b.AddHeader(T("apMeasurement"));
+            Title(b,T("apMeasurement"));
             Text(b, "apOpening");
             Text(b, "apCosts");
             Text(b, "apImpair");
@@ -153,11 +181,11 @@ namespace ProbablyAccountant
             if(store.IsPayingRent()) Text(b,"rentStatus",store.rentValue,store.temporaryRent,store.GetRentDayCounter());
             else if(store.isPayingMortgage) Text(b,"mortgageStatus",store.mortgageWeekLeft,store.mortgageWeeklyPayment);
             else Text(b,"ownedStatus");
-            b.AddHeader(T("apLimits"));
+            Title(b,T("apLimits"));
             Text(b, "apLimitsPower");
             Text(b, "apLimitsOther");
             Text(b, "apReconcile", T("a" + A.Suspense));
-            b.AddHeader(T("apSettings"));
+            Title(b,T("apSettings"));
             Text(b, "apNext", T(Main.Impair ? "apEnabled" : "apDisabled"), Main.Rate);
         }
     }

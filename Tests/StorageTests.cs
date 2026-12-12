@@ -99,6 +99,33 @@ namespace ProbablyAccountant
                 throw new Exception("Storage accepted a journal beyond its checkpoint day");
             }
             catch (InvalidOperationException) { } // RestoreIndex rejects a future entry.
+            Reject(() => Storage.RestoreForDay(small, run, 0, Read, MustKeep), "invalid game day");
+            foreach (Action<Book> change in new Action<Book>[] {
+                book => book.Lots["A"].Qty = -1,
+                book => book.Lots["A"].Reserve = -1,
+                book => book.Lots["A"].Reserve = book.Lots["A"].Cost + .01m
+            })
+            {
+                var broken = Load(small);
+                change(broken);
+                Reject(() => Storage.RestoreForDay(Save(broken), run, 5, Read, MustKeep), "invalid stock lot");
+            }
+            foreach (Action<Book> change in new Action<Book>[] {
+                book => book.Journal.Last().Day = 5, // voucher after the seal
+                book => book.Journal.Last().Id = " ",
+                book => book.Journal.Add(new Entry { Id = "second", Kind = Kind.Seal, Day = 6 }),
+                book => book.Journal.Insert(1, new Entry { Id = "repeat", Kind = Kind.Seal, Day = 5 })
+            })
+            {
+                var broken = Load(small);
+                change(broken);
+                try
+                {
+                    Storage.RestoreForDay(Save(broken), run, 5, Read, MustKeep);
+                    throw new Exception("Storage accepted an invalid event or day boundary");
+                }
+                catch (InvalidOperationException) { }
+            }
             int repaired=0;
             string healed=Storage.Encode(b,(key,bytes)=>{ repaired++; files[key]=bytes; },Read);
             Check(repaired==1 && healed==old && Load(old).Cash==b.Cash,"repair of interrupted write");
@@ -113,7 +140,8 @@ namespace ProbablyAccountant
             Check(Load(Save(boundary)).Journal.Count == 513 && Load(exact).Journal.Count == 512,
                 "one-entry final chunk");
 
-            for (int i = 0; i < 500; i++) b.Lots["K/" + i] = new Lot { Type = "批次" + i, Cost = i * 3.95m };
+            for (int i = 0; i < 500; i++) b.Lots["K/" + i] = new Lot {
+                Type = "批次" + i, Qty = 1, Account = A.Goods, Cost = i * 3.95m };
             int before = files.Count;
             string large = Save(b);
             Check(large.Length <= 3072 && files.Count == before + 1 && Save(Load(large)) == large &&
@@ -141,6 +169,19 @@ namespace ProbablyAccountant
             Reject(() => Storage.RestoreForDay(active, "other", 5, read, Detach), "foreign future root");
             Check(active == future, "lost recovery pointer");
 
+            string mark=Storage.RecoveryMark(future,5);
+            Check(Storage.RecoveryDay(future,mark,6)==5 && Storage.RecoveryDay(future,mark,4)==4,
+                "missing blocks must not increase the permitted day");
+            Check(Storage.RecoveryDay(future,mark,8)==5 && Storage.RecoveryDay("other",mark,8)==8 &&
+                Storage.RecoveryDay(future,"",7)==7,"recovery condition follows only the failed save token");
+            Reject(()=>Storage.RecoveryDay(future,"broken",7),"corrupt recovery marker");
+            Reject(()=>Storage.RecoveryDay(future,mark.Substring(0,65)+"0",7),"zero recovery day");
+            string retained=future;
+            var recovered=Storage.RestoreForDay(retained,run,Storage.RecoveryDay(retained,mark,6),read,()=>retained="");
+            Check(recovered==null && retained=="","restoring missing blocks at catch-up revived a future branch");
+            var oldDay=Storage.RecoveryMark(future,6);
+            Check(Storage.RestoreForDay(active,run,Storage.RecoveryDay(active,oldDay,8),read,Detach).Day==6 &&
+                active==future,"recoverable prior history was discarded");
             var branch = Restore(5);
             Check(branch == null && active == "", "future root survived rollback");
             branch = new Book(run, 5);

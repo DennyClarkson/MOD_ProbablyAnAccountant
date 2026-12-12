@@ -8,7 +8,7 @@ $ErrorActionPreference='Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $managed=Join-Path $GamePath 'Probably Stolen_Data\Managed'
 $work=New-Item -ItemType Directory -Force -Path .scratch
-$target=New-Item -ItemType Directory -Force -Path 'dist\probably_accountant'
+$target=New-Item -ItemType Directory -Force -Path $(if($Probe){'.scratch\probe\probably_accountant'}else{'dist\probably_accountant'})
 foreach($lib in 'Microsoft.CodeAnalysis','Microsoft.CodeAnalysis.CSharp'){
     [void][Reflection.Assembly]::LoadFrom((Join-Path $PSHOME "$lib.dll"))
 }
@@ -36,6 +36,12 @@ if($Test -or $OnlyTests){
     Build-ManagedAssembly ($core+@(Get-ChildItem ./Tests -Filter *.cs -File)) $refs $exe ConsoleApplication
     & $exe
     if($LASTEXITCODE -ne 0){throw 'Test failed'}
+    $replay=Join-Path $work.FullName 'ReplayTests.exe'
+    $main=@(Get-Item './Mod/Main.cs')
+    Build-ManagedAssembly ($core+$main+@(Get-ChildItem ./Tests/Replay -Filter *.cs -File)) $refs $replay ConsoleApplication
+    & $replay
+    if($LASTEXITCODE -ne 0){throw 'Lifecycle replay failed'}
+    & (Join-Path $PSScriptRoot 'tools/VerifyAdapters.ps1')
     if($OnlyTests){return}
 }
 $files=$core+@(Get-ChildItem ./Mod -Filter *.cs -File)
@@ -43,13 +49,15 @@ if($Probe){$files=@(Get-Item 'tools\Probe.cs','Mod\Entrances.cs','Mod\Language.c
 $refs=Get-ChildItem $managed -File -Filter *.dll | Where-Object Name -Match '^(mscorlib|netstandard|System(\..*)?|0Harmony|UnityEngine(\..*)?|Unity\.TextMeshPro|Unity\.Localization|Unity\.ResourceManager|Assembly-CSharp(-firstpass)?|DOTween(Pro)?|Newtonsoft.Json)\.dll$'
 Build-ManagedAssembly $files $refs (Join-Path $target.FullName 'ProbablyAccountant.dll') DynamicallyLinkedLibrary
 Copy-Item manifest.xml $target.FullName -Force
-Copy-Item Localization $target.FullName -Recurse -Force
+$locDir=New-Item -ItemType Directory -Force -Path (Join-Path $target.FullName 'Localization')
+Copy-Item -LiteralPath Localization/en.csv,Localization/zh.csv -Destination $locDir.FullName -Force
 if($Install){
     if(Get-Process -Name 'Probably Stolen' -ErrorAction SilentlyContinue){throw 'Close Probably Stolen first.'}
     $dest=Join-Path $GamePath 'Mods\probably_accountant'
     if((Test-Path $dest) -and (!(Test-Path "$dest\manifest.xml") -or ([xml](Get-Content "$dest\manifest.xml" -Raw)).Manifest.ID -ne 'probably_accountant')){throw 'Unrecognized destination'}
     [void](New-Item -ItemType Directory -Path $dest -Force)
-    Copy-Item "$target\*" -Destination $dest -Recurse -Force
+    $locDest=New-Item -ItemType Directory -Force -Path (Join-Path $dest 'Localization')
+    Copy-Item -LiteralPath "$target\manifest.xml","$target\ProbablyAccountant.dll" -Destination $dest -Force
+    Copy-Item -LiteralPath "$locDir\en.csv","$locDir\zh.csv" -Destination $locDest.FullName -Force
     Write-Host "Installed into $dest"
 }
-

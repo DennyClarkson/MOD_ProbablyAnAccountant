@@ -77,6 +77,54 @@ namespace ProbablyAccountant
         public Dictionary<string,string> MachineJob=new Dictionary<string,string>();
         readonly HashSet<string> ids=new HashSet<string>();
         readonly decimal[] balances=new decimal[Enum.GetValues(typeof(A)).Length];
+        // One balance snapshot per actual close, not per elapsed day. In particular
+        // the unclosed tail of a disabled mod is not a substitute for a day seal.
+        internal sealed class Closing
+        {
+            internal int Next;
+            internal Entry Seal;
+            internal Totals End;
+            internal bool OpeningEstimate;
+        }
+        readonly List<Closing> closes=new List<Closing>();
+        bool openingEstimate;
+        void IndexEntry(Entry e,int next)
+        {
+            if(e.Kind==Kind.Gap) openingEstimate=false;
+            if(e.Kind==Kind.Opening) openingEstimate|=e.Estimated;
+            if(e.Kind==Kind.Seal) closes.Add(new Closing {
+                Next=next, Seal=e, End=new Totals(balances), OpeningEstimate=openingEstimate
+            });
+        }
+        internal Closing LastClose(int through)
+        {
+            int lo=0,hi=closes.Count;
+            while(lo<hi)
+            {
+                int mid=lo+(hi-lo)/2;
+                if(closes[mid].Seal.Day<=through) lo=mid+1;
+                else hi=mid;
+            }
+            return lo==0?null:closes[lo-1];
+        }
+        internal bool IsClosed(int day) => LastClose(day)?.Seal.Day==day;
+        internal int FirstIndex(int from)
+        {
+            int lo=0,hi=Journal.Count;
+            while(lo<hi)
+            {
+                int mid=lo+(hi-lo)/2;
+                if(Journal[mid].Day<from) lo=mid+1;
+                else hi=mid;
+            }
+            return lo;
+        }
+        // Inclusive, in voucher order. Includes open days for the daily books.
+        internal IEnumerable<Entry> Entries(int from,int to)
+        {
+            for(int i=FirstIndex(from);i<Journal.Count && Journal[i].Day<=to;i++)
+                yield return Journal[i];
+        }
         public decimal Balance(A a) => balances[(int)a];
         public decimal Cash => Balance(A.Cash);
         public string Id(string source) => source+"#"+(Journal.Count+1);
@@ -88,11 +136,19 @@ namespace ProbablyAccountant
         public void RestoreIndex()
         {
             ids.Clear();
+            closes.Clear();
+            openingEstimate=false;
             Array.Clear(balances,0,balances.Length);
-            int last=First;
+            int last=First,next=0,sealedDay=0;
             foreach(var e in Journal)
             {
-                if (e.Day<last || e.Day>Day || !ids.Add(e.Id)) throw new InvalidOperationException("Invalid journal");
+                if (e.Day<last || e.Day>Day || e.Day==sealedDay || string.IsNullOrWhiteSpace(e.Id) || !ids.Add(e.Id))
+                    throw new InvalidOperationException("Invalid journal");
+                if(e.Kind==Kind.Seal)
+                {
+                    if(e.Day==Day || e.Lines.Count!=0) throw new InvalidOperationException("Invalid day seal");
+                    sealedDay=e.Day;
+                }
                 last=e.Day;
                 foreach(var line in e.Lines)
                 {
@@ -100,6 +156,7 @@ namespace ProbablyAccountant
                     balances[(int)line.Debit]+=line.Amount;
                     balances[(int)line.Credit]-=line.Amount;
                 }
+                IndexEntry(e,++next);
             }
         }
     }

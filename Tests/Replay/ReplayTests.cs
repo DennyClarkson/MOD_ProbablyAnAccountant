@@ -1,0 +1,177 @@
+using System;
+using System.Linq;
+using System.Reflection;
+using Data = System.Collections.Generic.Dictionary<string,string>;
+using Mod = ProbablyAccountant.Main;
+
+namespace ProbablyAccountant
+{
+    // Execute the real Main hooks and private Harmony prefixes in game order.
+    // Only the host is simulated. Each "save" is a distinct dictionary snapshot.
+    internal static class ReplayTests
+    {
+        static Book B => Mod.Current;
+        static Data Active => PlayerStore.Instance.modData;
+
+        static void Check(bool ok, string message)
+        {
+            if (!ok) throw new Exception("Replay: " + message + Environment.NewLine + ModLog.LastWarning);
+        }
+
+        static void Prefix(string name) => typeof(Mod).GetNestedType(name, BindingFlags.NonPublic)
+            .GetMethod("Prefix", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
+
+        static void Load(int day, Data data, string run = "run", int slot = 1)
+        {
+            PlayerStore.Instance = new PlayerStore();
+            Check(B == null, "previous owner's book exposed");
+            ModHook.OnGameLoadedInit();
+            StoreStation.Day = day;
+            PlayerStore.Instance.runID = run;
+            PlayerStore.Instance.saveSlotId = slot;
+            PlayerStore.Instance.modData = new Data(data);
+            ModHook.OnGameLoadedLate();
+            Check(B != null && B.Day == day && B.Cash == Economy.Cash, "load day and cash");
+        }
+
+        static Data Save()
+        {
+            Prefix("BeforeSave");
+            return new Data(Active);
+        }
+
+        static Data Night()
+        {
+            int day = StoreStation.Day;
+            ModHook.OnGoingSleepEarly();
+            Prefix("BeforeDay");
+            Prefix("BeforeDay"); // duplicate boundary notification
+            Check(B.Day == day + 1 && B.Entries(day, day).Count(e => e.Kind == Kind.Seal) == 1,
+                "expected a single day seal");
+            StoreStation.Day++;
+            return Save();
+        }
+
+        static void Fill()
+        {
+            for (int i = 0; i < 1100; i++) B.Post("cost/" + i, A.Expense, A.Payable, 1);
+        }
+
+        static void Branches(out Data later)
+        {
+            Load(5, new Data());
+            var early = Save();
+            Fill();
+            B.Post("sale", A.Receivable, A.Sales, 57);
+            later = Night();
+            Check(ModHelper.Files.Count > 1 && Save()["ledger"] == later["ledger"], "repeat save");
+            Load(5, early);
+            Check(!B.IsClosed(5) && B.Balance(A.Payable) == 0, "rollback left future costs");
+            B.Post("sale", A.Receivable, A.Sales, 1);
+            var other = Night();
+            Load(6, later, slot: 2);
+            B.Post("sale", A.Receivable, A.Sales, 57);
+            Check(B.Balance(A.Sales) == -57 && B.Journal.Count(e => e.Id == "sale") == 1,
+                "duplicate event after reload in copied slot");
+            Load(6, other);
+            Check(B.Balance(A.Sales) == -1 && B.Balance(A.Payable) == 0, "same-day branch collision");
+            Load(6, later, "another");
+            Check(Mod.Blocked && B.Balance(A.Sales) == 0 && Save()["ledger"] == later["ledger"],
+                "foreign run must be read-only");
+            Load(6, later);
+            Check(!Mod.Blocked && B.Balance(A.Sales) == -57, "read-only flag leaked across runs");
+        }
+
+        static void Repair(Data later)
+        {
+            var block = ModHelper.Files.First();
+            ModHelper.Files.Remove(block.Key);
+            Load(6, later);
+            var same = Save();
+            Check(Mod.Blocked && same["ledger"] == later["ledger"], "unreadable pointer lost");
+            var stale = Night();
+            ModHelper.Files[block.Key] = block.Value;
+            Load(6, same);
+            Check(!Mod.Blocked && B.Balance(A.Sales) == -57 && !Save().ContainsKey("ledger_limit"),
+                "same-day repair");
+            Load(7, stale);
+            Check(!Mod.Blocked && B.IsClosed(5) && !B.IsClosed(6) && B.Balance(A.Sales) == 0 &&
+                B.Journal.Count(e => e.Id == "sale") == 1 && B.Journal.Count(e => e.Kind == Kind.Gap) == 1,
+                "older checkpoint after repair should preserve history and reset balances");
+            var resumed = Save();
+            Load(7, resumed);
+            Check(!resumed.ContainsKey("ledger_limit") && B.Journal.Count(e => e.Kind == Kind.Gap) == 1,
+                "duplicate gap on reload");
+        }
+
+        static void Future(Data later)
+        {
+            var block = ModHelper.Files.First();
+            ModHelper.Files.Remove(block.Key);
+            Load(5, later);
+            B.Post("other", A.Receivable, A.Sales, 1);
+            var caughtUp = Night();
+            Load(6, caughtUp);
+            var past = Night();
+            Check(caughtUp["ledger"] == later["ledger"] && past["ledger"] == later["ledger"] &&
+                caughtUp["ledger_limit"] == past["ledger_limit"], "first failure day moved");
+            ModHelper.Files[block.Key] = block.Value;
+            var damaged = new Data(caughtUp) { ["ledger_limit"] = caughtUp["ledger_limit"] + "x" };
+            Load(6, damaged);
+            var locked = Night();
+            Check(Mod.Blocked && locked["ledger_limit"] == damaged["ledger_limit"], "corrupt limit was relaxed");
+            Load(7, locked);
+            Check(Mod.Blocked && B.Balance(A.Sales) == 0, "unreadable recovery limit revived a branch");
+            foreach (var data in new[] { caughtUp, past })
+            {
+                Load(data == caughtUp ? 6 : 7, data);
+                Check(Mod.Blocked && !Active.ContainsKey("ledger") && !B.IsClosed(5) &&
+                    !B.Journal.Any(e => e.Id == "sale"), "repaired future branch became eligible");
+            }
+            Fill();
+            ModHelper.DropWrites = true;
+            var failed = Night();
+            ModHelper.DropWrites = false;
+            Check(Mod.Blocked && !failed.ContainsKey("ledger"), "write failure reattached future branch");
+            var retry = Save();
+            Check(!Mod.Blocked && retry.ContainsKey("ledger") && !retry.ContainsKey("ledger_limit"),
+                "retry failed to publish new branch");
+            Load(8, retry);
+            Check(B.IsClosed(7) && !B.Journal.Any(e => e.Id == "sale"), "future sale after retry");
+            Load(6, later);
+            Check(!Mod.Blocked && B.Balance(A.Sales) == -57, "independent original backup damaged");
+        }
+
+        static void NewGame(Data later)
+        {
+            Load(6, later, "another");
+            Check(Mod.Blocked, "test requires a previously locked book");
+            PlayerStore.Instance = new PlayerStore();
+            StoreStation.Day = 1;
+            ModHook.OnNewGameStarted("tutorial");
+            Prefix("NewRun");
+            PlayerStore.Instance.runID = "new-run";
+            var first = Save();
+            Check(!Mod.Blocked && B.Run == "new-run" && B.First == 1 && B.Journal.Count == 1 &&
+                B.Journal[0].Kind == Kind.Opening && !first.ContainsKey("ledger_limit"),
+                "initial save carried another run or created a seal");
+            Load(1, first, "new-run");
+            Check(B.Journal.Count == 1 && B.Cash == 100 && Save()["ledger"] == first["ledger"],
+                "initial opening posted twice");
+        }
+
+        public static void Main()
+        {
+            var mod = new Mod();
+            mod.Init(new ModManifest());
+            mod.OnEnable();
+            Branches(out var later);
+            Repair(later);
+            Future(later);
+            NewGame(later);
+            mod.OnDisable();
+            Check(B == null, "disable retained a book");
+            Console.WriteLine("Replay: save, branch, repair, rollback and retry passed");
+        }
+    }
+}

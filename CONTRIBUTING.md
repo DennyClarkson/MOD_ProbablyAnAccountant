@@ -19,10 +19,11 @@ pwsh -NoProfile -File .\tools\VerifyDocs.ps1
 
 | 操作 | 作用与边界 |
 | --- | --- |
-| `.\build.ps1 -OnlyTests` | 仅编译 [Core](Core/) 和 [Tests](Tests/)，运行 `.scratch\BookTests.exe`，不需要游戏程序集。 |
-| `.\build.ps1 -GamePath $game -Test` | 先测核心再编译完整模组，产物写到 `dist\probably_accountant`。不加 `-Test` 只构建。 |
+| `.\build.ps1 -OnlyTests` | 运行[核心](Tests/)、[生命周期回放](Tests/Replay/)和[适配器回放](Tests/Adapters/)，不需要游戏程序集。 |
+| `.\build.ps1 -GamePath $game -Test` | 先测核心、生命周期和适配器，再编译完整模组，产物写到 `dist\probably_accountant`。不加 `-Test` 只构建。 |
 | `.\build.ps1 -GamePath $game -Test -Install` | 在游戏关闭时，将完整构建复制到游戏的 `Mods\probably_accountant`。会覆盖同名文件。启停仍由游戏管理。 |
-| `.\build.ps1 -GamePath $game -Probe` | 仅编译[入口与时序探针](tools/Probe.cs)，会覆盖同一输出 DLL。探针使用 `probe` 键，不能代替正式账簿。之后重新完整构建。 |
+| `.\build.ps1 -GamePath $game -Probe` | 仅编译[入口与时序探针](tools/Probe.cs)，写入 `.scratch\probe\probably_accountant`。探针只使用 `probe` 键。配合 `-Install` 会替换本机安装的 DLL，测试后需装回正式版本。 |
+| [VerifyAdapters](tools/VerifyAdapters.ps1) | 在内存中编译实际核心和部分完整适配器，使用合成物品、现金与通知复现游戏事件。无需游戏。无法证明原版触发时机。 |
 | [VerifyHooks](tools/VerifyHooks.ps1) | 用游戏随附的 `DseCecil.dll` 读取程序集，检查目标唯一性、参数、状态传递与源码声明数。显式传入 `-DllPath` 时跳过与工作区的部分比对。 |
 | [VerifyLocales](tools/VerifyLocales.ps1) | 静态核对中英键、格式占位符和可识别的代码引用。文字截断、字体和运行时回退需实测。 |
 | [VerifyDesk](tools/VerifyDesk.ps1) | 离线核对透视、边界与两本书的碰撞轮廓。加 `-Preview` 输出 `dist\DeskBooks.png`，只含模组精灵。 |
@@ -38,7 +39,7 @@ pwsh -NoProfile -File .\tools\VerifyDocs.ps1
 | 展示与导出 | [Reader](Mod/Reader.cs) 及其分部类读取同一账套。查询、切换入口、生成估值和[导出](Core/Csv.cs)不能触发交易。历史分析使用原日结的参数和模型。 |
 | 序列化 | 修改存档字段、枚举顺序、分块或版本前缀前，检查 [v1 合约](docs/data.md)。保留旧档读取和回滚路径，不能用最新文件替代存档引用。 |
 
-`build.ps1` 仅枚举 `Core`、`Mod` 和 `Tests` 各自顶层的 `*.cs`。新增子目录时同时调整构建与分析工具。格式遵循 [.editorconfig](.editorconfig)，避免顺手重排无关源码。游戏导出 CSV 的 BOM 和 CRLF 由导出器控制。
+`build.ps1` 的正式构建仅包含 `Core` 和 `Mod` 顶层的 `*.cs`。`Tests` 顶层、`Tests/Replay`、`Tests/Adapters` 分别对应三套独立入口，替身类不进入游戏。新增子目录时同时调整构建与分析工具。格式遵循 [.editorconfig](.editorconfig)，避免顺手重排无关源码。游戏导出 CSV 的 BOM 和 CRLF 由导出器控制。
 
 ### 新增经济事件
 
@@ -72,17 +73,10 @@ pwsh -NoProfile -File .\tools\VerifyDocs.ps1
 
 核对 [manifest.xml](manifest.xml) 的 ID、版本、目标游戏、入口 DLL 与能力声明。游戏换版时重查方法体、时序、场景、动态剧情目标和存档兼容。记录新证据后再扩大适配范围。升级账簿格式时先用旧版样本验证恢复、同日分叉、缺块和写入失败。所有发布检查都使用完整构建。
 
+使用[打包脚本](tools/Package.ps1)重新编译并验证所有项目检查。只在 ZIP 不存在时创建，重复运行逐项校验已存在的 ZIP，不会覆盖不同的构建。
+
 ```powershell
-$manifest = ([xml](Get-Content .\manifest.xml -Raw)).Manifest
-$folder = Get-Item ".\dist\$($manifest.ID)"
-$expected = 'Localization/en.csv','Localization/zh.csv','manifest.xml','ProbablyAccountant.dll'
-$files = Get-ChildItem -LiteralPath $folder.FullName -File -Recurse -Force
-$actual = $files | ForEach-Object { [IO.Path]::GetRelativePath($folder.FullName, $_.FullName).Replace('\','/') }
-if (Compare-Object $expected $actual -CaseSensitive) { throw 'Unexpected package contents' }
-$zip = ".\dist\ProbablyAccountant-$($manifest.ModVersion).zip"
-if (Test-Path -LiteralPath $zip) { throw 'Choose a new archive name to preserve the previous build' }
-Compress-Archive -LiteralPath $folder.FullName -DestinationPath $zip
-Get-FileHash -Algorithm SHA256 -LiteralPath $zip, "$($folder.FullName)\ProbablyAccountant.dll"
+pwsh -NoProfile -File .\tools\Package.ps1 -GamePath $game
 ```
 
 检查 ZIP 顶级只有 `probably_accountant/`，四个文件与本次输出一致。把实际构建日期、包名、摘要、数据格式变化、实测路径和未测增量写入版本记录。重新打包应保留旧产物的身份信息。`dist` 与 `.scratch` 均为本地产物目录。

@@ -20,19 +20,19 @@ namespace ProbablyAccountant
         {
             Text(T("trialNote"));
             Row(); Text(T("subject"),274,true);
-            foreach(string k in new[]{"begin","debit","credit","end","prior"}) Text(T(k),123,true);
+            foreach(string k in new[]{"begin","debit","credit","end","prior"}) RightLabel(T(k),123,true);
             End();
             var keys=v.Focus??Accounts;
             foreach(var a in keys)
             {
                 Row();
-                Button(T("a"+a),()=>Navigate("account",x=>x.Focus=new[]{a}),274);
-                Text(N(r.Opening[a]),123); Text(N(r.Debit[a]),123); Text(N(r.Credit[a]),123);
-                Text(N(r.End[a]),123,true); Text(prior==null?"—":N(prior.End[a]),123); End();
+                Link(T("a"+a),()=>Navigate("account",x=>x.Focus=new[]{a}),274);
+                Figure(N(r.Opening[a]),123); Figure(N(r.Debit[a]),123); Figure(N(r.Credit[a]),123);
+                Figure(N(r.End[a]),123,true); Figure(prior==null?"—":N(prior.End[a]),123); End();
             }
             ui.AddSeparator();
             Row(); Text(T(v.Focus==null?"total":"subtotal"),274,true);
-            foreach(var totals in new[]{r.Opening,r.Debit,r.Credit,r.End}) Text(N(keys.Sum(a=>totals[a])),123,true);
+            foreach(var totals in new[]{r.Opening,r.Debit,r.Credit,r.End}) Figure(N(keys.Sum(a=>totals[a])),123,true);
             End();
             if(v.Focus!=null) Button(T("all"),()=>{v.Focus=null;Render();});
         }
@@ -48,7 +48,7 @@ namespace ProbablyAccountant
             foreach(var t in new[]{r.Opening,r.Debit,r.Credit,r.End,prior?.End}) Text(t==null?"—":N(t[a]),168);
             End();
             var refs=new List<(int index,Line line)>();
-            for(int i=0;i<Book.Journal.Count;i++)
+            for(int i=r.FirstPosting;i<r.AfterPostings;i++)
             {
                 var e=Book.Journal[i];
                 if(e.Day>r.To || e.Day<r.From) continue;
@@ -68,11 +68,18 @@ namespace ProbablyAccountant
                 x.From=Book.First;x.To=r.From-1;x.Account=Array.IndexOf(Accounts,a)+1;x.Span=x.To-x.From+1;
             }),176);
         }
+        static int row;
+        static void Shade(bool total)
+        {
+            var bg=ui.CurrentContainer.gameObject.AddComponent<UnityEngine.UI.Image>();
+            bg.raycastTarget=false;
+            bg.color=total?new UnityEngine.Color32(55,103,83,43):new UnityEngine.Color32(125,80,38,19);
+        }
         static void Heading(string key)
         {
-            ui.AddSeparator();
-            Row(); Text(T(key),370,true); Text(T("current"),160,true);
-            if(prior!=null) { Text(T("prior"),160,true);Text(T("diff"),160,true); }
+            row=0;
+            Row(); Text(T(key),prior==null?698:370,true); RightLabel(T("current"),160,true);
+            if(prior!=null) { RightLabel(T("prior"),160,true);RightLabel(T("diff"),160,true); }
             End();
         }
         static void Value(string key,Func<Report,decimal> get,A[] accounts,Flow? flow=null)
@@ -83,19 +90,34 @@ namespace ProbablyAccountant
                 else Focus(accounts,p);
             }
             Row();
-            Text(T(key),370);
-            Button(N(get(r)),()=>Detail(r),160);
+            bool total=key=="net" || key=="ebit" || key=="gross" || key=="assets" || key=="owners" || key=="cashEnd" || key=="fcff" || key=="liabilities" || key=="expenses" || key=="inv";
+            if((row++&1)!=0 || total) Shade(total);
+            Text(T(key),prior==null?698:370,total);
+            if(total) ui.Last.text.fontStyle=TMPro.FontStyles.Bold;
+            Amount(get(r),()=>Detail(r),160);
             if(prior!=null)
             {
-                Button(N(get(prior)),()=>Detail(prior),160);
-                Text(N(get(r)-get(prior)),160);
+                Amount(get(prior),()=>Detail(prior),160);
+                Figure(N(get(r)-get(prior)),160);
             }
             End();
         }
         static void Statements()
         {
-            if(r.Days==0 && (r.To<Book.First || r.Expected>0)) { Text(T("none")); return; }
+            if(r.Days==0 && (r.Gap || r.To<Book.First || r.Expected>0)) { Text(T("none")); return; }
             if(r.Days>0)
+            {
+                Row();
+                string[] sheets={"shortProfit","shortPosition","shortFlow","shortBridge"};
+                for(int i=0;i<sheets.Length;i++)
+                {
+                    int page=i;
+                    Button(T(sheets[i]),()=>{v.Sheet=page;Refresh();},221,i==v.Sheet,height:38);
+                }
+                End();
+            }
+            int sheet=r.Days==0?1:v.Sheet;
+            if(sheet==0)
             {
                 Heading("profit");
                 Value("aSales",p=>p.Revenue,new[]{A.Sales});
@@ -109,15 +131,17 @@ namespace ProbablyAccountant
                 Value("aOther",p=>-p.Activity[A.Other],new[]{A.Other});
                 Value("net",p=>p.Profit,ProbablyAccountant.Book.Income);
             }
-            Heading("position");
-            foreach(var a in new[]{A.Cash,A.Receivable,A.Prepaid,A.Raw,A.Wip,A.Goods,A.Energy})
-                Value("a"+a,p=>p.End[a],new[]{a});
-            Value("inv",p=>p.Inventory,StockAccounts);
-            Value("aEquipment",p=>p.End[A.Equipment],new[]{A.Equipment});
-            Value("aShop",p=>p.End[A.Shop],new[]{A.Shop});
-            if(legacy) {
-                Value("aAccum",p=>p.End[A.Accum],new[]{A.Accum});
-                Value("fixed",p=>p.End[A.Equipment]+p.End[A.Accum],new[]{A.Equipment,A.Accum});
+            if(sheet==1)
+            {
+                Heading("position");
+                foreach(var a in new[]{A.Cash,A.Receivable,A.Prepaid,A.Raw,A.Wip,A.Goods,A.Energy})
+                    Value("a"+a,p=>p.End[a],new[]{a});
+                Value("inv",p=>p.Inventory,StockAccounts);
+                Value("aEquipment",p=>p.End[A.Equipment],new[]{A.Equipment});
+                Value("aShop",p=>p.End[A.Shop],new[]{A.Shop});
+                if(legacy) {
+                    Value("aAccum",p=>p.End[A.Accum],new[]{A.Accum});
+                    Value("fixed",p=>p.End[A.Equipment]+p.End[A.Accum],new[]{A.Equipment,A.Accum});
             }
             Value("assets",p=>p.Assets,Assets);
             Value("aPayable",p=>-p.End[A.Payable],new[]{A.Payable});
@@ -129,17 +153,21 @@ namespace ProbablyAccountant
             Value("owners",p=>p.Equity,Rights);
             if(r.End[A.Suspense]!=0 || (prior?.End[A.Suspense]??0)!=0) Value("aSuspense",p=>p.End[A.Suspense],new[]{A.Suspense});
             Value("positionCheck",p=>p.PositionCheck,Accounts);
-            if(r.Days==0) return;
-            Heading("flow");
+            }
             var cash=new[]{A.Cash};
-            Value("cashOpen",p=>p.Opening[A.Cash],cash);
-            Value("fOperating",p=>p.Operating,cash,Flow.Operating);
-            Value("fInvesting",p=>p.Investing,cash,Flow.Investing);
-            Value("fFinancing",p=>p.Financing,cash,Flow.Financing);
-            if(r.Unknown!=0 || (prior?.Unknown??0)!=0) Value("fUnclassified",p=>p.Unknown,cash,Flow.Unclassified);
-            Value("change",p=>p.Cash-p.Opening[A.Cash],cash);
-            Value("cashEnd",p=>p.Cash,cash);
-            Value("discrepancy",p=>p.CashCheck,cash);
+            if(sheet==2)
+            {
+                Heading("flow");
+                Value("cashOpen",p=>p.Opening[A.Cash],cash);
+                Value("fOperating",p=>p.Operating,cash,Flow.Operating);
+                Value("fInvesting",p=>p.Investing,cash,Flow.Investing);
+                Value("fFinancing",p=>p.Financing,cash,Flow.Financing);
+                if(r.Unknown!=0 || (prior?.Unknown??0)!=0) Value("fUnclassified",p=>p.Unknown,cash,Flow.Unclassified);
+                Value("change",p=>p.Cash-p.Opening[A.Cash],cash);
+                Value("cashEnd",p=>p.Cash,cash);
+                Value("discrepancy",p=>p.CashCheck,cash);
+            }
+            if(sheet!=3) return;
             Heading("equity");
             Value("equityCheck",p=>p.EquityCheck,Rights);
             Value("net",p=>p.Profit,ProbablyAccountant.Book.Income);

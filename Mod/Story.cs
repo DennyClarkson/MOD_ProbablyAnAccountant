@@ -77,6 +77,12 @@ namespace ProbablyAccountant
             Add("StoreClientUniqueList+<>c__DisplayClass51_0", "<Eleanor4>b__0", "eleanor.aid", A.Draw);
             Add("StoreClientUniqueList+<>c__DisplayClass74_0", "<CreateEleanorBailOfficer>b__2", "eleanor.bail", A.Draw);
             Add("StoreClientUniqueList+<>c", "<Eleanor8>b__61_2", "eleanor.bounty", A.Other);
+            Add("StoreClientUniqueList+<>c__DisplayClass63_0", "<Eleanor9>b__1", "eleanor.farewell", A.Other,
+                null, "self_refilling_neuroactive_perfume");
+            Add("StoreClientUniqueList+<>c__DisplayClass68_0", "<CreateEleanorUncle>b__3", "eleanor.crate", A.Loss,
+                null, "luxury_supply_crate");
+            Add("StoreClientUniqueList+<>c__DisplayClass72_1", "<AddEleanorCrateTrap>b__1", "eleanor.crate", A.Loss,
+                null, "luxury_supply_crate");
             Add("StoreClientListStory+<>c", "<CreateStoryAppraisalBoard>b__29_0", "appraisal.join", A.Expense,
                 null, "hand_guide", "magnifier", "cert1");
             Add("StoreClientListStory+<>c", "<CreateStoryAppraisalBoard2>b__30_0", "appraisal.join", A.Expense,
@@ -96,19 +102,22 @@ namespace ProbablyAccountant
         [HarmonyTargetMethods]
         static IEnumerable<MethodBase> Targets() => Rules.Keys;
 
+        static bool SurrendersContainer(Rule rule) =>
+            rule.Source == "story.lou.handover" || rule.Source == "story.eleanor.crate";
+
         static Dictionary<string, Part> Items(Rule rule, Dictionary<string, Part> prior = null)
         {
             var result = new Dictionary<string, Part>();
             var stock = Economy.Stock();
             var selected = new HashSet<GameItem>(stock.Where(x => rule.Items.Contains(x.identifier)));
-            if (rule.Source == "story.lou.handover")
+            if (SurrendersContainer(rule))
             {
-                // Include matching pools outside the locker on BOTH sides of the
+                // Include matching pools outside the container on BOTH sides of the
                 // comparison. A child returned to stock must not be expensed.
                 if (prior == null)
                 {
-                    foreach (var locker in selected.ToArray())
-                        selected.UnionWith(locker.FindAllChildItems().Intersect(stock));
+                    foreach (var container in selected.ToArray())
+                        selected.UnionWith(container.FindAllChildItems().Intersect(stock));
                     var pools = new HashSet<string>(selected.Select(Economy.Key));
                     selected.UnionWith(stock.Where(i => pools.Contains(Economy.Key(i))));
                 }
@@ -150,7 +159,7 @@ namespace ProbablyAccountant
                     else if (change != 0) b.Issue(b.Id(rule.Source + ".mismatch"));
                     return;
                 }
-                if (rule.Source == "story.lou.handover" || rule.Source == "story.lou.return" ||
+                if (SurrendersContainer(rule) || rule.Source == "story.lou.return" ||
                     rule.Source == "story.cartel.delivery")
                 {
                     if (__state.Items == null) return;
@@ -164,7 +173,7 @@ namespace ProbablyAccountant
                 if (change != booked)
                 {
                     bool receipt = rule.Account == A.Other || rule.Account == A.Sales;
-                    if (booked != 0 || change == 0 || (change > 0) != receipt)
+                    if (booked != 0 || change == 0 || (change > 0) != receipt || rule.Source == "story.eleanor.farewell")
                         b.Issue(b.Id(rule.Source + ".mismatch"));
                     else if (receipt)
                         b.Post(b.Id(rule.Source), A.Cash, rule.Account, change, Flow.Operating);

@@ -41,12 +41,11 @@ namespace ProbablyAccountant
             ("chartForecast", Array.Empty<Metric>())
         };
 
-        internal static void Show(CustomUIBuilder b, Book book, int from, int to, int shift, Action<int> openDay)
+        internal static void Show(CustomUIBuilder b, Book book, int from, int to, int shift, Action<int> openDay,
+            int view,bool weekly,bool compare,Action<int,bool,bool> changed)
         {
             int cutoff = Math.Min(to, book.Day - 1);
             if (cutoff < from || cutoff < book.First) { b.AddLabel(T("none")); return; }
-            int view = 0;
-            bool weekly = false, compare = false;
             Action redraw = null;
             b.BeginRow(10);
             b.AddDropdown(Views.Select(v => T(v.Key)).ToArray(), view, i => { view = i; redraw?.Invoke(); });
@@ -64,6 +63,7 @@ namespace ProbablyAccountant
             redraw = () =>
             {
                 if (!host) return;
+                changed(view,weekly,compare);
                 CustomUIBuilder.ClearContainer(host);
                 var content = new CustomUIBuilder(CustomUIManager.Instance, window, host);
                 bool forecast = Views[view].Key == "chartForecast";
@@ -116,7 +116,7 @@ namespace ProbablyAccountant
                     int lo = start - prior * shift, hi = end - prior * shift;
                     if (lo < book.First) continue;
                     var report = new Report(book, lo, hi);
-                    var entries = book.Journal.Where(e => lo <= e.Day && e.Day <= hi).ToList();
+                    var entries = book.Entries(lo,hi).ToList();
                     var seal = entries.LastOrDefault(e => e.Kind == Kind.Seal && e.Day == hi);
                     bool valid = report.Complete && seal != null;
                     if (valid)
@@ -132,7 +132,7 @@ namespace ProbablyAccountant
                     if (entries.Any(e => e.Lines.Any(l => l.Debit == A.Loss))) events.Add(T("chartLoss"));
                     if (entries.Any(e => e.Kind == Kind.Buy && e.Lines.Any(l => l.Debit == A.Equipment)))
                         events.Add(T("chartEquipment"));
-                    var previous = book.Journal.LastOrDefault(e => e.Kind == Kind.Seal && e.Day < lo);
+                    var previous = book.LastClose(lo-1)?.Seal;
                     bool changed = false;
                     foreach (var current in entries.Where(e => e.Kind == Kind.Seal))
                     {
@@ -157,7 +157,7 @@ namespace ProbablyAccountant
 
         private static void Projection(CustomUIBuilder b, Book book, int cutoff)
         {
-            var seal = book.Journal.LastOrDefault(e => e.Kind == Kind.Seal && e.Day == cutoff);
+            var seal = book.IsClosed(cutoff)?book.LastClose(cutoff).Seal:null;
             if (seal == null) { b.AddLabel(T("none")); return; }
             var model = Dcf.AtClose(book, seal);
             if (model == null) { b.AddLabel(T("apDifferentModel")); return; }

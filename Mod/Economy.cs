@@ -107,7 +107,9 @@ namespace ProbablyAccountant
         {
             // Includes both counters, storage, display cases, after-hours, vending
             // and hidden store inventory. The offsite stash has a separate root.
-            var owned = EmporiumEntry.Instance.GetAllOwnedItems(true, true);
+            var owned = EmporiumEntry.Instance.GetAllOwnedItems(isBurglary: false, includeAfterhour: true);
+            var player = EmporiumEntry.Instance.cassettePlayer;
+            if (player != null) owned.AddRange(player.FindAllChildItems());
             owned.AddRange(HiddenStashHelper.GetParkedItems());
             // Negative IDs -101/-102/-103 are recreated shop fixtures. Filter
             // the fixture itself but keep any stock inside its inventory.
@@ -346,11 +348,17 @@ namespace ProbablyAccountant
         [HarmonyPatch(typeof(PowerHelper), nameof(PowerHelper.DrawPowerSource))]
         static class BatteryDraw
         {
-            static void Prefix(GameItem __0, out int? __state) => __state = BeforePower(__0);
-            static void Postfix(GameItem __0, bool __result, int? __state)
+            static void Prefix(GameItem __0, out (int? Charge, Book Owner, int Position) __state)
             {
-                AfterPower(__0, __state);
-                if (__result) MoreProduction.FurnacePowered(__0);
+                var b = Main.Current;
+                __state = (BeforePower(__0), b, b?.Journal.Count ?? -1);
+            }
+            static void Postfix(GameItem __0, bool __result, (int? Charge, Book Owner, int Position) __state)
+            {
+                if (__state.Owner == null || __state.Owner != Main.Current) return;
+                int beforeMeter = __state.Owner.Journal.Count;
+                AfterPower(__0, __state.Charge);
+                if (__result) MoreProduction.FurnacePowered(__0, __state.Position, beforeMeter);
             }
         }
 
@@ -495,14 +503,38 @@ namespace ProbablyAccountant
         [HarmonyPatch(typeof(PlayerStore), nameof(PlayerStore.AcceptBarter))]
         static class Barter
         {
-            static void Prefix(out List<GameItem> __state) => __state = Capture("barter.start", Stock);
-            static void Postfix(List<GameItem> __state) => Observe("barter", b =>
+            sealed class Exchange
             {
-                if (__state == null) return;
+                internal Book Owner;
+                internal StoreClient Client;
+                internal bool Free;
+                internal int Before;
+                internal List<GameItem> Items;
+            }
+
+            static void Prefix(out Exchange __state) => __state = Capture("barter.start", () =>
+            {
+                var client = PlayerStore.Instance.currentClientInstance?.GetClientBlueprint();
+                if (client == null || client.isBusinessComplete) return null;
+                return new Exchange {
+                    Owner = Main.Current, Client = client, Free = client.barterOffer?.isFreeReward == true,
+                    Before = Cash, Items = Stock()
+                };
+            });
+            static void Postfix(Exchange __state) => Observe("barter", b =>
+            {
+                if (__state == null || __state.Owner != b || !__state.Client.isBusinessComplete) return;
                 var after = Stock();
-                var given = __state.Except(after).SelectMany(Components).ToArray();
-                var received = after.Except(__state).SelectMany(Components).ToArray();
-                if (given.Length == 0 || received.Length == 0)
+                var given = __state.Items.Except(after).SelectMany(Components).ToArray();
+                var received = after.Except(__state.Items).SelectMany(Components).ToArray();
+                // Eleanor, Lou and Serpico use the barter screen to let the player
+                // choose a free reward. Browsing an offer never transfers ownership.
+                if (__state.Free && given.Length == 0 && received.Length > 0 && Cash == __state.Before)
+                {
+                    foreach (var part in received) b.Gift(b.Id("barter.reward"), part);
+                    return;
+                }
+                if (__state.Free || given.Length == 0 || received.Length == 0 || Cash != __state.Before)
                 {
                     b.Issue(b.Id("barter.partial"));
                     return;
@@ -605,6 +637,16 @@ namespace ProbablyAccountant
         {
             static void Postfix(GameItem __0, int __1, StoreClient __3) => Observe("sell", b =>
             {
+                // SellItem passes the budget-capped receipt before releasing the
+                // item. Only Eleanor's zero-budget visit is personal assistance.
+                if (__3?.identifier == "eleanor4" && __1 == 0)
+                {
+                    if (__0 == null || !GeneralHelper.IsItemEffectivelyOwned(__0)) return;
+                    foreach (var item in Bundle(__0).Distinct().Where(i => GeneralHelper.IsItemEffectivelyOwned(i)))
+                    foreach (var part in Components(item))
+                        b.Use(b.Id("story.eleanor.food"), part, A.Draw);
+                    return;
+                }
                 if (__3?.identifier == "businessPermitOfficial")
                 {
                     foreach (var part in Parts(new[] { __0 })) b.Use(b.Id("permit.delivery"), part, A.Expense);

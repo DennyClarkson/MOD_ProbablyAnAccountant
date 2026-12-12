@@ -7,7 +7,10 @@ namespace ProbablyAccountant
     // Balances carry a debit sign. Closing transfers affect trial balances only.
     internal sealed class Totals
     {
-        readonly decimal[] values=new decimal[Enum.GetValues(typeof(A)).Length];
+        static readonly int Count=Enum.GetValues(typeof(A)).Length;
+        readonly decimal[] values;
+        internal Totals() { values=new decimal[Count]; }
+        internal Totals(decimal[] balances) { values=(decimal[])balances.Clone(); }
         public decimal this[A a] { get=>values[(int)a]; set=>values[(int)a]=value; }
         public decimal Inventory => this[A.Raw]+this[A.Wip]+this[A.Goods]+this[A.Energy];
         public decimal Current => Inventory+this[A.Cash]+this[A.Receivable]+this[A.Prepaid];
@@ -18,14 +21,15 @@ namespace ProbablyAccountant
         public decimal Equity => Earnings-this[A.Capital]-this[A.Draw]-this[A.Retained];
         public decimal Working => Current-this[A.Cash]-Due;
         public void Apply(Line l) { this[l.Debit]+=l.Amount; this[l.Credit]-=l.Amount; }
-        public Totals Copy() { var t=new Totals(); Array.Copy(values,t.values,values.Length); return t; }
+        public Totals Copy() => new Totals(values);
     }
     internal sealed class Report
     {
         public int From, To, Days, Expected;
+        public readonly int FirstPosting, AfterPostings;
         public bool Complete, Verified, Estimated, Gap, Impairment, Missing;
         public decimal MonthlyRate;
-        public Totals Opening=new Totals(), Debit=new Totals(), Credit=new Totals(), End, Activity=new Totals();
+        public Totals Opening, Debit=new Totals(), Credit=new Totals(), End, Activity=new Totals();
         public decimal Operating, Investing, Financing, Unknown, Capex, Production, Power, NonCash, WorkingChange;
         public decimal MeanInventory, MeanAssets, MeanEquity;
         public decimal Cash=>End[A.Cash];
@@ -49,30 +53,43 @@ namespace ProbablyAccountant
         public decimal EquityCheck=>Equity-Opening.Equity-Profit+Activity[A.Capital]+Activity[A.Draw];
         public decimal BridgeCheck=>Free-(EBIT+NonCash-WorkingChange-Capex);
         public static Report WeekToDate(Book b) => new Report(b,Period.Start(b.Day,Period.Week),b.Day-1);
-        public Report(Book b,int from,int to)
+        public Report(Book b,int from,int to) : this(b,from,to,Dcf.CurrentModel) { }
+        internal Report(Book b,int from,int to,int model)
         {
             From=from; To=to; Expected=Math.Max(0,to-from+1);
             // An empty Monday still has a position at the last close.
             int start=Math.Max(from,b.First);
             Gap=from<b.First && Expected>0;
-            int i=0;
-            while(i<b.Journal.Count)
+            var prior=b.LastClose(Math.Min(to,start-1));
+            int i=prior?.Next??0,limit=b.LastClose(to)?.Next??0;
+            Opening=prior?.End.Copy()??new Totals();
+            Impairment=prior?.Seal.Impairment??false;
+            MonthlyRate=prior?.Seal.Rate??0;
+            Estimated=prior?.OpeningEstimate??false;
+            while(i<limit)
             {
                 var e=b.Journal[i];
-                if(e.Day>to || (e.Day>=start && (e.Day!=start || (e.Kind!=Kind.Opening && e.Kind!=Kind.Gap)))) break;
+                if(e.Day>=start)
+                {
+                    // Import warnings can occur between opening assets. Preserve
+                    // the warning without converting later imports to activity.
+                    if(e.Day!=start || (e.Kind!=Kind.Opening && e.Kind!=Kind.Gap && e.Kind!=Kind.Issue)) break;
+                    Missing|=e.Missing || e.Kind==Kind.Issue;
+                }
                 if(e.Kind==Kind.Gap) { Estimated=false; if(e.Day==start) Gap=true; }
                 if(e.Kind==Kind.Opening) Estimated|=e.Estimated;
-                if(e.Kind==Kind.Seal) { Impairment=e.Impairment; MonthlyRate=e.Rate; }
                 foreach(var l in e.Lines) Opening.Apply(l);
                 i++;
             }
+            FirstPosting=i; AfterPostings=limit;
             End=Opening.Copy();
             decimal inv=End.Inventory,assets=End.Assets,equity=End.Equity;
-            int previous=start-1;
-            for(;i<b.Journal.Count;i++)
+            int previous=start-1,current=0;
+            bool closed=false;
+            for(;i<limit;i++)
             {
                 var e=b.Journal[i];
-                if(e.Day>to) break;
+                if(current!=e.Day) { current=e.Day; closed=b.IsClosed(current); }
                 Missing|=e.Missing || e.Kind==Kind.Issue || e.Kind==Kind.Adjust;
                 Estimated|=e.Estimated;
                 if(e.Kind==Kind.Gap) Gap=true;
@@ -90,7 +107,9 @@ namespace ProbablyAccountant
                     End.Apply(l);
                     Debit[l.Debit]+=l.Amount;
                     Credit[l.Credit]+=l.Amount;
-                    if(e.Kind==Kind.Transfer || e.Kind==Kind.Opening || e.Kind==Kind.Gap) continue;
+                    // A gap reverses the entire working book, including a possible
+                    // open tail. Keep both halves for trial balance only.
+                    if(!closed || e.Kind==Kind.Transfer || e.Kind==Kind.Opening || e.Kind==Kind.Gap) continue;
                     Activity.Apply(l);
                     decimal cash=l.Delta(A.Cash);
                     switch(l.Flow)
@@ -98,7 +117,9 @@ namespace ProbablyAccountant
                         case Flow.Operating: Operating+=cash; break;
                         case Flow.Investing:
                             Investing+=cash;
-                            if(l.Debit==A.Equipment || l.Debit==A.Shop) Capex-=cash;
+                            if(l.Debit==A.Equipment || l.Debit==A.Shop ||
+                                model>=2 && e.Kind==Kind.Reversal && (l.Credit==A.Equipment || l.Credit==A.Shop))
+                                Capex-=cash;
                             break;
                         case Flow.Financing: Financing+=cash; break;
                         case Flow.Unclassified: Unknown+=cash; break;
@@ -109,6 +130,15 @@ namespace ProbablyAccountant
                     // depreciation and impairment need a non-cash add-back.
                     if(e.Kind==Kind.Impairment || l.Credit==A.Accum && l.Debit==A.Depreciation)
                         NonCash+=l.Delta(A.Loss)+l.Delta(A.Depreciation);
+                    if(model>=2 && (l.Debit==A.Equipment || l.Credit==A.Equipment) && cash==0)
+                    {
+                        // Parts capitalised into a machine (or dismantled back to
+                        // stock) do not release operating cash. A destroyed machine
+                        // reduces EBIT through a non-cash loss.
+                        NonCash+=l.Delta(A.Loss);
+                        if(l.Debit==A.Raw || l.Debit==A.Goods || l.Debit==A.Energy || l.Debit==A.Wip ||
+                            l.Credit==A.Raw || l.Credit==A.Goods || l.Credit==A.Energy || l.Credit==A.Wip) continue;
+                    }
                     if(l.Flow==Flow.Investing || l.Debit==A.Draw || l.Credit==A.Capital ||
                         l.Credit==A.Accum || e.Kind==Kind.Impairment) continue;
                     WorkingChange+=l.Delta(A.Raw)+l.Delta(A.Goods)+l.Delta(A.Wip)+l.Delta(A.Energy)
@@ -116,6 +146,7 @@ namespace ProbablyAccountant
                 }
             }
             if(Days>0) { MeanInventory/=Days; MeanAssets/=Days; MeanEquity/=Days; }
+            if(Days<Expected || (Expected==0 && to>=b.First && prior?.Seal.Day!=to)) Gap=true;
             Complete=Days==Expected && !Gap && to<b.Day && Expected>0;
             Verified=Complete && !Missing && End[A.Suspense]==0 && CashCheck==0 && PositionCheck==0 && EquityCheck==0;
         }
@@ -145,5 +176,3 @@ namespace ProbablyAccountant
         public decimal? Value=>Reason==""?Num/Den:(decimal?)null;
     }
 }
-
-

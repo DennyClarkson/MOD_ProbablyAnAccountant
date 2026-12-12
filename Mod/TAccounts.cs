@@ -25,63 +25,88 @@ namespace ProbablyAccountant
             int chosen=v.From;
             Row();
             ui.AddDropdown(Accounts.Select(a=>T("a"+a)).ToArray(),v.Account,i=>{
-                if(v.Account!=i) { v.Account=i; v.Offset=0; Render(); }
+                if(v.Account!=i) { v.Account=i; v.Offset=0; Refresh(); }
             });
-            ui.Last.SetPreferredSize(260,34);
+            ui.Last.SetPreferredSize(300,36).SetFixedWidth(300);
+            Text(T("date"),45);
             ui.AddInput(T("date"),v.From.ToString(),s=>{if(int.TryParse(s,out int d)) chosen=d;},
                 onTyping:s=>{if(int.TryParse(s,out int d)) chosen=d;});
-            ui.Last.SetPreferredSize(80,30);
+            ui.Last.SetPreferredSize(80,36).SetFixedWidth(80);
             foreach(int step in new[]{1,Period.Week,Period.Month})
                 Button(T(step==1?"tPerDay":step==Period.Week?"tPerWeek":"tPerMonth"),()=>{
                     v.Span=step; v.From=Period.Start(Math.Max(1,Math.Min(chosen,Book.Day)),step);
-                    v.To=Math.Min(Book.Day,v.From+step-1); v.Offset=0; Render();
-                },94,v.Span==step);
+                    v.To=Math.Min(Book.Day,v.From+step-1); v.Offset=0; Refresh();
+                },95,v.Span==step);
             Button(T("journal"),()=>{
                 var state=v;
                 Navigate("journal",x=>{x.From=state.From;x.To=state.To;x.Span=state.Span;x.Account=state.Account+1;});
-            },130);
+            },154);
             End();
             if(v.To<Book.First) {Text(T("tOld"));return;}
             var a=Accounts[v.Account];
             var t=new TAccount(Book,a,v.From,v.To);
-            Text(T("a"+a)+"   ·   "+Range(v.From,v.To)+"     "+T("tDetail"),910,true);
-            void Pair(string left,string right,bool accent=false)
-            {
-                Row(); Text(left,440,accent); Rule(2,25); Text(right,440,accent); End();
-            }
-            void Bal(string key,decimal amount)
-            {
-                var txt=T("tBalance",T(key),N(Math.Abs(amount)));
-                Pair(amount>=0?txt:" ",amount<0?txt:" ",true);
-            }
-            Row(); Text(T("debit"),448,true); Text(T("credit"),436,true); End();
-            Rule(894,2); Bal("begin",t.Open);
-            int n=Math.Max(t.Left.Count,t.Right.Count);
+            const float Side=446, Caption=322, Number=118;
             const int pageSize=6;
-            v.Offset=Math.Min(v.Offset,Math.Max(0,(n-1)/pageSize));
+            void Amounts(string label,decimal? amount,bool accent)
+            {
+                if(!amount.HasValue){ Text(" ",Side);return; }
+                Text(label,Caption,accent);Figure(N(amount.Value),Number,accent);
+            }
+            void Pair(string key,decimal balance)
+            {
+                Row();
+                Amounts(T(key),balance>=0?balance:(decimal?)null,true);
+                Rule(2,28);
+                Amounts(T(key),balance<0?-balance:(decimal?)null,true);
+                End();
+            }
             void Cell(List<(int Index,A Against,decimal Amount)> side,int j)
             {
-                if(j>=side.Count) { Text(" ",440); return; }
+                if(j>=side.Count) {Text(" ",Side);return;}
                 var item=side[j]; var e=Book.Journal[item.Index];
-                Button(T("tLine",VoucherId(item.Index),T("day",e.Day),T("a"+item.Against),N(item.Amount)),
-                    ()=>Navigate("voucher",x=>x.Selected=item.Index),440);
-                ui.WithTooltip(Summary(e)+"   "+e.Item+"   "+Status(e));
+                string info=Summary(e)+"   "+ItemNames.Details(e.Item)+"   "+Status(e);
+                void OpenLine()=>Navigate("voucher",x=>x.Selected=item.Index);
+                Link(T("tPaired",VoucherId(item.Index),T("day",e.Day),T("a"+item.Against)),OpenLine,Caption);
+                ui.WithTooltip(info);
+                Amount(item.Amount,OpenLine,Number);
+                ui.WithTooltip(info);
             }
-            for(int j=v.Offset*pageSize;j<Math.Min(n,(v.Offset+1)*pageSize);j++)
+            ui.AddSpace(6);
+            Row();
+            Text(T("a"+a)+"   /   "+Range(v.From,v.To),544,true);
+            ui.Last.text.fontSize=22; ui.Last.text.fontStyle=TMPro.FontStyles.Bold;
+            RightLabel(T("tHow"),350);
+            End();
+            Row();
+            Text(T("debit"),Caption,true);RightLabel(T("amount"),Number,true);
+            Rule(2,24);
+            Text(T("credit"),Caption,true);RightLabel(T("amount"),Number,true);
+            End();
+            Rule(Side*2+14,3);
+            Pair("begin",t.Open);
+            int n=Math.Max(t.Left.Count,t.Right.Count);
+            v.Offset=Math.Min(v.Offset,Math.Max(0,(n-1)/pageSize));
+            int shown=Math.Min(n-v.Offset*pageSize,pageSize);
+            for(int k=0;k<Math.Max(3,shown);k++)
             {
-                Row(); Cell(t.Left,j); Rule(2,32); Cell(t.Right,j); End();
+                int j=k+v.Offset*pageSize;
+                Row();
+                if(n==0 && k==0) Text(T("tNo"),Side);
+                else Cell(t.Left,j);
+                Rule(2,34); Cell(t.Right,j); End();
             }
-            if(n==0) Pair(T("tNo")," ");
-            Rule(894,1);
-            Pair(T("tBalance",T("tPosted"),N(t.Dr)),T("tBalance",T("tPosted"),N(t.Cr)));
-            Bal("end",t.Closing);
+            Rule(Side*2+14,1);
+            Row();
+            Amounts(T("tPosted"),t.Dr,false);Rule(2,28);Amounts(T("tPosted"),t.Cr,false);
+            End();
+            Pair("end",t.Closing);
             if(v.From-v.Span>=Book.First)
-                Bal("tPrevious",new TAccount(Book,a,v.From-v.Span,v.To-v.Span).Closing);
+                Pair("tPrevious",new TAccount(Book,a,v.From-v.Span,v.To-v.Span).Closing);
             int pages=Math.Max(1,(n+pageSize-1)/pageSize);
             Row();
-            if(v.Offset>0) Button("‹",()=>{v.Offset--;Render();},55);
+            if(v.Offset>0) Button("‹",()=>{v.Offset--;Refresh();},55);
             Text(T("pages",v.Offset+1,pages),150);
-            if(v.Offset+1<pages) Button("›",()=>{v.Offset++;Render();},55);
+            if(v.Offset+1<pages) Button("›",()=>{v.Offset++;Refresh();},55);
             End();
         }
     }

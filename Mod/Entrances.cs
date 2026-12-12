@@ -21,11 +21,15 @@ namespace ProbablyAccountant
     {
         internal AdvCalendarUIManager Calendar;
         internal Image Tab;
+        internal TextMeshProUGUI Cutoff;
 
         internal void Select()
         {
             Calendar.OnAnySectionButtonClicked();
             Tab.color = Calendar.selectedColor;
+            var through=Main.ClosedDay;
+            ScriptFontSwap.Apply(Cutoff,L.T("calendarDate",L.T("day",StoreStation.GetDayCounter()),
+                through>0?L.T("cutoff",through):L.T("noClose")));
             gameObject.SetActive(true);
         }
 
@@ -140,6 +144,9 @@ namespace ProbablyAccountant
             text.fontSizeMax = sample.fontSize;
             text.raycastTarget = false;
             ScriptFontSwap.Apply(text, label);
+            text.fontSizeMax = Mathf.Min(30, sample.fontSize);
+            text.enableWordWrapping = false;
+            text.margin = new Vector4(10, 0, 10, 0);
             return button;
         }
 
@@ -156,17 +163,39 @@ namespace ProbablyAccountant
             index.Calendar = calendar;
             index.Tab = button.image;
             button.onClick.AddListener(index.Select);
+            Caption(page,L.T("calendarIntro"),0,272,34);
+            index.Cutoff=Caption(page,"",0,226,23);
             AddChapter(calendar, page, false);
             AddChapter(calendar, page, true);
+        }
+
+        private static TextMeshProUGUI Caption(Transform page,string value,float x,float y,int size)
+        {
+            var rect=RectNode(page,"CSA.Caption",new Vector2(x==0?920:470,48),x,y);
+            var text=rect.gameObject.AddComponent<TextMeshProUGUI>();
+            text.font=FontLoader.Instance.notoSans_Normal;
+            text.color=new Color32(79,54,49,255);
+            text.alignment=TextAlignmentOptions.Center;
+            text.enableAutoSizing=true;text.fontSizeMin=17;text.fontSizeMax=size;
+            text.raycastTarget=false;
+            ScriptFontSwap.Apply(text,value);
+            text.fontSize=size; text.fontSizeMax=size;
+            return text;
         }
 
         private static void AddChapter(AdvCalendarUIManager calendar, Transform page, bool reports)
         {
             var rect = RectNode(page, reports ? "CSA.Reports" : "CSA.Daily", new Vector2(408, 60),
-                reports ? 245 : -245, -175);
+                reports ? 245 : -245, -166);
             var button = ButtonLike(rect, calendar.statusButton, calendar.normalColor, L.T(reports ? "reports" : "daily"));
-            var cover = RectNode(rect, "Cover", new Vector2(252, 308), 0, 215);
-            cover.gameObject.AddComponent<Image>().sprite = Cover(reports);
+            var cover = RectNode(rect, "Cover", new Vector2(252, 308), 0, 200);
+            var sprite=Cover(reports);
+            var shadow=RectNode(rect,"CSA.Shadow",cover.sizeDelta,7,193).gameObject.AddComponent<Image>();
+            shadow.transform.SetSiblingIndex(1);
+            shadow.sprite=sprite;
+            shadow.color=new Color32(81,50,41,73);shadow.raycastTarget=false;
+            cover.gameObject.AddComponent<Image>().sprite=sprite;
+            Caption(page,L.T(reports?"reportsTip":"dailyTip"),reports?245:-245,-230,22);
             button.onClick.AddListener(() =>
             {
                 calendar.CloseUI();

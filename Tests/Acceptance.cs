@@ -141,7 +141,8 @@ namespace ProbablyAccountant
             try {
                 Finance(); Periods(); Costs(); Branches();
                 StorageTests.Run(); AnalyticsTests.Run(); DailyTests.Run(); LeaseAndBaseTests.Run(); CsvTests.Run();
-                Console.WriteLine("PASS: "+assertions+" acceptance checks + storage, DCF, T-account, lease, BASE and CSV suites.");
+                ContinuityTests.Run();
+                Console.WriteLine("PASS: "+assertions+" acceptance checks + storage, DCF, T-account, lease, BASE, CSV and continuity suites.");
                 return 0;
             } catch(Exception error) { Console.Error.WriteLine(error); return 1; }
         }

@@ -168,6 +168,12 @@ namespace ProbablyAccountant
             Totals(new TAccount(b, A.Accum, 2, 2), -20, 0, 0, -20, "keep old reserve without new charges");
             Check(b.Lots["press"].Net == 180 && new Report(b, 2, 2).Profit == 0 &&
                 b.Journal.Count(e => e.Kind == Kind.Depreciation) == 1, "legacy history preserved");
+            b.Sell("sale", 190, new Part("press", "machine", 1, 1, A.Equipment));
+            b.Close(3, 190);
+            var disposal = new Report(RoundTrip(b), 3, 3);
+            Check(disposal.Verified && disposal.Profit == 10 && disposal.Investing == 190 &&
+                disposal.End[A.Equipment] == 0 && disposal.End[A.Accum] == 0 && disposal.Depreciation == 0,
+                "legacy sale clears only the historical reserve and releases net cost");
         }
 
         static void Portions()

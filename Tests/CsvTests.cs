@@ -88,7 +88,7 @@ namespace ProbablyAccountant
                 rows[4][18] == "' \t+formula" && rows[4][10] == "" && rows[4][20] == "csvYes",
                 "formula protection and missing-source notice");
             Check(rows[5][5] == "kSeal" && rows[5][21] == "csvNo" && rows[5][22] == "12" &&
-                rows[5][23] == "90.15" && rows[5][24] == "1", "historical seal");
+                rows[5][23] == "90.15" && rows[5][24] == "2", "historical seal");
             Check(rows[6][0] == "5" && rows[6][1] == "1" && rows[6][4] == "csvOpen" &&
                 rows[6][19] == "csvYes" && rows[7][17] == "1", "open day and estimate");
             Check(rows[8][10] == "" && rows[8][17] == "3", "zero-cost nonposting record");

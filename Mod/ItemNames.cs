@@ -1,0 +1,104 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine.Localization.Settings;
+using UnityEngine.Localization.Tables;
+using static ProbablyAccountant.L;
+
+namespace ProbablyAccountant
+{
+    // Never spawn an item to obtain its name. That could assign IDs or consume
+    // randomness. The stored key and the CSV always remain language-independent.
+    internal static class ItemNames
+    {
+        static readonly Dictionary<string,string> Labels=new Dictionary<string,string>(StringComparer.Ordinal);
+        static StringTable table;
+        static string code;
+        static readonly char[] Markup={ '<', '>', '{', '}', '\r', '\n' };
+        static readonly string[] Separators={ " · ", " ← ", " → " };
+
+        internal static void Clear()
+        {
+            code=null; table=null; Labels.Clear();
+        }
+
+        internal static void Prepare()
+        {
+            string wanted=Language=="简体中文" || Language=="Auto" && T("tab")=="会计"?"zh":"en";
+            if(code==wanted) return;
+            Clear();
+            code=wanted;
+            try
+            {
+                var locales=LocalizationSettings.AvailableLocales.Locales;
+                var locale=locales.FirstOrDefault(x=>x.Identifier.Code.Equals(wanted=="zh"?"zh-Hans":"en",StringComparison.OrdinalIgnoreCase))
+                    ??locales.FirstOrDefault(x=>x.Identifier.Code.StartsWith(wanted,StringComparison.OrdinalIgnoreCase));
+                if(locale!=null) table=LocalizationSettings.StringDatabase.GetTable("Item",locale);
+            }
+            catch(Exception ex) { Main.Warn("Item labels: "+ex.Message); }
+        }
+
+        static string Name(string id)
+        {
+            if(!table || id.Length==0) return null;
+            if(!Labels.TryGetValue(id,out string value))
+            {
+                try
+                {
+                    var entry=table.GetEntry("item_"+id+"_name");
+                    if(entry!=null && !entry.IsSmart) value=entry.LocalizedValue;
+                    if(string.IsNullOrWhiteSpace(value) || value.IndexOfAny(Markup)>=0) value=null;
+                }
+                catch(Exception) { value=null; }
+                Labels[id]=value;
+            }
+            return value;
+        }
+
+        internal static string Lot(string key,int depth=0)
+        {
+            if(string.IsNullOrEmpty(key)) return "";
+            if(depth>3) return key;
+            if(key.StartsWith("power/",StringComparison.Ordinal)) return T("lotEnergy",Lot(key.Substring(6),depth+1));
+            if(key.StartsWith("print/",StringComparison.Ordinal)) return T("lotPrint",Lot(key.Substring(6),depth+1));
+            if(key.StartsWith("recycle/progress/",StringComparison.Ordinal)) return T("lotRecycle",Lot(key.Substring(17),depth+1));
+            if(key.StartsWith("pool/",StringComparison.Ordinal)) return Name(key.Substring(5))??key;
+            if(!key.StartsWith("item/",StringComparison.Ordinal)) return key;
+            int split=key.IndexOf('/',5);
+            if(split<=5) return key;
+            string name=Name(key.Substring(split+1));
+            return name==null?key:name+"  #"+key.Substring(5,split-5);
+        }
+
+        internal static string Short(string text,int max=21)
+        {
+            if(text.Length<=max) return text;
+            int retain=Math.Min(max/2,14);
+            int left=max-retain-1,right=text.Length-retain;
+            if(char.IsHighSurrogate(text[left-1])) left--;
+            if(char.IsLowSurrogate(text[right])) right++;
+            return text.Substring(0,left)+"…"+text.Substring(right);
+        }
+
+        internal static string Details(string raw)
+        {
+            if(string.IsNullOrEmpty(raw)) return "";
+            var parts=raw.Split(Separators,StringSplitOptions.None);
+            int offset=0;
+            var result=new System.Text.StringBuilder();
+            foreach(string p in parts)
+            {
+                if(offset!=0)
+                {
+                    char op=raw[offset+1];
+                    result.Append(op=='←'?" <- ":op=='→'?" -> ":" · ");
+                    offset+=3;
+                }
+                int n=p.LastIndexOf(" ×",StringComparison.Ordinal);
+                result.Append(n<0?Lot(p):Lot(p.Substring(0,n))+p.Substring(n));
+                offset+=p.Length;
+            }
+            return result.ToString();
+        }
+    }
+}

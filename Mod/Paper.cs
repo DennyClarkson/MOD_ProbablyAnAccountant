@@ -6,20 +6,46 @@ using Object=UnityEngine.Object;
 
 namespace ProbablyAccountant
 {
-    // All artwork belongs to this window. Never change a shared prefab, an
-    // atlas, or a global colour. The cover, paper and binding are one draw.
+    // All textures and layout changes are local to the reader. Coordinates
+    // in the artwork are half-resolution, with the top left as the origin.
     internal static class Paper
     {
-        internal const int Width=1056,Height=808;
+        internal const int Width=1260, Height=844;
         static readonly Sprite[] Pages=new Sprite[2];
-        static readonly Color32 Ink=Rgb(0x46343b), Rust=Rgb(0x923c29), Sea=Rgb(0x235356);
-        static readonly Color32 Cream=Rgb(0xffefbc), Mark=Rgb(0xdcb46e);
-        static Color32 Rgb(int c)=>new Color32((byte)(c>>16),(byte)(c>>8),(byte)c,255);
+        static Sprite ticket;
+        internal static readonly Color32 Ink=Rgb(0x392f35), Rust=Rgb(0x8c3b30), Sea=Rgb(0x235656);
+        internal static readonly Color32 Cream=Rgb(0xffefbc), Mark=Rgb(0xd5a15b);
+        internal static Color32 Rgb(int c)=>new Color32((byte)(c>>16),(byte)(c>>8),(byte)c,255);
+
+        static Sprite Make(Color32[] pixels,int w,int h,int border=0)
+        {
+            var tex=new Texture2D(w,h,TextureFormat.RGBA32,false)
+                {filterMode=FilterMode.Point, wrapMode=TextureWrapMode.Clamp};
+            tex.SetPixels32(pixels);
+            tex.Apply(false,true);
+            return Sprite.Create(tex,new Rect(0,0,w,h),new Vector2(.5f,.5f),100,0,SpriteMeshType.FullRect,
+                Vector4.one*border);
+        }
+
+        static Sprite Ticket()
+        {
+            if(ticket) return ticket;
+            var px=new Color32[256];
+            for(int y=0;y<16;y++) for(int x=0;x<16;x++)
+            {
+                int u=Math.Min(x,15-x),v=Math.Min(y,15-y);
+                if(u+v<4) continue;
+                byte tone=(byte)(u+v==4 || u*v==0 ? 169 : y==1 ? 207 : 255);
+                px[y*16+x]=new Color32(tone,tone,tone,255);
+            }
+            return ticket=Make(px,16,16,6);
+        }
+
         static Sprite Page(bool daily)
         {
             int index=daily?0:1;
             if(Pages[index]) return Pages[index];
-            const int w=Width/2,h=Height/2;
+            const int w=Width/2,h=Height/2,gutter=111;
             var px=new Color32[w*h];
             void Box(int x,int y,int dx,int dy,int rgb)
             {
@@ -37,85 +63,179 @@ namespace ProbablyAccountant
             Round(1,1,w-2,h-3,deep);
             Round(2,2,w-4,h-6,bright);
             Round(3,3,w-6,h-8,hide);
-            for(int x=12;x<w-12;x+=5){ Box(x,5,3,1,bright); Box(x,h-8,3,1,bright); }
-            Box(8,6,1,h-15,deep);Box(9,6,1,h-15,bright);
-            // Flyleaf, stepped edge of the paper block and worn binding.
-            Round(11,20,w-19,h-29,deep);
-            Round(12,20,w-21,h-30,0xb37e56);
-            Round(12,20,w-22,h-32,0xf4d599);
-            Round(12,20,w-23,h-34,0xc49561);
-            Round(12,20,w-24,h-35,0xe7d29e);
-            Box(13,21,1,h-38,0xcda673);Box(14,21,2,h-38,0xd9b87d);
-            Box(17,22,w-33,1,0xffeaba);Box(18,h-20,w-36,1,0xbd8854);
-            Box(18,h-18,w-36,1,0xffecb7);
-            for(int k=0;k<7;k++)
+            for(int x=10;x<w-12;x+=5){Box(x,4,3,1,bright);Box(x,h-8,3,1,bright);}
+            Round(8,20,w-16,h-29,deep);
+            Round(9,20,w-18,h-30,0xb37e56);
+            Round(9,20,w-19,h-32,0xf4d599);
+            Round(9,20,w-20,h-34,0xc49561);
+            Round(9,20,w-21,h-35,0xe8d5a4);
+            Box(11,21,gutter-11,h-39,0xd9be89);
+            Box(13,22,w-30,1,0xffeaba);
+            Box(13,h-20,w-32,1,0xbd8854);
+            Box(13,h-18,w-32,1,0xffecb7);
+            // A folded register and a bound leaf. Keep the writing surface
+            // free of fixed horizontal rules so it also works with scrolling.
+            int[] tones={0x996348,0xb48459,0xcda675,0xd7b582,0xdfc28d,0xe2c995,0xe6d19f};
+            for(int i=0;i<tones.Length;i++)
             {
-                int y=35+k*55;
-                Box(4,y,10,5,deep);Box(4,y,10,3,0xc38452);
-                Box(5,y,8,1,0xf5ce80);Box(6,y+1,1,2,0xffdfa1);
+                Box(gutter+i,22,1,h-42,tones[i]);
+                if(i<3) Box(gutter-1-i,22,1,h-42,tones[i+1]);
             }
-            for(int x=0;x<2;x++)
+            Box(gutter+8,25,1,h-49,0xc98e69);
+            Box(gutter+10,25,1,h-49,0xd9ad7c);
+            Box(12,23,1,h-44,0xedce94);
+            // Deterministic flecks, independent of the shop's random stream.
+            uint grain=2166136261;
+            for(int k=0;k<2900;k++)
             {
-                int u=x==0?20:w-40;
-                Box(u,11,17,1,0xe4b675);Box(u+3,13,11,1,0xc58351);
-                Box(u+7,9,3,5,0xf6cf84);
+                grain=unchecked(grain*1664525+1013904223);
+                int x=gutter+13+(int)(grain%(w-gutter-31));
+                int y=24+(int)((grain>>16)%(h-46));
+                Box(x,y,k%7==0?2:1,1,(grain&1)==0?0xe2ce9d:0xeedbaa);
             }
-            Box(w-64,h-20,13,16,deep);
-            Box(w-63,h-20,11,15,0xaf4636);Box(w-61,h-20,1,15,0xde8554);
-            var tex=new Texture2D(w,h,TextureFormat.RGBA32,false){filterMode=FilterMode.Point};
-            tex.SetPixels32(px); tex.Apply(false,true);
-            return Pages[index]=Sprite.Create(tex,new Rect(0,0,w,h),new Vector2(.5f,.5f),100,0,SpriteMeshType.FullRect);
+            for(int k=0;k<8;k++)
+            {
+                int y=36+k*50;
+                Round(gutter-8,y-1,6,7,0x895239); Round(gutter+3,y-1,6,7,0x936044);
+                Box(gutter-7,y,15,5,deep);Box(gutter-6,y,13,4,0xb4744c);
+                Box(gutter-6,y,13,1,0xf7d990);Box(gutter-3,y+1,2,2,0xffdfa1);
+            }
+            for(int side=0;side<2;side++)
+            {
+                int u=side==0?22:w-53;
+                Box(u,11,22,1,0xe4b675);Box(u+3,13,16,1,0xc58351);Box(u+10,9,2,5,0xf6cf84);
+            }
+            // The guild seal sits below the section index on the narrow leaf.
+            const int cx=59,cy=367;
+            for(int y=-27;y<=27;y++) for(int x=-34;x<=34;x++)
+            {
+                int d=x*x+y*y;
+                if((d>=572 && d<=640 || d>=465 && d<=493) && (x*13+y*7)%19!=0)
+                    Box(cx+x,cy+y,1,1,0x9e674c);
+                if(Math.Abs(y)<8 && Math.Abs(x)<23) Box(cx+x,cy+y,1,1,0xd9be89);
+                if(Math.Abs(y)==8 && Math.Abs(x)<32) Box(cx+x,cy+y,1,1,0x9e674c);
+            }
+            string[] letters={".####.#####..###.","#.....#.....#...#","#.....#.....#...#",
+                "#.....#####.#####","#.........#.#...#","#.........#.#...#",".####.#####.#...#"};
+            for(int y=0;y<letters.Length;y++) for(int x=0;x<letters[y].Length;x++)
+                if(letters[y][x]=='#') Box(cx-17+x*2,cy-7+y*2,2,2,0x93593f);
+            for(int i=-1;i<=1;i++)
+            {
+                Box(cx+i*9,cy-18+Math.Abs(i)*2,1,6,0x9e674c);
+                Box(cx+i*9-2,cy-16+Math.Abs(i)*2,5,1,0x9e674c);
+                Box(cx+i*7-1,cy+12,3,5,0x9e674c);
+            }
+            // Notched woven bookmark at the foot of the active leaf.
+            int ribbon=w-59;
+            for(int i=0;i<14;i++)
+            {
+                int len=11+Math.Abs(i-7)*2/3;
+                Box(ribbon+i,h-20,1,len,i==0 || i==13?deep:i==2 || i==11?0xe8af68:0xa74936);
+            }
+            return Pages[index]=Make(px,w,h);
         }
+
         internal static void Clear()
         {
-            for(int i=0;i<Pages.Length;i++) if(Pages[i])
+            void Free(Sprite sprite)
             {
-                Object.Destroy(Pages[i].texture); Object.Destroy(Pages[i]); Pages[i]=null;
+                if(!sprite) return;
+                Object.Destroy(sprite.texture); Object.Destroy(sprite);
             }
+            for(int i=0;i<Pages.Length;i++){ Free(Pages[i]); Pages[i]=null; }
+            Free(ticket);ticket=null;
         }
-        // A tinted tab uses a colour swatch until Apply runs, so a redraw can
-        // use the same functions for native and custom controls.
+
+        // Names are scoped to controls created by this mod. They let a redraw
+        // restyle a subtree without guessing state from a transient tint.
         internal static void Tab(CustomUIElement e,bool active,bool section)
         {
-            if(e.image) e.image.color=active?new Color32(249,204,127,255):
-                section?new Color32(244,203,121,255):Color.white;
+            if(e.button) e.button.name=active?"CSA.Active":section?"CSA.Index":"CSA.Control";
         }
+
+        internal static void Typeface(TMP_Text txt,bool numeral=false)
+        {
+            var fonts=FontLoader.Instance;
+            if(!fonts || !txt || string.IsNullOrEmpty(txt.text)) return;
+            var face=ScriptFontSwap.FontForText(txt.text);
+            if(!face) face=numeral?fonts.tektur:fonts.notoSans_Normal;
+            if(face) txt.font=face;
+        }
+
         static void ButtonInk(Button btn,bool daily)
         {
             var bg=btn.targetGraphic as Image;
             if(!bg) return;
-            var c=(Color32)bg.color;
-            bool selected=c.r==249 && c.g==204;
-            bool chapter=c.r==244 && c.g==203;
-            bg.sprite=null; bg.type=Image.Type.Simple;
+            bool selected=btn.name=="CSA.Active";
+            bool index=btn.name=="CSA.Index";
+            bool link=btn.name=="CSA.Link" || btn.name=="CSA.Number";
+            bool amount=btn.name=="CSA.Number";
+            bg.sprite=link?null:Ticket();
+            bg.type=link?Image.Type.Simple:Image.Type.Sliced;
             bg.color=Color.white;
             var cc=btn.colors;
-            cc.normalColor=selected?(daily?Rust:Sea):chapter?Rgb(0xc99f68):Rgb(0xdbc18a);
+            cc.normalColor=selected?(daily?Rust:Sea):index?Rgb(0xe9d09a):link?
+                new Color32(182,142,82,34):Rgb(0xe2c48b);
             cc.selectedColor=cc.normalColor;
             cc.highlightedColor=selected?(daily?Rgb(0xa94c32):Rgb(0x366c68)):Rgb(0xffe9a8);
-            cc.pressedColor=Mark;
-            cc.fadeDuration=.06f; cc.colorMultiplier=1;
-            btn.transition=Selectable.Transition.ColorTint; btn.colors=cc;
+            cc.pressedColor=selected?Ink:Mark;
+            cc.disabledColor=new Color32(158,131,94,78);
+            cc.fadeDuration=.055f;cc.colorMultiplier=1;
+            btn.transition=Selectable.Transition.ColorTint;btn.colors=cc;
             foreach(var txt in btn.GetComponentsInChildren<TextMeshProUGUI>(true))
-                txt.color=selected?Cream:Ink;
+            {
+                txt.color=selected?Cream:!btn.interactable?Rgb(0x806b50):amount?Sea:Ink;
+                if(link)
+                {
+                    var rect=txt.rectTransform;
+                    var fitter=txt.GetComponent<ContentSizeFitter>();
+                    if(fitter) fitter.enabled=false;
+                    var parent=btn.GetComponent<HorizontalOrVerticalLayoutGroup>();
+                    if(parent) parent.enabled=false;
+                    rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;
+                    rect.offsetMin=new Vector2(5,1);rect.offsetMax=new Vector2(-3,-1);
+                    txt.alignment=amount?TextAlignmentOptions.MidlineRight:TextAlignmentOptions.MidlineLeft;
+                    txt.enableWordWrapping=!amount;
+                    txt.margin=Vector4.zero;
+                }
+                txt.overflowMode=TextOverflowModes.Ellipsis;
+                Typeface(txt,amount);
+            }
         }
+
         internal static void Letter(Transform root,bool daily)
         {
             foreach(var txt in root.GetComponentsInChildren<TextMeshProUGUI>(true))
             {
                 if(txt.GetComponentInParent<TMP_Dropdown>() || txt.GetComponentInParent<TMP_InputField>()) continue;
+                if(txt.name=="CSA.Print" || txt.name=="Label" && ((Color32)txt.color).r==55) continue;
                 Color32 color=txt.color;
-                if(txt.gameObject.name!="Label" || color.r!=55)
-                    txt.color=color.r==253 && color.g==210?(daily?Rust:Sea):Ink;
-                if(L.Language=="简体中文" && !string.IsNullOrEmpty(txt.text))
-                    ScriptFontSwap.Apply(txt,txt.text);
+                txt.color=color.r==253 && color.g==210?(daily?Rust:Sea):Ink;
+                Typeface(txt,txt.name=="CSA.Figure");
             }
             foreach(var btn in root.GetComponentsInChildren<Button>(true))
-                if(btn.gameObject.name!="Date" && !btn.GetComponentInParent<TMP_Dropdown>() &&
+                if(btn.name!="Date" && !btn.GetComponentInParent<TMP_Dropdown>() &&
                     !btn.GetComponentInParent<TMP_InputField>()) ButtonInk(btn,daily);
             foreach(var bar in root.GetComponentsInChildren<Scrollbar>(true))
                 if(bar.targetGraphic) bar.targetGraphic.color=Rgb(0xb98156);
+            foreach(var input in root.GetComponentsInChildren<TMP_InputField>(true))
+            {
+                if(input.targetGraphic) input.targetGraphic.color=Rgb(0x574842);
+                if(input.textComponent) { input.textComponent.color=Cream; input.textComponent.richText=false; }
+            }
+            foreach(var drop in root.GetComponentsInChildren<TMP_Dropdown>(true))
+            {
+                if(drop.targetGraphic) drop.targetGraphic.color=Rgb(0x574842);
+                if(drop.captionText)
+                {
+                    drop.captionText.color=Cream;
+                    drop.captionText.enableAutoSizing=true;
+                    drop.captionText.fontSizeMax=18; drop.captionText.fontSizeMin=13;
+                    Typeface(drop.captionText);
+                }
+            }
         }
+
         internal static void Apply(CustomUIWindow window,bool daily)
         {
             var root=window.root;
@@ -127,20 +247,25 @@ namespace ProbablyAccountant
             {
                 title.alignment=TextAlignmentOptions.Center;
                 title.fontSize=23;title.color=Cream;
-                if(L.Language=="简体中文") ScriptFontSwap.Apply(title,title.text);
+                Typeface(title);
             }
             var bg=root.GetComponent<Image>()??root.AddComponent<Image>();
-            bg.type=Image.Type.Simple; bg.sprite=Page(daily); bg.color=Color.white;
+            bg.type=Image.Type.Simple;bg.sprite=Page(daily);bg.color=Color.white;
             foreach(var image in root.GetComponentsInChildren<Image>(true))
             {
                 if(image==bg || image.transform.IsChildOf(content) || image.GetComponentInParent<Button>()) continue;
                 image.color=Color.clear;
             }
-            // The window's own layout drives the content rectangle after Show.
-            // Inset its children instead, including the scroll viewport.
             var layout=content.GetComponent<LayoutGroup>();
-            if(layout) layout.padding=new RectOffset(32,24,8,36);
+            if(layout) layout.padding=new RectOffset(246,30,15,38);
             Letter(content,daily);
+            // A short page should not start scrolled to its foot after switching sections.
+            var list=content.GetComponentInChildren<ScrollRect>(true);
+            if(list && list.content)
+            {
+                list.content.pivot=new Vector2(list.content.pivot.x,1);
+                list.verticalNormalizedPosition=1;
+            }
         }
     }
 }

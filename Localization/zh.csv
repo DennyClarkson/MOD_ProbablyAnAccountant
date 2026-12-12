@@ -427,3 +427,36 @@ exportScope,导出当前期间全部凭证（含所有科目）。文件是独�
 exported,已导出第 {0} 至 {1} 天的凭证，位置为 {2}
 exportError,导出未完成。请检查模组数据目录和磁盘空间。
 exportNone,所选期间没有可导出的凭证。
+indexDaily,01   日常账簿
+indexLedger,02   总账与报告
+indexAnalysis,03   分析与设置
+cutoff,已结至第 {0} 天
+noClose,尚无已日结记录
+savedMark,已在「{0}」夹入书签
+txnBatchPower,生产用电转入批次
+txnRewardChoice,领取自选赠品
+txnMeals,送给埃莉诺的食物
+txnCrate,物资箱被收回
+txnPerfume,埃莉诺的赠礼
+txnPerfumeCheck,埃莉诺赠礼待核对
+shortProfit,利润表
+shortPosition,资产负债表
+shortFlow,现金流量表
+shortBridge,权益与现金核对
+reclassModel,模型 2 剔除存货与设备间的非现金转入转出，设备灭失损失作非现金调整。历史估值保留原模型。
+metric,指标
+tHow,点击任一行查看凭证
+tPaired,{0}   {1}   {2}
+tCounter,对方科目
+cashActivity,现金变动
+calendarIntro,CSA   /   当铺账房
+dailyTip,查今天的收支、凭证与成本
+reportsTip,查三表、周月报、比率与估值
+calendarDate,{0}    ·    {1}
+lotEnergy,储能 · {0}
+lotPrint,打印 · {0}
+lotRecycle,回收 · {0}
+estShort,估计
+missingShort,待核
+estBoth,估计 · 待核
+sourceItem,原始记录

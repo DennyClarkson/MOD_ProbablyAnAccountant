@@ -8,6 +8,7 @@ namespace ProbablyAccountant
     public sealed class Main : IMod
     {
         static ModLog log;
+        public static int ClosedDay=>Math.Max(0,StoreStation.GetDayCounter()-1);
         public static bool Desktop;
         static string Window => Id + ".probe";
         public static void Warn(string s) => log.Warning(s);

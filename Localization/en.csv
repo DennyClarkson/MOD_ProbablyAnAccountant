@@ -1,5 +1,5 @@
 daily,Daily Books
-reports,General Ledger & Reports
+reports,Ledger & Reports
 tab,Accounts
 language,Language
 desktop,Desk books
@@ -55,7 +55,7 @@ chartProjection,Through day {0} · Projected weekly FCFF · Monthly rate {1}%
 chartDown,Conservative
 chartBase,Base
 chartUp,Optimistic
-chartHint,Hover for values and events. Click for the period’s last day. Gaps indicate missing or inapplicable values.
+chartHint,Hover for values and events. Click for the period's last day. Gaps indicate missing or inapplicable values.
 chartForecastHint,Dashed lines show projections. Click a week for scenario estimates.
 aCash,Cash
 aRaw,Materials
@@ -119,8 +119,8 @@ back,Back
 prev,Earlier
 next,Later
 today,Today · Open
-wtd,Week to yesterday
-mtd,Month to yesterday
+wtd,Week to date
+mtd,Month to date
 emptyWeek,No days closed this week.
 emptyMonth,No days closed this month.
 lastWeek,Full previous week
@@ -190,13 +190,13 @@ qty,Quantity
 cost,Gross cost
 reserve,Deductions
 carrying,Book value
-lotToday,Live costs include today’s activity. Select a lot to trace its history.
+lotToday,Live costs include today's activity. Select a lot to trace its history.
 on,On
 off,Off
 auto,Follow game
 noEntry,No matching entries
 trialNote,Balances are debit-positive. Select an account for its T-account and vouchers.
-previousFull,Compare full prior
+previousFull,Compare full period
 previousSame,Compare like days
 diff,Change
 partialWarning,Missing history. Totals only cover recorded events.
@@ -319,7 +319,7 @@ tPerMonth,Monthly
 tChoose,Select account
 tView,View T-accounts
 tPrevious,Prior balance
-tToday,Today’s T-accounts
+tToday,Today's T-accounts
 tDetail,Voucher · Day · Contra account · Amount
 tNo,No movement on this account.
 tOld,No balances before the first recorded day.
@@ -346,7 +346,7 @@ txn1,Serpico food aid
 txn2,Disposal service
 txn3,Custom order fee
 txn4,Story ticket purchase
-txn5,Lou’s locker
+txn5,Lou's locker
 txn6,Locker handover
 txn7,Returned story item
 txn8,Reporting fine
@@ -427,3 +427,36 @@ exportScope,Export every voucher in this period across all accounts. Snapshots r
 exported,Saved vouchers for days {0} to {1} in {2}
 exportError,Export failed. Check the mod data directory and free space.
 exportNone,No vouchers to export for this period.
+indexDaily,01   Daily books
+indexLedger,02   Reports
+indexAnalysis,03   Analysis
+cutoff,Closed through day {0}
+noClose,No days closed yet
+savedMark,Bookmark set in {0}
+txnBatchPower,Power assigned to production
+txnRewardChoice,Selected reward received
+txnMeals,Food donated to Eleanor
+txnCrate,Supply crate reclaimed
+txnPerfume,Parting gift from Eleanor
+txnPerfumeCheck,Eleanor's gift needs verification
+shortProfit,Income
+shortPosition,Financial position
+shortFlow,Cash flows
+shortBridge,Reconciliation
+reclassModel,Model 2 excludes noncash transfers between inventory and equipment and adjusts for equipment losses. Saved valuations keep their original model.
+metric,Metric
+tHow,Select a line to open its voucher
+tPaired,{0}   {1}   {2}
+tCounter,Contra account
+cashActivity,Cash movement
+calendarIntro,CSA   /   Pawnshop accounts
+dailyTip,Today's transactions, vouchers and costs
+reportsTip,Statements, periods, ratios and valuation
+calendarDate,{0}    ·    {1}
+lotEnergy,Charge · {0}
+lotPrint,Print · {0}
+lotRecycle,Recycle · {0}
+estShort,Estimate
+missingShort,Pending
+estBoth,Est. · Pending
+sourceItem,Original record

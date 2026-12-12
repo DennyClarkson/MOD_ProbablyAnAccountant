@@ -61,7 +61,7 @@ namespace ProbablyAccountant
             if (s == null || active != s) return;
             active = null;
             // Failed power checks and empty runs normally produce no entries.
-            if (s.Book == Main.Current && s.Book.Lots.ContainsKey(s.Job))
+            if (s.Book == Main.Current && (s.Book.Lots.ContainsKey(s.Job) || !s.Settled && s.Progress.Count != 0))
                 Economy.Observe(s.Source + ".aborted", b => Unresolved(b, s));
         }
 
@@ -97,7 +97,14 @@ namespace ProbablyAccountant
             {
                 if (moved.Contains(pair.Key)) continue; // an intact, reparented component
                 var part = pair.Value[0];
-                if (!remaining.Contains(pair.Key)) inputs.AddRange(pair.Value);
+                if (!remaining.Contains(pair.Key))
+                {
+                    // A mod may have moved the object to a different inventory.
+                    // Disappearance from this grid alone does not prove use.
+                    if (!(pair.Key is GameItemElement e) || !e.IsDestroyed() || pair.Key.parentInventory != null)
+                        s.Uncertain = true;
+                    else inputs.AddRange(pair.Value);
+                }
                 else if (s.Recycler)
                 {
                     decimal used = part.Qty - Economy.Quantity(pair.Key);
@@ -142,10 +149,6 @@ namespace ProbablyAccountant
                 return;
             }
             b.Start(b.Id(s.Source + ".start"), s.Job, inputs.ToArray());
-            // Keep the item's real BASE for an unpriced batch. Only a known
-            // production cost can be apportioned using equivalent units.
-            if (s.Recycler && b.Lots.TryGetValue(s.Job, out var batch) && batch.Net > 0)
-                foreach (var output in outputs) output.Weight = 1;
             b.Finish(b.Id(s.Source + ".finish"), s.Job, outputs.ToArray());
         }
 
@@ -156,18 +159,32 @@ namespace ProbablyAccountant
             decimal before = 0, after = 0;
             // FlushOutputs has already initialized these lists. Untouched progress
             // remains in the same machine pool at its prior equivalent quantity.
-            foreach (var id in RecyclerHelper.OutputNames.Keys.Concat(RecyclerHelper.SupplyOutputs).Distinct())
+            foreach (var id in RecyclerHelper.OutputNames.Keys.Concat(RecyclerHelper.SupplyOutputs)
+                .Concat(s.Progress.Keys).Distinct())
             {
                 int current = RecyclerHelper.GetProgress(s.Machine, id);
-                before += s.Progress.TryGetValue(id, out int initial) ? initial : current;
+                if (!s.Progress.TryGetValue(id, out int initial)) initial = current;
+                if (initial < 0 || current < 0) s.Uncertain = true;
+                before += initial;
                 after += current;
             }
             if ((before > 0 || after > 0) && !Economy.Key(s.Machine).StartsWith("item/", StringComparison.Ordinal))
                 s.Uncertain = true;
             b.Lots.TryGetValue(carry, out var lot);
-            if ((lot?.Qty ?? 0) != before / unit) s.Uncertain = true;
+            // A mid-game installation can see progress without any opening
+            // ledger lot. Pass that input to Start as missing, or every future
+            // partial run would be rejected until all bars hit zero at once.
+            if (lot != null && lot.Qty != before / unit) s.Uncertain = true;
             if (before > 0) inputs.Add(new Part(carry, carry, before / unit, 1, A.Wip));
-            if (after > 0) outputs.Add(new Part(carry, carry, after / unit, 1, A.Wip));
+            if (after > 0)
+            {
+                // A progress bar has no standalone BASE. Retain the equivalent
+                // fraction of cost in WIP, but divide the finished share among
+                // actual outputs by their own BASE. Never spawn a sample item.
+                decimal made = outputs.Sum(p => p.Qty);
+                decimal weight = made == 0 ? 1 : outputs.Sum(p => p.Qty * (p.Weight > 0 ? p.Weight : 1)) / made;
+                outputs.Add(new Part(carry, carry, after / unit, weight, A.Wip));
+            }
         }
 
         [HarmonyPatch(typeof(RecyclerHelper), nameof(RecyclerHelper.RunNight))]
@@ -211,9 +228,11 @@ namespace ProbablyAccountant
         [HarmonyPatch(typeof(RecyclerHelper), "PlaceSupplyUse")]
         static class SupplyUse
         {
-            static void Prefix(GameInventory __0)
+            static void Prefix(GameInventory __0, string __1)
             {
-                if (active != null && active.Output == __0 && active.Recycler) active.Uncertain = true;
+                // A new whole item is observable. If only an existing item's
+                // use count increased, the unmatched expectation blocks posting.
+                if (active != null && active.Output == __0 && active.Recycler) Expect(active, __1);
             }
         }
 

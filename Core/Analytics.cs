@@ -10,20 +10,24 @@ namespace ProbablyAccountant
         public decimal Growth, Margin, Reinvestment, Enterprise, Equity, TerminalShare;
     }
 
-    // Model v1. Rates are fractions. From and To describe the historical sample,
+    // Rates are fractions. From and To describe the historical sample,
     // while cash and debt are measured at the supplied, possibly mid-week cutoff.
     internal sealed class Dcf
     {
+        internal const int CurrentModel = 2;
         public string Reason = "";
         public decimal? Equity;
         public int From, To;
         public decimal WeeklyRate, ExcessCash, Debt, SensitivityUp, SensitivityDown;
         public Case[] Cases = Array.Empty<Case>();
 
-        public static Dcf Evaluate(Book book, int cutoff, decimal monthlyRate)
+        public static Dcf Evaluate(Book book, int cutoff, decimal monthlyRate) =>
+            Evaluate(book, cutoff, monthlyRate, CurrentModel);
+
+        static Dcf Evaluate(Book book, int cutoff, decimal monthlyRate, int model)
         {
             var d = new Dcf();
-            try { d.Calculate(book, cutoff, monthlyRate); }
+            try { d.Calculate(book, cutoff, monthlyRate, model); }
             catch (OverflowException) { return new Dcf { Reason = "dcfUnstable" }; }
             return d;
         }
@@ -32,15 +36,15 @@ namespace ProbablyAccountant
         // original close. Never substitute today's rate or a different model.
         public static Dcf AtClose(Book book, Entry seal)
         {
-            if (seal == null || seal.Kind != Kind.Seal || seal.Model != 1) return null;
-            var replay = Evaluate(book, seal.Day, seal.Rate);
+            if (seal == null || seal.Kind != Kind.Seal || seal.Model < 1 || seal.Model > CurrentModel) return null;
+            var replay = Evaluate(book, seal.Day, seal.Rate, seal.Model);
             return replay.Equity == seal.Valuation ? replay : null;
         }
 
         static decimal Weekly(decimal monthlyRate) =>
             (decimal)(Math.Pow(1 + (double)monthlyRate, (double)Period.Week / Period.Month) - 1);
 
-        void Calculate(Book book, int cutoff, decimal monthlyRate)
+        void Calculate(Book book, int cutoff, decimal monthlyRate, int model)
         {
             if (cutoff < book.First) { Reason = "dcfHistory"; return; }
             if (cutoff > book.Day) { Reason = "dcfGap"; return; }
@@ -57,13 +61,13 @@ namespace ProbablyAccountant
             for (int i = 0; i < n; i++)
             {
                 int start = From + i * Period.Week;
-                var w = new Report(book, start, start + Period.Week - 1);
+                var w = new Report(book, start, start + Period.Week - 1, model);
                 if (!w.Complete || !w.Verified ||
                     w.EBIT + w.NonCash - w.WorkingChange - w.Capex != w.Free)
                 { Reason = "dcfGap"; return; }
                 weeks.Add(w);
             }
-            var current = cutoff == To ? weeks[n - 1] : new Report(book, To + 1, cutoff);
+            var current = cutoff == To ? weeks[n - 1] : new Report(book, To + 1, cutoff, model);
             if (!current.Complete || !current.Verified) { Reason = "dcfGap"; return; }
 
             decimal sales = weeks.Sum(w => w.Revenue);
@@ -82,7 +86,7 @@ namespace ProbablyAccountant
             if (margin <= investment) { Reason = "dcfUnstable"; return; }
 
             // Only cash beyond one sample week's gross operating payments is excess.
-            decimal reserve = book.Journal.Where(e => e.Day >= From && e.Day <= To)
+            decimal reserve = book.Entries(From, To)
                 .SelectMany(e => e.Lines)
                 .Where(line => line.Credit == A.Cash && line.Flow == Flow.Operating)
                 .Sum(line => line.Amount) / n;

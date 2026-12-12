@@ -73,14 +73,19 @@ namespace ProbablyAccountant
             }
             public void Commit()
             {
-                foreach(var kv in changed)
-                    if(kv.Value.Qty==0) book.Lots.Remove(kv.Key); else book.Lots[kv.Key]=kv.Value;
+                // Validate every balance before publishing any lot. Even an
+                // overflowing second leg must leave the event retryable.
+                var next=(decimal[])book.balances.Clone();
                 foreach(var l in E.Lines)
                 {
-                    book.balances[(int)l.Debit]+=l.Amount;
-                    book.balances[(int)l.Credit]-=l.Amount;
+                    next[(int)l.Debit]+=l.Amount;
+                    next[(int)l.Credit]-=l.Amount;
                 }
+                foreach(var kv in changed)
+                    if(kv.Value.Qty==0) book.Lots.Remove(kv.Key); else book.Lots[kv.Key]=kv.Value;
+                Array.Copy(next,book.balances,next.Length);
                 book.ids.Add(E.Id); book.Journal.Add(E);
+                book.IndexEntry(E,book.Journal.Count);
             }
         }
         void Record(string id,Kind kind,string item,Action<Draft> post)
@@ -167,7 +172,11 @@ namespace ProbablyAccountant
         public void Start(string id,string job,params Part[] inputs) =>
             Record(id,Kind.Start,job+" ← "+Detail(inputs),d=>{
                 decimal cost=0;
-                foreach(var p in inputs) cost+=d.Take(p,A.Wip,out _);
+                foreach(var p in inputs)
+                {
+                    if(p.Key==job) throw new ArgumentException("Batch cannot consume itself");
+                    cost+=d.Take(p,A.Wip,out _);
+                }
                 if (d.Get(job)==null) d.Add(new Part(job,job,1,1,A.Wip),cost);
                 else
                 {
@@ -217,6 +226,32 @@ namespace ProbablyAccountant
                 if(w!=null && w.Account==A.Wip) { w.Cost+=paid; d.Pair(A.Wip,A.Cash,paid,Flow.Operating,job); }
                 else { d.E.Missing=job!=null; d.Pair(A.Expense,A.Cash,paid,Flow.Operating); }
             });
+        // Some machines confirm production only after the measured draw was
+        // expensed. Reclassify its original cost once, with no new energy or cash leg.
+        internal bool ReclassifyPower(string job,Entry source)
+        {
+            if(source==null || source.Day!=Day || string.IsNullOrEmpty(job) ||
+                !Lots.TryGetValue(job,out var work) || work.Account!=A.Wip) return false;
+            bool Draw(string prefix) => source.Id.StartsWith(prefix+"#",StringComparison.Ordinal)
+                || source.Id.StartsWith(prefix+"/",StringComparison.Ordinal);
+            bool stored=source.Kind==Kind.Use && Draw("power.draw");
+            if(!stored && !(source.Kind==Kind.Power && Draw("converter"))) return false;
+            string id="power.batch/"+source.Id;
+            if(ids.Contains(id) || !Entries(Day,Day).Contains(source) || source.Lines.Count>1) return false;
+            var line=source.Lines.FirstOrDefault();
+            if(line!=null && (line.Debit!=A.Expense || line.Credit!=(stored?A.Energy:A.Cash))) return false;
+            Record(id,Kind.Move,job,d=>{
+                d.E.Estimated=source.Estimated;
+                d.E.Missing=source.Missing;
+                var lot=d.Get(job);
+                lot.Estimated|=source.Estimated;
+                lot.Missing|=source.Missing;
+                decimal cost=line?.Amount??0;
+                lot.Cost+=cost;
+                d.Pair(A.Wip,A.Expense,cost,Flow.None,job);
+            });
+            return true;
+        }
         public void Move(string id,Part from,Part to)
         {
             if(from.Key==to.Key) return;
@@ -259,17 +294,18 @@ namespace ProbablyAccountant
         public void Close(int day,decimal actual,bool impairment=false)
         {
             if (day<Day) return;
-            if (day!=Day) throw new ArgumentException("Non-contiguous close");
+            if (day!=Day || day==int.MaxValue || ids.Contains("seal/"+day))
+                throw new ArgumentException("Invalid close");
             Reconcile(actual);
             if(Impairment!=impairment)
                 Record("policy/"+Day,Kind.Policy,"",d=>d.E.Impairment=impairment);
             Impairment=impairment;
-            foreach(string key in Lots.Keys.OrderBy(k=>k,StringComparer.Ordinal).ToArray())
+            if(impairment) foreach(string key in Lots.Keys.OrderBy(k=>k,StringComparer.Ordinal).ToArray())
             {
                 var l=Lots[key];
                 // Equipment has no time-based wear in the game. Its cost stays
                 // on the asset until disposal. Only stock is tested for NRV.
-                if(impairment && (l.Account==A.Goods || l.Account==A.Raw) && !l.Missing)
+                if((l.Account==A.Goods || l.Account==A.Raw) && !l.Missing)
                 {
                     if(!Nrv.TryGetValue(key,out decimal nrv)) { Issue("nrv/"+day+"/"+key,key); continue; }
                     decimal reserve=Math.Max(0,l.Cost-Math.Max(0,nrv));
@@ -286,7 +322,7 @@ namespace ProbablyAccountant
                     foreach(var a in Income) d.Pair(A.Retained,a,Balance(a));
                 });
             Record("seal/"+day,Kind.Seal,"",d=>{
-                d.E.Impairment=Impairment; d.E.Rate=Rate;
+                d.E.Impairment=Impairment; d.E.Rate=Rate; d.E.Model=Dcf.CurrentModel;
                 d.E.Missing=Lots.Values.Any(l=>l.Missing) || Balance(A.Suspense)!=0;
             });
             Day++;

@@ -14,7 +14,9 @@ namespace ProbablyAccountant
         // Opening imports are visible as individual vouchers on the installation day.
         public TAccount(Book b,A account,int from,int to)
         {
-            for(int i=0;i<b.Journal.Count;i++)
+            var prior=b.LastClose(Math.Min(to,from-1));
+            Open=prior?.End[account]??0;
+            for(int i=prior?.Next??0;i<b.Journal.Count;i++)
             {
                 var e=b.Journal[i];
                 if(e.Day>to) break;

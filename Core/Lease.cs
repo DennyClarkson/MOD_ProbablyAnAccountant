@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace ProbablyAccountant
 {
@@ -11,6 +12,8 @@ namespace ProbablyAccountant
         string GraceId => "rent.grace/"+Day;
         public void LeaseOpening(decimal quote,decimal arrears)
         {
+            if(Entries(Day,Day).Any(e=>e.Kind==Kind.Opening &&
+                e.Id.StartsWith("opening.rent#",StringComparison.Ordinal))) return;
             decimal due=arrears+Earned(quote,(Day-1)%Period.Week);
             if(due>0) Record(Id("opening.rent"),Kind.Opening,"",d=>{
                 d.E.Estimated=(Day-1)%Period.Week!=0;
@@ -27,8 +30,11 @@ namespace ProbablyAccountant
                 d.Pair(A.Rent,A.RentDue,due+Balance(A.RentDue));
             });
         }
-        public void RentGrace(decimal carried) =>
+        public void RentGrace(decimal carried)
+        {
+            if(ids.Contains(RentId)) return;
             Record(GraceId,Kind.Grace,"",d=>d.Pair(A.Rent,A.RentDue,carried+Balance(A.RentDue)));
+        }
         public void RentPayment(decimal paid) =>
             Record(RentId,Kind.RentPayment,"",d=>{
                 if(paid<0) throw new ArgumentException();

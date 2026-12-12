@@ -43,8 +43,8 @@ namespace ProbablyAccountant
 
     internal static class Plot
     {
-        private const int Width = 850, Height = 300;
-        private const float Left = 92, Right = 792, Bottom = 38;
+        private const int Width = 906, Height = 320;
+        private const float Left = 92, Right = 848, Bottom = 38;
         private static readonly Color32 Paper = new Color32(246, 237, 212, 255);
         private static readonly Color32 Ink = new Color32(55, 46, 45, 255);
         private static readonly Color32 Grid = new Color32(199, 186, 159, 255);
@@ -52,8 +52,8 @@ namespace ProbablyAccountant
         private static readonly Color32[] Colors =
         {
             new Color32(14, 104, 102, 255), new Color32(168, 58, 41, 255),
-            new Color32(57, 70, 145, 255), new Color32(143, 93, 0, 255),
-            new Color32(120, 55, 116, 255), new Color32(71, 104, 27, 255)
+            new Color32(47, 72, 92, 255), new Color32(143, 93, 0, 255),
+            new Color32(130, 75, 48, 255), new Color32(71, 104, 27, 255)
         };
 
         // Fixed page footprint in the reader. The caller passes aligned, localized series.
@@ -72,7 +72,7 @@ namespace ProbablyAccountant
             lines.raycastTarget = false;
             int n = dates.Length;
             int series = names.Length;
-            float top = series > 3 ? 226 : 249;
+            float top = series > 3 ? 246 : 269;
             float X(int i) => n <= 1 ? (Left + Right) / 2 : Left + (Right - Left) * i / (n - 1);
             bool Has(int s, int i) => s < values.Length && values[s] != null && i < values[s].Length && values[s][i].HasValue;
             bool Predicted(int s) => forecast != null && s < forecast.Length && forecast[s];
