@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 
@@ -7,6 +8,56 @@ namespace ProbablyAccountant
 {
     internal static class Consumption
     {
+        // Discovery adds the stash itself during scavenging. Its contents
+        // arrive later, when the window is opened for the first time.
+        [HarmonyPatch(typeof(HiddenStashHelper), "OnOpened")]
+        static class StashLoot
+        {
+            sealed class Opening
+            {
+                internal Book Owner;
+                internal GameInventory Inventory;
+                internal int LastId;
+                internal HashSet<GameItem> Existing;
+            }
+
+            static void Prefix(GameItem __0, out Opening __state) =>
+                __state = Economy.Capture("stash.start", () =>
+                {
+                    if (!HiddenStashHelper.IsStash(__0) || __0.IsTag(HiddenStashHelper.LOOTED_TAG)
+                        || !GeneralHelper.IsItemEffectivelyOwned(__0)
+                        || !(__0.contentWindow?.child is GameInventory inventory)) return null;
+                    return new Opening {
+                        Owner = Main.Current, Inventory = inventory, LastId = PlayerStore.Instance.currentUniqueId,
+                        Existing = new HashSet<GameItem>(inventory.childItems)
+                    };
+                });
+
+            static bool Expected(string type) => type == HiddenStashHelper.LOOT_CELL_ID
+                || type == HiddenStashHelper.LOOT_FOOD_ID || type == HiddenStashHelper.LOOT_WATER_ID
+                || type == "module_programmer";
+
+            static void Postfix(GameItem __0, Opening __state) => Economy.Observe("stash.gift", b =>
+            {
+                if (__state == null || __state.Owner != b || !__0.IsTag(HiddenStashHelper.LOOTED_TAG)
+                    || __0.contentWindow?.child != __state.Inventory) return;
+                int last = PlayerStore.Instance.currentUniqueId;
+                // Unplaced loot can be destroyed even though the looted tag
+                // was set. Only count fresh, individually identifiable contents.
+                var added = __state.Inventory.childItems.Except(__state.Existing).ToArray();
+                foreach (var item in added)
+                {
+                    if (!Expected(item.identifier) || item.uniqueId <= __state.LastId || item.uniqueId > last
+                        || item.parentInventory != __state.Inventory || item.mayStackItemFunc != null
+                        || item is GameItemElement element && element.IsDestroyed()
+                        || !GeneralHelper.IsItemEffectivelyOwned(item)
+                        || added.Count(i => i.identifier == item.identifier || i.uniqueId == item.uniqueId) != 1
+                        || !b.NewGift("stash.gift/" + Economy.Key(item), Economy.Components(item).ToArray()))
+                        b.Issue(b.Id("stash.unmatched"), Economy.Key(item));
+                }
+            });
+        }
+
         // The game builds the refusal first and adds the conditional refund
         // choice later. Follow those exact objects without changing delegates.
         static readonly ConditionalWeakTable<Dialogue, Claim> decisions = new ConditionalWeakTable<Dialogue, Claim>();

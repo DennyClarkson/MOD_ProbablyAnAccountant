@@ -460,3 +460,36 @@ estShort,估计
 missingShort,待核
 estBoth,估计 · 待核
 sourceItem,原始记录
+txnCoverage,补录期初存货
+txnTapeCorrection,开局磁带转入权益
+txnStockReview,核对期初盘点
+txnWholesaleCheck,核对批发金额
+txnDrink,饮用并留瓶
+txnDrinkCheck,核对空瓶成本
+txnPersonal,店主自用
+txnStashGift,首次开箱赠品
+txnStashCheck,核对开箱物品
+txnNetworkKit,王尔德升级赠品
+txnNetworkCheck,核对王尔德升级
+txnLuck,乔治奥赠幸运液
+txnToken,放款获赠代币
+txnGuides,晋级赠送手册
+txnAppraisalKit,鉴定入会赠品
+txnMentor,导师赠品
+txnDividend,实物分红
+txnSupplier,供应商初次赠品
+txnStoryCheck,核对剧情收付
+txnResumePrint,续记打印用电
+txnPrint,打印投料
+txnPrinted,打印交付
+txnPrintLoss,取消打印损失
+txnPrintCheck,核对打印耗料
+txnRecipe,制作投料
+txnMade,制作入库
+txnCraftCheck,核对制作交付
+txnWineWater,配给水入瓶
+txnWineStart,装瓶发酵
+txnWineFinish,发酵完工
+txnWineCheck,核对瓶内成本
+txnWineLoss,倒掉酒液
+lotTape,磁带 {0}

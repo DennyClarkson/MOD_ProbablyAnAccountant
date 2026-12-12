@@ -174,8 +174,17 @@ namespace ProbablyAccountant
                 "missing blocks must not increase the permitted day");
             Check(Storage.RecoveryDay(future,mark,8)==5 && Storage.RecoveryDay("other",mark,8)==8 &&
                 Storage.RecoveryDay(future,"",7)==7,"recovery condition follows only the failed save token");
-            Reject(()=>Storage.RecoveryDay(future,"broken",7),"corrupt recovery marker");
-            Reject(()=>Storage.RecoveryDay(future,mark.Substring(0,65)+"0",7),"zero recovery day");
+            Check(Storage.RecoveryDay(future,Storage.RecoveryMark(future,int.MaxValue),int.MaxValue)==int.MaxValue,
+                "largest valid recovery day");
+            foreach (string invalid in new[] {
+                "broken", "!" + mark.Substring(1), "A" + mark.Substring(1),
+                mark.Substring(0,63) + "g.5", mark.Substring(0,64) + "/5"
+            })
+                Reject(()=>Storage.RecoveryDay(future,invalid,7),"corrupt recovery hash or separator");
+            foreach (string suffix in new[] { "", "0", "05", "-1", "+5", "5 ", "5\0", "2147483648" })
+            foreach (string token in new[] { future, "other" })
+                Reject(()=>Storage.RecoveryDay(token,mark.Substring(0,65)+suffix,7),
+                    "corrupt recovery day on matching or unrelated token");
             string retained=future;
             var recovered=Storage.RestoreForDay(retained,run,Storage.RecoveryDay(retained,mark,6),read,()=>retained="");
             Check(recovered==null && retained=="","restoring missing blocks at catch-up revived a future branch");

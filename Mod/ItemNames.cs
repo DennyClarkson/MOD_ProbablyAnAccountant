@@ -66,7 +66,10 @@ namespace ProbablyAccountant
             if(!key.StartsWith("item/",StringComparison.Ordinal)) return key;
             int split=key.IndexOf('/',5);
             if(split<=5) return key;
-            string name=Name(key.Substring(split+1));
+            string id=key.Substring(split+1);
+            string name=Name(id);
+            if(name==null && (id=="cassette3d" || id=="cassette4d" || id=="cassette5d" || id=="cassette6d"))
+                name=T("lotTape",id.Substring(8).ToUpperInvariant());
             return name==null?key:name+"  #"+key.Substring(5,split-5);
         }
 

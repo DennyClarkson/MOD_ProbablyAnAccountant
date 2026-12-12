@@ -104,7 +104,7 @@ namespace ProbablyAccountant
             Check(b.Cash == 102 && b.Journal.Count == 3, "duplicate sale with unchanged counters");
         }
 
-        static void Settle(string method, Action change)
+        static void Settle(string method, Action change, bool repeatNotification = false)
         {
             var targets = (IEnumerable<MethodBase>)Call(typeof(Story), null, "Targets");
             var target = targets.Single(t => t.Name.EndsWith("." + method, StringComparison.Ordinal));
@@ -112,6 +112,7 @@ namespace ProbablyAccountant
             Call(typeof(Story), null, "Prefix", args);
             change();
             Call(typeof(Story), null, "Postfix", args[1]);
+            if (repeatNotification) Call(typeof(Story), null, "Postfix", args[1]);
         }
 
         static void StoryActions()
@@ -120,6 +121,9 @@ namespace ProbablyAccountant
             Check(!(bool)Call(typeof(Story), null, "Prepare"), "unsupported game version skips story rules");
             ModHelper.Version = "1.0.1.5";
             Check((bool)Call(typeof(Story), null, "Prepare"), "synthetic story targets registered");
+            GeorgioGifts();
+            TrainingGifts();
+            SupplierGifts();
             var b = Start();
             const string farewell = "<Eleanor9>b__1", perfume = "self_refilling_neuroactive_perfume";
             Settle(farewell, () => Stock.Add(perfume));
@@ -161,6 +165,165 @@ namespace ProbablyAccountant
             Check(b.Cash == 96 && b.Journal.Count == 3, "nested settlement has priority");
             Settle("OnGoodKill", () => Store.playerCash--);
             Check(b.Cash == 96 && b.Journal.Last().Kind == Kind.Issue, "reversed reward is flagged");
+        }
+
+        static bool KnownGift(Lot lot) => lot.Net == 0 && !lot.Missing && !lot.Estimated;
+
+        static void GeorgioGifts()
+        {
+            const string luck = "<CreateGeorgioLuckIntro>b__7_0", loan = "<CreateGeorgioLoan>b__5";
+            var b = Start();
+            Settle(luck, () => Stock.Add("liquid_luck", value: 100, uniqueId: 22), repeatNotification: true);
+            Settle(luck, () => { });
+            Check(KnownGift(b.Lots["item/22/liquid_luck"]) && b.Cash == 100 && b.Journal.Count == 2 &&
+                b.Journal.Last().Id.StartsWith("story.georgio.luck.grant#"), "Georgio gives one free bottle");
+            var paid = Stock.Add("liquid_luck", value: 100, uniqueId: 23);
+            Store.playerCash -= 80;
+            Store.runStats.stockSpent += 80;
+            Call(typeof(Economy), "Purchase", "Postfix", paid, 80);
+            Economy.Audit(b);
+            Check(b.Journal.Count == 3 && b.Cash == 20 && b.Lots[Economy.Key(paid)].Cost == 80 &&
+                b.Balance(A.Suspense) == 0, "later paid bottle keeps its own purchase price");
+            var free = Stock.childItems.Single(i => i.uniqueId == 22);
+            Store.playerCash += 70;
+            Store.runStats.totalSales += 70;
+            Store.runStats.itemsSold++;
+            Sale(free, 70);
+            free.MoveTo(null);
+            Economy.Audit(b);
+            Check(b.Cash == 90 && b.Balance(A.Sales) == -70 && b.Balance(A.Cost) == 0 &&
+                b.Lots.Single().Value.Net == 80 && !b.Journal.Last().Missing && b.Journal.Count == 4,
+                "selling the gift releases zero cost and leaves the paid bottle intact");
+
+            foreach (int amount in new[] { 25, 50 })
+            {
+                b = Start();
+                string method = amount == 25 ? loan : "<CreateGeorgioLoan>b__7";
+                Settle(method, () => {
+                    Store.playerCash -= amount;
+                    Call(typeof(Economy), "Advance", "Postfix", amount);
+                    Stock.Add("scav_token", value: 100);
+                }, repeatNotification: true);
+                b = Reload(b);
+                Settle(method, () => { });
+                Economy.Audit(b);
+                Check(b.Journal.Count == 3 && b.Cash == 100 - amount && b.Balance(A.Receivable) == amount &&
+                    b.Journal.Single(e => e.Kind == Kind.Post).Lines.Single().Flow == Flow.Investing &&
+                    KnownGift(b.Lots["pool/scav_token"]) && b.Lots["pool/scav_token"].Qty == 1 &&
+                    b.Journal.Last().Id.StartsWith("story.georgio.loan.grant#"),
+                    "one nested advance and one token after reload, principal " + amount);
+            }
+
+            b = Start();
+            Settle(loan, () => {
+                Store.playerCash -= 25;
+                Call(typeof(Economy), "Advance", "Postfix", 25);
+                Stock.Add("scav_token").Destroy();
+            });
+            Check(b.Journal.Count == 2 && b.Cash == 75 && !b.Lots.Any(), "unplaced token does not cancel the loan");
+            b = Start();
+            Settle(loan, () => Store.playerCash -= 25);
+            Check(b.Journal.Last().Kind == Kind.Issue && b.Cash == 100 && b.Balance(A.Receivable) == 0,
+                "loan observer never infers principal from an unmatched debit");
+            b = Start();
+            Settle(loan, () => {
+                Store.playerCash -= 25;
+                b.Post("other", A.Expense, A.Cash, 25, Flow.Operating);
+                Stock.Add("scav_token");
+            });
+            Check(b.Journal.Last().Kind == Kind.Issue && b.Cash == 75 && b.Balance(A.Receivable) == 0 && !b.Lots.Any(),
+                "equal payment without a receivable cannot stand in for an advance");
+            b = Start();
+            Settle(luck, () => { Store.playerCash++; Stock.Add("liquid_luck"); });
+            Check(b.Journal.Last().Kind == Kind.Issue && b.Cash == 100 && !b.Lots.Any(),
+                "unexpected cash prevents a gratuitous receipt");
+        }
+
+        static void TrainingGifts()
+        {
+            const string display = "<CreateMentorDisplayCase>b__5_0", promote = "<CreatePromotionOffer>b__0";
+            var b = Start();
+            Settle("<MentorAfterhoursDialog>b__13_0", () => {
+                Stock.Add("topical_bandage_item");
+                Stock.Add("fanny_pack");
+            });
+            Settle("<CreateMentorClientVisualInspection>b__3_0", () => {
+                Stock.Add("cigarette_guide");
+                Stock.Add("cigarette_color");
+                Stock.Add("magnifier");
+            });
+            Settle(display, () => { Stock.Add("sign_food"); Stock.Add("sign_household"); });
+            Economy.Audit(b);
+            Check(b.Lots.Count == 7 && b.Lots.Values.All(KnownGift) && b.Cash == 100 &&
+                b.Journal.Skip(1).All(e => e.Id.StartsWith("story.mentor.grant#") && !e.Lines.Any()),
+                "tutorial supplies and display signs have no purchase or sales leg");
+            foreach (string sign in new[] { "sign_water", "sign_ruined_machine" })
+            {
+                b = Start();
+                Settle(display, () => Stock.Add(sign));
+                Check(b.Lots.Single().Value.Type == sign && KnownGift(b.Lots.Single().Value),
+                    "specialized display lesson, " + sign);
+            }
+
+            b = Start();
+            b.Opening(A.Cash, 500);
+            Store.playerCash += 500;
+            Settle(promote, () => { });
+            Check(b.Journal.Count == 2, "deferred promotion has no fee or book");
+            Settle(promote, () => { Store.playerCash -= 106; Stock.Add("ribwich_guide", value: 50); },
+                repeatNotification: true);
+            Settle(promote, () => { Store.playerCash -= 128; Stock.Add("fuel_guide", value: 50); });
+            Settle(promote, () => Store.playerCash -= 149);
+            Economy.Audit(b);
+            Check(b.Cash == 217 && b.Balance(A.Expense) == 383 && b.Lots.Count == 2 && b.Lots.Values.All(KnownGift) &&
+                b.Journal.Count(e => e.Id.StartsWith("story.appraisal.promotion.grant#")) == 2 &&
+                b.Journal.Where(e => e.Kind == Kind.Post).All(e => e.Lines.Single().Flow == Flow.Operating),
+                "three fees, two new promotion guides and no repeated fee at audit");
+            b = Start();
+            Buy(Stock.Add("ribwich_guide"), 15);
+            Settle(promote, () => Store.playerCash -= 70);
+            Check(b.Cash == 15 && b.Balance(A.Expense) == 70 && b.Lots["pool/ribwich_guide"].Cost == 15 &&
+                b.Lots["pool/ribwich_guide"].Qty == 1, "pre-owned guide keeps cost when promotion adds no copy");
+        }
+
+        static void SupplierGifts()
+        {
+            const string dividend = "HandleDividends";
+            foreach (string method in new[] { "<CreateCourrierBeerFree>b__1_0", dividend })
+            {
+                var b = Start();
+                Settle(method, () => {
+                    var crate = Stock.Add("beerCase", uniqueId: 100);
+                    for (int i = 0; i < 8; i++) crate.children.Add("red_beer", uniqueId: i + 1);
+                    EmporiumEntry.Instance.aliases.Add(crate.children.childItems.First());
+                });
+                b = Reload(b);
+                Settle(method, () => { });
+                Economy.Audit(b);
+                string source = method == dividend ? "story.shareholder.grant#" : "story.supplier.grant#";
+                Check(b.Lots.Count == 9 && b.Lots.Values.All(KnownGift) && b.Cash == 100 &&
+                    b.Journal.Count == 10 && b.Journal.Skip(1).All(e => e.Id.StartsWith(source)),
+                    "one case and eight distinct bottles after reload, " + method);
+            }
+
+            var stock = Start();
+            var ore = Stock.Add("common_ore", 2);
+            Buy(ore, 18);
+            Settle("<CreateCourrierMiningFree>b__3_0", () => ore.unitCount += 3);
+            Settle("<CreateCourrierChemFree>b__5_0", () => Stock.Add("dream_dust", 8));
+            Settle("<CreateCourrierPharmaFree>b__7_0", () => Stock.Add("pink_injector", 6));
+            Check(stock.Lots["pool/common_ore"].Qty == 5 && stock.Lots["pool/common_ore"].Cost == 18 &&
+                stock.Lots["pool/dream_dust"].Qty == 8 && stock.Lots["pool/pink_injector"].Qty == 6,
+                "supplier samples add only the quantity placed and preserve paid stock cost");
+            Settle(dividend, () => ore.unitCount += 6);
+            Settle(dividend, () => Stock.Add("dream_dust", 8));
+            Settle(dividend, () => Stock.Add("pink_injector", 5));
+            Economy.Audit(stock);
+            Check(stock.Lots["pool/common_ore"].Qty == 11 && stock.Lots["pool/common_ore"].Cost == 18 &&
+                stock.Lots["pool/dream_dust"].Qty == 16 && stock.Lots["pool/pink_injector"].Qty == 11 &&
+                stock.Journal.Count == 8 && stock.Cash == 82 && stock.Balance(A.Suspense) == 0 &&
+                stock.Balance(A.Other) == 0 && stock.Balance(A.Sales) == 0,
+                "stock dividends remain distinct from the courier and leave profit unchanged");
         }
     }
 }

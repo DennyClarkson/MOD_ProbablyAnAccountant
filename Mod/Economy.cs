@@ -7,14 +7,20 @@ namespace ProbablyAccountant
 {
     // These observers use the game's settlement arguments. No game state, tags,
     // callbacks, prices or inventory slots are modified by the accountant.
-    internal static class Economy
+    internal static partial class Economy
     {
         internal static int Cash => PlayerStore.Instance.playerCash;
 
         // All postings are synchronous. No frame queue can outlive a save/load.
-        static List<GameItem> wholesale;
-        static int wholesalePrice;
-        internal static void Reset() { wholesale = null; wholesalePrice = -1; }
+        sealed class WholesaleReceipt
+        {
+            internal Book Owner;
+            internal int Before, Price = -1;
+            internal readonly List<Part> Items = new List<Part>();
+            internal readonly HashSet<GameItem> Seen = new HashSet<GameItem>();
+        }
+        static WholesaleReceipt wholesale;
+        internal static void Reset() { wholesale = null; }
 
         internal static void Observe(string source, Action<Book> record)
         {
@@ -42,9 +48,15 @@ namespace ProbablyAccountant
 
         // GetUniqueID() assigns IDs to unnumbered objects, so only read uniqueId.
         // Homogeneous stock and stackable units share a weighted-average pool.
+        // BlackLampHelper installs an always-false stacking predicate. Never
+        // invoke arbitrary predicates installed by another mod to test a key.
+        static bool Stackable(GameItem item) =>
+            item.mayStackItemFunc != null && item.identifier != "black_lamp";
+
         internal static string Key(GameItem item)
         {
-            if (item.uniqueId == 0 || item.mayStackItemFunc != null || Material(item))
+            if (item.uniqueId == 0 || Stackable(item) || Material(item)
+                || (item.identifier == "black_lamp" && Main.Current?.Lots.ContainsKey("pool/black_lamp") == true))
                 return "pool/" + item.identifier;
             return "item/" + item.uniqueId + "/" + item.identifier;
         }
@@ -55,7 +67,10 @@ namespace ProbablyAccountant
             decimal value = item.unitValue + (decimal)item.GetComplexeItemValue()
                 + item.GetItemMiscValue(false, false, false, false, false)
                 + WaterHelper.GetContainerPrice(item);
-            return Math.Max(0m, value);
+            // Ordinary stacks carry a unit value. A compacted bundle's price
+            // already covers its entire material count (RemoveUnit reduces it).
+            return Math.Max(0m, value) * (item.IsTag(MaterialCompactorHelper.COMPACTED_TAG)
+                ? 1 : Math.Max(1, item.unitCount));
         }
 
         // A normal battery carries two assets. Its nominal energy contribution
@@ -86,6 +101,7 @@ namespace ProbablyAccountant
         {
             var qty = Quantity(item);
             A account = item.IsGameItemType(TypeHelper.MACHINE) ? A.Equipment :
+                Fermentation.InProgress(item) ? A.Wip :
                 Material(item) ? A.Raw : A.Goods;
             return new Part(Key(item), item.identifier, qty, BodyValue(item) / qty, account);
         }
@@ -123,6 +139,15 @@ namespace ProbablyAccountant
             return decimal.Round((decimal)store.propertyBoughtAt * remaining / store.mortgageTotalWeeks, 2);
         }
 
+        static int IndividualPrice(GameItem item, Part part)
+        {
+            // A container price can include children. A split stack can retain
+            // the whole purchase price. Neither is a reliable single-item cost.
+            if (part.Qty != 1 || Stackable(item) || item.FindAllChildItems().Count != 0
+                || !item.IsTag("BOUGHT_PRICE_TAG")) return 0;
+            return Math.Max(0, item.ReadTagInt("BOUGHT_PRICE_TAG"));
+        }
+
         internal static void Import(Book b)
         {
             var store = PlayerStore.Instance;
@@ -146,11 +171,8 @@ namespace ProbablyAccountant
             foreach (var item in Stock())
             {
                 var part = Describe(item);
-                // A price on a container can include its contents. A split stack
-                // can retain the full earlier price. Neither is a reliable unit cost.
-                int price = item.IsTag("BOUGHT_PRICE_TAG") ? item.ReadTagInt("BOUGHT_PRICE_TAG") : 0;
-                bool actual = price > 0 && part.Qty == 1 && item.mayStackItemFunc == null
-                    && item.FindAllChildItems().Count == 0;
+                int price = IndividualPrice(item, part);
+                bool actual = price > 0;
                 decimal value = actual ? price : Base(item);
                 int charge = Charge(item);
                 if (charge > 0)
@@ -164,6 +186,48 @@ namespace ProbablyAccountant
                 if (item.IsTag("VENDING_CASH") && item.ReadTagInt("VENDING_CASH") > 0)
                     b.Opening(A.Receivable, item.ReadTagInt("VENDING_CASH"));
             }
+        }
+
+        // v0.1 surveyed the burglary set plus offsite storage. v0.2 also
+        // sees hidden storage and the player. Never use a general overage as
+        // evidence of capital, or reach across a disabled interval.
+        internal static void Resume(Book b)
+        {
+            var yesterday = b.LastClose(b.Day - 1)?.Seal;
+            if (yesterday?.Day != b.Day - 1 || b.Journal.Any(e => e.Day == b.Day && e.Kind == Kind.Gap)) return;
+            var shop = EmporiumEntry.Instance;
+            if (yesterday.Model == 1)
+            {
+                var old = new HashSet<GameItem>(shop.GetAllOwnedItems(isBurglary: true, includeAfterhour: true));
+                old.UnionWith(HiddenStashHelper.GetParkedItems());
+                foreach (var group in Stock().Where(i => i.uniqueId > 0).GroupBy(i => i.uniqueId))
+                {
+                    if (group.Count() != 1) continue;
+                    var item = group.First();
+                    if (old.Contains(item) || Charge(item) > 0 || item.FindAllChildItems().Count > 0
+                        || item.IsTag("VENDING_CASH")) continue;
+                    var part = Describe(item);
+                    int price = IndividualPrice(item, part);
+                    b.AdmitStock(part, price > 0 ? price : BodyValue(item), price == 0);
+                }
+                return;
+            }
+            if (yesterday.Model != 2 || !yesterday.Missing || shop.cassettePlayer == null
+                || b.LastClose(b.Day - 2)?.Seal.Model != 1 || !b.IsClosed(b.Day - 2)) return;
+            // The standard kit is created consecutively inside the player.
+            // Bought or relocated tapes, mixed sets and modded contents are
+            // deliberately left for review.
+            string[] kit = { "cassette3d", "cassette4d", "cassette5d", "cassette6d" };
+            var tapes = shop.cassettePlayer.FindAllChildItems().Where(i => i != null).OrderBy(i => i.uniqueId).ToArray();
+            if (tapes.Length != kit.Length || tapes[0].uniqueId <= 0) return;
+            for (int i = 0; i < kit.Length; i++)
+            {
+                var tape = tapes[i];
+                if (tape.identifier != kit[i] || tape.uniqueId != tapes[0].uniqueId + i
+                    || !GeneralHelper.IsItemEffectivelyOwned(tape) || tape.IsTag("BOUGHT_PRICE_TAG")
+                    || Charge(tape) > 0 || Stackable(tape)) return;
+            }
+            b.CorrectOpeningSet(tapes.Select(Describe).ToArray(), yesterday.Day);
         }
 
         internal static void Audit(Book b)
@@ -206,7 +270,8 @@ namespace ProbablyAccountant
             foreach (var pair in b.Lots.ToArray())
             {
                 var lot = pair.Value;
-                if (lot.Account == A.Wip || lot.Qty <= 0) continue;
+                if (lot.Qty <= 0 || (lot.Account == A.Wip && !pair.Key.StartsWith("item/", StringComparison.Ordinal)))
+                    continue;
                 counts.TryGetValue(pair.Key, out decimal count);
                 if (lot.Qty > count)
                 {
@@ -226,81 +291,8 @@ namespace ProbablyAccountant
         {
             var machine = Host(item);
             if (machine == null) return null;
-            var job = OtherProduction.PowerJob(b, machine) ?? PrintJob(Key(machine));
-            return b.Lots.ContainsKey(job) ? job : null;
-        }
-
-        sealed class Feed
-        {
-            internal string Key;
-            internal List<Part> Inputs = new List<Part>();
-            internal bool Partial;
-        }
-
-        [HarmonyPatch(typeof(MachineProgressHelper), nameof(MachineProgressHelper.ConsumeRequiredAdditionalItems))]
-        static class PrintStart
-        {
-            static void Prefix(GameItem __0, List<GameItem> __1, out Feed __state) =>
-                __state = Capture("print.feed", () =>
-                {
-                    var machine = Host(__0);
-                    if (machine == null || !machine.IsTag("PRINTER_TAG")) return null;
-                    var feed = new Feed { Key = Key(machine) };
-                    foreach (var group in MachineProgressHelper.GetItemsToConsume(__0, __1).GroupBy(x => x))
-                    {
-                        var item = group.Key;
-                        if (MachineProgressHelper.IsRequiredItemCountedInUses(__0, item.identifier))
-                        {
-                            // A partially consumed tool remains in inventory.
-                            feed.Partial = true;
-                            continue;
-                        }
-                        var part = Describe(item);
-                        if (item.IsTag(MaterialCompactorHelper.COMPACTED_TAG))
-                            part.Qty = Math.Min(part.Qty, group.Count());
-                        feed.Inputs.Add(part);
-                    }
-                    return feed;
-                });
-
-            static void Postfix(Feed __state) => Observe("print.start", b =>
-            {
-                if (__state == null) return;
-                string job = PrintJob(__state.Key);
-                if (__state.Partial || __state.Inputs.Count == 0) b.Issue(b.Id("print.partial"), job);
-                if (__state.Inputs.Count != 0)
-                    b.Start(b.Id("print.start"), job, __state.Inputs.ToArray());
-            });
-        }
-
-        // Called once per FinishPrinting, after the game has built the actual
-        // output list, including extra copies. Keep references only until return.
-        [HarmonyPatch(typeof(MachinePrinter), nameof(MachinePrinter.StampPrintMaterials))]
-        static class PrintOutput
-        {
-            static void Postfix(GameItem __0, List<GameItem> __1) => Observe("print.output", b =>
-            {
-                var host = Host(__0);
-                if (host == null || !host.IsTag("PRINTER_TAG")) return;
-                string job = PrintJob(Key(host));
-                if (__1.Count == 0)
-                {
-                    b.Issue(b.Id("print.unmatched"), job);
-                    return;
-                }
-                b.Finish(b.Id("print.finish"), job, Parts(__1));
-            });
-        }
-
-        [HarmonyPatch(typeof(MachinePrinter), nameof(MachinePrinter.CancelPrinting))]
-        static class PrintCancel
-        {
-            static void Postfix(GameItem __0) => Observe("print.cancel", b =>
-            {
-                string job = PrintJob(Key(__0));
-                if (b.Lots.TryGetValue(job, out var lot) && lot.Qty > 0)
-                    b.Use(b.Id("print.cancel"), new Part(job, lot.Type, lot.Qty, 1, A.Wip), A.Loss);
-            });
+            var job = OtherProduction.PowerJob(b, machine) ?? PrinterPower(b, machine, item);
+            return job != null && b.Lots.TryGetValue(job, out var lot) && lot.Account == A.Wip ? job : null;
         }
 
         [HarmonyPatch(typeof(CurrentConverterHelper), nameof(CurrentConverterHelper.Supply))]
@@ -312,7 +304,8 @@ namespace ProbablyAccountant
                 // Supply can succeed using only store power or during a night
                 // simulation without billing. Count only its local deduction.
                 if (!__result || __state <= Cash) return;
-                b.Power(b.Id("converter"), PowerDestination(b, __0), (decimal)__state - Cash);
+                var job = PowerDestination(b, __0);
+                b.Power(b.Id("converter"), job, (decimal)__state - Cash);
             });
         }
 
@@ -391,64 +384,6 @@ namespace ProbablyAccountant
             static void Postfix(GameItem __0, int? __state) => AfterPower(__0, __state);
         }
 
-        [HarmonyPatch(typeof(CraftingRecipe), nameof(CraftingRecipe.Craft))]
-        static class Recipe
-        {
-            sealed class Scope
-            {
-                public Book Owner;
-                public Scope Parent;
-                public Dictionary<GameItem,Part> Before;
-                public List<Part> Spent=new List<Part>();
-            }
-            [ThreadStatic] static Scope active;
-            internal static bool TrackPower(Book b,GameItem battery,Part charge)
-            {
-                if(active?.Owner!=b || !active.Before.ContainsKey(battery)) return false;
-                active.Spent.Add(charge);
-                return true;
-            }
-            static void Prefix(List<GameItem> __0, out Scope __state)
-            {
-                __state = Capture("recipe.start", () => new Scope {
-                    Parent=active, Owner=Main.Current,
-                    Before=__0.Where(x => x != null && GeneralHelper.IsItemOwned(x))
-                        .Distinct().ToDictionary(i => i, Describe)
-                });
-                if(__state!=null) active=__state;
-            }
-            static void Postfix(Scope __state, List<GameItem> __result) => Observe("recipe", b =>
-            {
-                if (__state?.Owner!=b || __result == null || __result.Count == 0) return;
-                var inputs = new List<Part>(__state.Spent);
-                foreach (var pair in __state.Before)
-                {
-                    var part = pair.Value;
-                    part.Qty -= pair.Key.IsTag(MaterialCompactorHelper.COMPACTED_TAG)
-                        ? Math.Max(0,MaterialCompactorHelper.GetCount(pair.Key)) : Math.Max(0, pair.Key.unitCount);
-                    if (part.Qty > 0) inputs.Add(part);
-                }
-                // Unknown recipes may use a custom consumption path. Only count
-                // items actually delivered, never a preview or a returned tool.
-                if (inputs.Count == 0) return;
-                var outputs=Parts(__result);
-                if(outputs.Length==0) return;
-                string job = b.Id("recipe");
-                b.Start(b.Id("recipe.start"), job, inputs.ToArray());
-                __state.Spent.Clear();
-                b.Finish(b.Id("recipe.finish"), job, outputs);
-            });
-            static void Finalizer(Scope __state)
-            {
-                if(__state==null) return;
-                if(active==__state) active=__state.Parent;
-                if(__state.Spent.Count!=0 && Main.Current==__state.Owner)
-                    Observe("recipe.unfinished",b=>{
-                        foreach(var p in __state.Spent) b.Use(b.Id("recipe.unfinished"),p,A.Expense);
-                    });
-            }
-        }
-
         // The wholesale checkout rounds the discounted grand total separately
         // from per-item prices. Use the actual price returned to that checkout
         // and only the items confirmed through OnItemBought within its scope.
@@ -458,13 +393,23 @@ namespace ProbablyAccountant
             static void Prefix()
             {
                 Reset();
-                if (Main.Current != null) wholesale = new List<GameItem>();
+                wholesale = Capture("wholesale.start", () =>
+                    new WholesaleReceipt { Owner = Main.Current, Before = Cash });
             }
             static void Postfix() => Observe("wholesale", b =>
             {
-                if (wholesale == null || wholesale.Count == 0) return;
-                if (wholesalePrice < 0) b.Issue(b.Id("wholesale.price"));
-                else b.Buy(TradeId(b,"wholesale",wholesalePrice), wholesalePrice, Parts(wholesale));
+                var bill = wholesale;
+                if (bill?.Owner != b || bill.Items.Count == 0) return;
+                long paid = (long)bill.Before - Cash;
+                if (paid < 0 || paid > int.MaxValue || (paid == 0 && bill.Price != 0))
+                {
+                    b.Issue(b.Id("wholesale.price"));
+                    return;
+                }
+                // The per-item quotes may round differently from the checkout
+                // total. A conflicting quote stays visible for reconciliation.
+                if (bill.Price != paid) b.Issue(b.Id("wholesale.price"));
+                b.Buy(TradeId(b,"wholesale",(int)paid), paid, bill.Items.ToArray());
             });
             static void Finalizer() => Reset();
         }
@@ -474,7 +419,7 @@ namespace ProbablyAccountant
         {
             static void Postfix(int __result)
             {
-                if (wholesale != null && wholesalePrice < 0) wholesalePrice = __result;
+                if (wholesale != null && wholesale.Price < 0) wholesale.Price = __result;
             }
         }
 
@@ -493,7 +438,14 @@ namespace ProbablyAccountant
         {
             static void Postfix(GameItem __0, int __1) => Observe("buy", b =>
             {
-                if (wholesale != null) wholesale.Add(__0);
+                if (wholesale != null)
+                {
+                    if (wholesale.Owner != b) return;
+                    // Freeze quantities before MoveDealItemToInventory merges
+                    // stacks. An individual child can be reported twice.
+                    foreach (var item in Bundle(__0))
+                        if (wholesale.Seen.Add(item)) wholesale.Items.AddRange(Components(item));
+                }
                 else b.Buy(TradeId(b,"RunStats.OnItemBought",__1), __1, Parts(new[] { __0 }));
             });
         }

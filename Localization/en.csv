@@ -460,3 +460,36 @@ estShort,Estimate
 missingShort,Pending
 estBoth,Est. · Pending
 sourceItem,Original record
+txnCoverage,Opening stock added
+txnTapeCorrection,Starter tape equity
+txnStockReview,Check opening stock
+txnWholesaleCheck,Check wholesale bill
+txnDrink,Drink & keep bottle
+txnDrinkCheck,Check bottle cost
+txnPersonal,Owner use
+txnStashGift,Stash contents
+txnStashCheck,Check stash items
+txnNetworkKit,Wild upgrade gift
+txnNetworkCheck,Check Wild upgrade
+txnLuck,Georgio’s gift
+txnToken,Loan gift token
+txnGuides,Promotion guides
+txnAppraisalKit,Guild welcome kit
+txnMentor,Mentor’s gift
+txnDividend,Goods dividend
+txnSupplier,Supplier sample
+txnStoryCheck,Check story event
+txnResumePrint,Resume print batch
+txnPrint,Print inputs
+txnPrinted,Print complete
+txnPrintLoss,Print cancelled
+txnPrintCheck,Check print costs
+txnRecipe,Recipe inputs
+txnMade,Recipe output
+txnCraftCheck,Check recipe output
+txnWineWater,Fill wine bottle
+txnWineStart,Fermentation
+txnWineFinish,Wine ready
+txnWineCheck,Check bottle cost
+txnWineLoss,Wine discarded
+lotTape,Tape {0}

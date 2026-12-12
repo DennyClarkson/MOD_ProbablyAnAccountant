@@ -46,7 +46,7 @@ namespace ProbablyAccountant
     }
 
     class BarterOffer { internal bool isFreeReward; }
-    class StoreClient
+    partial class StoreClient
     {
         internal bool isBusinessComplete;
         internal BarterOffer barterOffer = new BarterOffer();
@@ -54,21 +54,12 @@ namespace ProbablyAccountant
         internal StoreClient GetClientBlueprint() => this;
     }
 
-    class PlayerStore
+    partial class PlayerStore
     {
         internal static PlayerStore Instance;
         internal StoreClient currentClientInstance = new StoreClient();
         internal int playerCash;
         internal RunStats runStats = new RunStats();
-        internal bool IsPayingRent() => false;
-        internal bool IsPropertyPaid => false;
-        internal bool isPayingMortgage => false;
-        internal int mortgageTotalWeeks => 0;
-        internal int propertyBoughtAt => 0;
-        internal int mortgageDownPaid => 0;
-        internal int mortgageWeekLeft => 0;
-        internal int temporaryRent => 0;
-        internal int rentValue => 0;
         public void AcceptBarter() { }
         public void GetWholesalePrice() { }
         public void StealItem() { }
@@ -76,14 +67,14 @@ namespace ProbablyAccountant
         public void Repo() { }
     }
 
-    class RunStats
+    partial class RunStats
     {
         internal int georgioLent => 0;
         internal int georgioPaidBack => 0;
         internal int storePrice => 0;
         internal int itemsSold { get; set; }
         internal int totalSales { get; set; }
-        internal int stockSpent => 0;
+        internal int stockSpent { get; set; }
         internal int drJacksonSpent => 0;
         public void OnItemBought() { }
         public void OnItemSold() { }
@@ -102,7 +93,7 @@ namespace ProbablyAccountant
         public void OnGeorgioPayback() { }
     }
 
-    class GameInventory
+    partial class GameInventory
     {
         internal GameItem parent;
         internal readonly List<GameItem> childItems = new List<GameItem>();
@@ -122,12 +113,12 @@ namespace ProbablyAccountant
 
     class GameGridInventory : GameInventory { }
 
-    class GameItem
+    partial class GameItem
     {
         internal string identifier;
         internal int uniqueId, unitCount, unitValue, charge, count, progress;
         internal int unitBaseValue => 0;
-        internal object mayStackItemFunc => null;
+        internal object mayStackItemFunc { get; set; }
         internal GameInventory parentInventory;
         internal readonly GameInventory children;
         internal GameItem() { children = new GameInventory { parent = this }; }
@@ -140,15 +131,23 @@ namespace ProbablyAccountant
         internal void Destroy() { MoveTo(null); destroyed = true; }
         protected bool destroyed;
         internal List<GameItem> FindAllChildItems() => children.Contents().ToList();
-        internal bool IsTag(string tag) => tag == PowerHelper.POWER_SOURCE_ITEM_TAG && identifier == "battery";
-        internal int ReadTagInt(string tag) => tag == PowerHelper.POWER_SOURCE_ITEM_ENERGY ? charge : count;
-        internal bool IsGameItemType(string type) => type == TypeHelper.MATERIAL && identifier == "wood";
+        internal readonly Dictionary<string, int> tags = new Dictionary<string, int>();
+        internal bool IsTag(string tag) => tags.ContainsKey(tag) ||
+            tag == PowerHelper.POWER_SOURCE_ITEM_TAG && identifier == "battery";
+        internal int ReadTagInt(string tag) => tags.TryGetValue(tag, out int value) ? value :
+            tag == PowerHelper.POWER_SOURCE_ITEM_ENERGY ? charge : count;
+        internal bool ReadTagBool(string tag) => tags.TryGetValue(tag, out int value) && value != 0;
+        internal string ReadTagString(string tag) => tag == MachineProgressHelper.MACHINE_STATE_TAG && IsTag(tag)
+            ? MachineProgressHelper.STATE_WORKING : "";
+        internal GameSlotInventory batterySlot;
+        internal bool IsGameItemType(string type) => type == TypeHelper.MACHINE ? machine :
+            type == TypeHelper.MATERIAL && identifier == "wood";
         internal int GetComplexeItemValue() => 0;
         internal int GetItemMiscValue(bool a, bool b, bool c, bool d, bool e) => 0;
     }
 
     class GameItemElement : GameItem { public bool IsDestroyed() => destroyed; }
-    class EmporiumEntry
+    partial class EmporiumEntry
     {
         internal static EmporiumEntry Instance;
         internal readonly GameInventory stock = new GameInventory();
@@ -163,22 +162,24 @@ namespace ProbablyAccountant
             var result = stock.Contents().ToList();
             if (!isBurglary) result.AddRange(hidden.Contents());
             if (includeAfterhour) result.AddRange(afterHours.Contents());
+            result.AddRange(vendingMachineElement.Contents());
+            result.AddRange(vendingFountainElement.Contents());
             result.AddRange(aliases);
             return result;
         }
     }
 
-    static class HiddenStashHelper
+    static partial class HiddenStashHelper
     {
         internal static IEnumerable<GameItem> GetParkedItems() => EmporiumEntry.Instance.offsite.Contents();
     }
 
-    static class GeneralHelper
+    static partial class GeneralHelper
     {
         internal const string IMPORTANT_TAG = "important";
         internal static bool IsItemEffectivelyOwned(GameItem item) =>
-            item.parentInventory != null && item.identifier != "foreign";
-        internal static bool IsItemOwned(GameItem item) => IsItemEffectivelyOwned(item);
+            IsItemOwned(item) && (item.parentInventory.parent == null || IsItemEffectivelyOwned(item.parentInventory.parent));
+        internal static bool IsItemOwned(GameItem item) => item.parentInventory != null && item.identifier != "foreign";
     }
 
     class PowerHelper
@@ -212,19 +213,14 @@ namespace ProbablyAccountant
         internal const string MATERIAL = "raw", BASIC_MATERIAL = "basic", REFINED_MATERIAL = "refined",
             MACHINE = "machine", DOCUMENT = "document";
     }
-    static class WaterHelper { internal static int GetContainerPrice(GameItem item) => 0; }
     static class HypertechBatteryHelper { internal static bool IsHypertechBattery(GameItem item) => false; }
     static class StoreService { internal const string POWER_SERVICE = "power"; }
-    static class VendingLease
-    {
-        internal static void NetworkPaid(Book book, int value) => throw new NotSupportedException();
-    }
     class MaterialCompactorHelper
     {
         internal const string COMPACTED_TAG = "pack";
         internal string materialId => null;
         internal static MaterialCompactorHelper KindOfCompacted(GameItem item) => null;
-        internal static int GetCount(GameItem item) => item.unitCount;
+        internal static int GetCount(GameItem item) => Math.Max(1, item.tags.TryGetValue("packed", out int n) ? n : item.unitCount);
         internal static GameInventory GetGrid(GameItem item) => item.children;
         public void AddLooseTo() { }
         public void TryAbsorb() { }
@@ -232,28 +228,33 @@ namespace ProbablyAccountant
     }
     class MachineProgressHelper
     {
+        internal const string MACHINE_STATE_TAG = "working", STATE_WORKING = "active";
         public void ConsumeRequiredAdditionalItems() { }
         internal static List<GameItem> GetItemsToConsume(GameItem item, List<GameItem> items) => items;
-        internal static bool IsRequiredItemCountedInUses(GameItem item, string id) => false;
+        internal static bool IsRequiredItemCountedInUses(GameItem item, string id) => item.IsTag("uses/" + id);
+    }
+    static class UseCountHelper
+    {
+        internal const string USE_COUNT_ITEM_TAG = "supply", CURRENT_USE_COUNT_INT = "uses",
+            USE_COUNT_DESTROY_ON_EMPTY_BOOL = "expendable";
     }
     class ContrabandHelper
     {
         public void DisposeContraband() { }
         internal static List<GameItem> GetSeizedItems(List<GameItem> items) => items;
     }
-    class StartingPerkContent
+    partial class StartingPerkContent
     {
         public void HandleNightEating() { }
         internal static int GetNightEatingKcal(GameItem item) => 0;
     }
     static class StartingPerk { internal static bool IsNightEating() => false; }
-    class MachinePrinter { public void StampPrintMaterials() { } public void CancelPrinting() { } }
-    class CraftingRecipe { public void Craft() { } }
-    class NegociationUIManager { public void OnWholesaleClick() { } }
-    class VendingMachineHelper { public void HandleNight() { } public void TransferCashToPlayer() { } }
+    class MachinePrinter { public void StampPrintMaterials() { } public void FinishPrinting() { } public void CancelPrinting() { } }
+    class CraftingRecipe { public void Craft() { } public void TryCraftInside() { } }
+    partial class NegociationUIManager { public void OnWholesaleClick() { } }
     class ScavHelper { public void ScavengeDumpingGrounds() { } }
-    class HealthData { public void ConsumeImmunivax() { } public void ConsumeNarcotic() { } }
-    class HusbandryHelper { public void CreateButcherCuts() { } public void OnButcher() { } }
+    partial class HealthData { public void ConsumeImmunivax() { } public void ConsumeNarcotic() { } }
+    partial class HusbandryHelper { public void CreateButcherCuts() { } public void OnButcher() { } }
     class MachineAutoButcher { }
     class AquacultureHelper { public void CreateFilletPieces() { } public void OnFillet() { } }
     class HydroponicHelper { public void ContinueGrowing() { } }
@@ -261,5 +262,9 @@ namespace ProbablyAccountant
     class PlantHarvestContext { public GameItem seed { get; set; } }
     class DeconstructorHelper { public void RunNight() { } }
     class RuinedMachineHelper { public void StripNextPart() { } }
-    class MachineHelper { public void OnMachineActioned() { } }
+    class MachineHelper
+    {
+        public void OnMachineActioned() { }
+        internal static GameSlotInventory GetBatterySlot(GameItem item) => item.batterySlot;
+    }
 }

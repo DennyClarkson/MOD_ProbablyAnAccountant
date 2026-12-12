@@ -50,21 +50,101 @@ namespace ProbablyAccountant
                     b.Gift(b.Id(source + ".core"), Economy.Describe(core));
         }
 
+        // These one-time unlock actions offer stock at the back counter.
+        // Supplier cards and the exchange directive are zero-value memoranda.
+        // Vending installations have their own settlement above.
+        static readonly HashSet<string> KitUpgrades = new HashSet<string> {
+            "WINEMAKER", "RETIRED_FARMER", "RETIRED_RANCHER", "RETIRED_CHEMIST", "WATER_TRADER",
+            "RUINED_MACHINE1", "COUNTERFEIT_SPOTTING", "AQUACULTURE", "AQUACULTURE_II", "PLANT_DNA",
+            "GUN_PERMIT_I", "GUN_PERMIT_III", "RETIRED_GUNSMITH", "AMMO_RELOADING"
+        };
+
+        sealed class Kit
+        {
+            // A stack can absorb the offered item and destroy the original
+            // object. Freeze quantities before placement, including children.
+            readonly HashSet<GameItem> seen = new HashSet<GameItem>(Economy.Stock());
+            readonly Dictionary<string, (decimal Owned, decimal Booked)> before;
+            readonly Dictionary<string, decimal> offered = new Dictionary<string, decimal>();
+            internal bool Closed;
+
+            static decimal Booked(Book b, string key) => b.Lots.TryGetValue(key, out var lot) ? lot.Qty : 0;
+
+            internal Kit(Book b)
+            {
+                before = seen.SelectMany(Economy.Components).GroupBy(p => p.Key)
+                    .ToDictionary(g => g.Key, g => (g.Sum(p => p.Qty), Booked(b, g.Key)));
+            }
+
+            internal void Offer(GraphNodeStorage target, GameItem item)
+            {
+                Economy.Observe("network", b =>
+                {
+                    if (target == null || !ReferenceEquals(target, EmporiumEntry.Instance.backInvinvElement)
+                        || item == null || seen.Contains(item) || item.IsTag("BOUGHT_PRICE_TAG")) return;
+                    foreach (var piece in new[] { item }.Concat(item.FindAllChildItems()))
+                    {
+                        if (piece == null || !seen.Add(piece) || piece.IsTag("BOUGHT_PRICE_TAG")) continue;
+                        foreach (var part in Economy.Components(piece))
+                        {
+                            offered.TryGetValue(part.Key, out decimal count);
+                            offered[part.Key] = count + part.Qty;
+                        }
+                    }
+                });
+            }
+
+            internal void Receive(Book b)
+            {
+                if (offered.Count == 0) return;
+                foreach (var group in Economy.Stock().SelectMany(Economy.Components).GroupBy(p => p.Key))
+                {
+                    if (!offered.TryGetValue(group.Key, out decimal limit)) continue;
+                    before.TryGetValue(group.Key, out var previous);
+                    // A pre-existing discrepancy must not hide a nested receipt.
+                    decimal booked = Booked(b, group.Key);
+                    decimal nested = Math.Max(0, booked - previous.Booked);
+                    decimal accounted = Math.Max(previous.Owned + nested, booked);
+                    decimal increase = Math.Min(limit, group.Sum(p => p.Qty) - accounted);
+                    if (increase <= 0) continue;
+                    var part = group.First();
+                    part.Qty = increase;
+                    b.Gift(b.Id("network.grant"), part);
+                }
+            }
+        }
+
+        [HarmonyPatch(typeof(GraphUtils), nameof(GraphUtils.EmporiumTryAdd),
+            new[] { typeof(GraphNodeStorage), typeof(GameItem) })]
+        static class CounterOffer
+        {
+            static void Prefix(GraphNodeStorage __0, GameItem __1)
+            {
+                var kit = active?.Kit;
+                if (kit == null || kit.Closed || active.Invalid || active.Owner != Main.Current) return;
+                kit.Offer(__0, __1);
+            }
+        }
+
         // Scope the stats callback to the actual purchase. New-game perks and
         // other callers of Unlock do not pay for a Wild purchase.
         sealed class Purchase
         {
             internal Purchase Parent;
+            internal Book Owner;
+            internal decimal Posted;
             internal int Before;
             internal int? Paid;
-            internal bool Invalid, Matched, Device;
+            internal bool Invalid, Device;
+            internal NetworkUpgrade Upgrade;
+            internal Kit Kit;
             internal Delivery Delivery;
         }
         static Purchase active;
         static Purchase Begin()
         {
             var scope = Economy.Capture("network.start", () =>
-                new Purchase { Parent = active, Before = Economy.Cash });
+                new Purchase { Parent = active, Owner = Main.Current, Posted = Main.Current.Cash, Before = Economy.Cash });
             if (scope != null) active = scope;
             return scope;
         }
@@ -80,7 +160,7 @@ namespace ProbablyAccountant
                 if (value != 0) b.Issue(b.Id("network.unmatched"));
                 return;
             }
-            if (active.Paid.HasValue || value < 0 || active.Before - (decimal)Economy.Cash != value)
+            if (active.Owner != b || active.Paid.HasValue || value < 0 || active.Before - (decimal)Economy.Cash != value)
                 active.Invalid = true;
             active.Paid = value;
         }
@@ -91,31 +171,50 @@ namespace ProbablyAccountant
             static void Prefix(NetworkUpgrade __instance)
             {
                 var scope = active;
-                if (scope == null || !scope.Paid.HasValue || scope.Matched) return;
+                if (scope == null || !scope.Paid.HasValue || scope.Invalid || scope.Owner != Main.Current) return;
+                if (scope.Upgrade != null) { scope.Invalid = true; return; }
                 Economy.Observe("network.identify", b =>
                 {
                     var id = __instance.id;
                     if (string.IsNullOrEmpty(id) || !PlayerStore.Instance.networkUpgrade.TryGetValue(id, out var upgrade)
                         || !ReferenceEquals(upgrade, __instance)) return;
-                    scope.Matched = true;
+                    scope.Upgrade = upgrade;
+                    if (KitUpgrades.Contains(id))
+                    {
+                        if (upgrade.IsUnlocked()) scope.Invalid = true;
+                        else scope.Kit = new Kit(b);
+                        return;
+                    }
                     if (id != "VENDING_MACHINE" && id != "VENDING_FOUNTAIN") return;
                     scope.Device = true;
                     scope.Delivery = Snapshot(id == "VENDING_MACHINE" ? Machine : Fountain);
                 });
             }
+
+            static void Postfix(NetworkUpgrade __instance)
+            {
+                if (active?.Kit != null && ReferenceEquals(active.Upgrade, __instance)) active.Kit.Closed = true;
+            }
         }
 
         static void Complete(Purchase scope)
         {
+            if (scope == null || scope != active) return;
             Leave(scope);
-            if (scope == null || !scope.Paid.HasValue) return;
+            if (!scope.Paid.HasValue || scope.Owner != Main.Current) return;
             Economy.Observe("network", b =>
             {
                 int cash = scope.Paid.Value;
-                if (scope.Invalid || !scope.Matched || (scope.Device && scope.Delivery == null))
+                if (scope.Invalid || scope.Upgrade == null || (scope.Device && scope.Delivery == null)
+                    || scope.Before - (decimal)Economy.Cash != cash || b.Cash != scope.Posted
+                    || (scope.Kit != null && (!scope.Kit.Closed || !scope.Upgrade.IsUnlocked())))
                     b.Issue(b.Id("network.mismatch"));
                 else if (scope.Device) Receive(b, scope.Delivery, cash, "network.device");
-                else if (cash > 0) b.Post(b.Id("network"), A.Expense, A.Cash, cash, Flow.Operating);
+                else
+                {
+                    if (cash > 0) b.Post(b.Id("network"), A.Expense, A.Cash, cash, Flow.Operating);
+                    scope.Kit?.Receive(b);
+                }
             });
         }
 

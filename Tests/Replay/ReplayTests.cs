@@ -116,12 +116,22 @@ namespace ProbablyAccountant
             Check(caughtUp["ledger"] == later["ledger"] && past["ledger"] == later["ledger"] &&
                 caughtUp["ledger_limit"] == past["ledger_limit"], "first failure day moved");
             ModHelper.Files[block.Key] = block.Value;
-            var damaged = new Data(caughtUp) { ["ledger_limit"] = caughtUp["ledger_limit"] + "x" };
-            Load(6, damaged);
-            var locked = Night();
-            Check(Mod.Blocked && locked["ledger_limit"] == damaged["ledger_limit"], "corrupt limit was relaxed");
-            Load(7, locked);
-            Check(Mod.Blocked && B.Balance(A.Sales) == 0, "unreadable recovery limit revived a branch");
+            var mark = caughtUp["ledger_limit"];
+            foreach (var broken in new[] { mark + "x", "!" + mark.Substring(1) })
+            {
+                Load(6, new Data(caughtUp) { ["ledger_limit"] = broken });
+                Check(Mod.Blocked && !B.IsClosed(5) && !B.Journal.Any(e => e.Id == "sale"),
+                    "corrupt recovery limit revived a branch at catch-up");
+                var locked = Night();
+                Check(Mod.Blocked && locked["ledger"] == later["ledger"] && locked["ledger_limit"] == broken,
+                    "corrupt limit or original pointer changed on save");
+                Load(7, locked);
+                Check(Mod.Blocked && B.Balance(A.Sales) == 0 && !B.Journal.Any(e => e.Id == "sale"),
+                    "unreadable recovery limit revived a branch after catch-up");
+            }
+            Load(6, new Data(later) { ["ledger_limit"] = Storage.RecoveryMark("other", 5) });
+            Check(!Mod.Blocked && B.Balance(A.Sales) == -57 && !Save().ContainsKey("ledger_limit"),
+                "another token's valid limit blocked an independent checkpoint");
             foreach (var data in new[] { caughtUp, past })
             {
                 Load(data == caughtUp ? 6 : 7, data);

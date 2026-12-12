@@ -257,6 +257,45 @@ namespace ProbablyAccountant
             int end=e.Id.IndexOfAny(new[]{'#','/'});
             switch(end<0?e.Id:e.Id.Substring(0,end))
             {
+                case "stock.coverage": return T("txnCoverage");
+                case "stock.correction": return T("txnTapeCorrection");
+                case "stock.review": return T("txnStockReview");
+                case "wholesale.price": return T("txnWholesaleCheck");
+                case "personal.drink": return T("txnDrink");
+                case "personal.drink.unmatched": return T("txnDrinkCheck");
+                case "personal.use":
+                case "personal": return T("txnPersonal");
+                case "stash.gift": return T("txnStashGift");
+                case "stash.unmatched": return T("txnStashCheck");
+                case "network.grant": return T("txnNetworkKit");
+                case "network.mismatch":
+                case "network.unmatched": return T("txnNetworkCheck");
+                case "story.georgio.luck.grant": return T("txnLuck");
+                case "story.georgio.loan.grant": return T("txnToken");
+                case "story.appraisal.promotion.grant": return T("txnGuides");
+                case "story.appraisal.join.grant": return T("txnAppraisalKit");
+                case "story.mentor.grant": return T("txnMentor");
+                case "story.shareholder.grant": return T("txnDividend");
+                case "story.supplier.grant": return T("txnSupplier");
+                case "story.georgio.luck.mismatch":
+                case "story.georgio.loan.mismatch":
+                case "story.appraisal.promotion.mismatch":
+                case "story.mentor.mismatch":
+                case "story.shareholder.mismatch":
+                case "story.supplier.mismatch": return T("txnStoryCheck");
+                case "print.resume": return T("txnResumePrint");
+                case "print.start": return T("txnPrint");
+                case "print.finish": return T("txnPrinted");
+                case "print.cancel": return T("txnPrintLoss");
+                case "print.unmatched": return T("txnPrintCheck");
+                case "recipe.start": return T("txnRecipe");
+                case "recipe.finish": return T("txnMade");
+                case "recipe.unfinished": return T("txnCraftCheck");
+                case "wine.water": return T("txnWineWater");
+                case "wine.start": return T("txnWineStart");
+                case "wine.finish": return T("txnWineFinish");
+                case "wine.check": return T("txnWineCheck");
+                case "wine.discard": return T("txnWineLoss");
                 case "power.batch": return T("txnBatchPower");
                 case "barter.reward": return T("txnRewardChoice");
                 case "story.eleanor.food": return T("txnMeals");

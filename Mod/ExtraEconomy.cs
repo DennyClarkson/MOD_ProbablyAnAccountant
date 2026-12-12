@@ -112,7 +112,9 @@ namespace ProbablyAccountant
         {
             internal GameItem Item;
             internal Part Part;
-            internal bool Personal;
+            internal Book Owner;
+            internal Drink Drink;
+            internal bool Personal, Nested;
         }
         static ActionItem activated;
 
@@ -174,12 +176,22 @@ namespace ProbablyAccountant
             static void Prefix(GameItem __instance, out ActionItem __state)
             {
                 __state = null;
-                if (activated == null)
-                    activated = __state = Economy.Capture("personal.start", () => Snapshot(__instance));
+                if (activated != null) { activated.Nested = true; return; }
+                activated = __state = Economy.Capture("personal.start", () =>
+                {
+                    var action = Snapshot(__instance);
+                    if (action == null) return null;
+                    action.Owner = Main.Current;
+                    action.Drink = Drink.Before(__instance);
+                    return action;
+                });
             }
             static void Postfix(ActionItem __state) => Economy.Observe("personal.use", b =>
             {
-                if (__state?.Personal == true && Gone(__state))
+                if (__state?.Personal != true || __state.Nested || __state.Owner != b) return;
+                if (__state.Drink != null)
+                    __state.Drink.Settle(b, __state.Item, __state.Part);
+                else if (Gone(__state))
                     b.Use(b.Id("personal.use"), __state.Part, A.Draw);
             });
             static void Finalizer(ActionItem __state)
@@ -189,7 +201,15 @@ namespace ProbablyAccountant
         }
 
         [HarmonyPatch(typeof(HealthData), nameof(HealthData.ConsumeAlcohol))]
-        static class Alcohol { static void Postfix() { if (activated != null) activated.Personal = true; } }
+        static class Alcohol
+        {
+            static void Postfix(HealthData __instance, int __0)
+            {
+                if (activated == null) return;
+                activated.Personal = true;
+                activated.Drink?.Consumed(__instance, __0);
+            }
+        }
 
         [HarmonyPatch(typeof(HealthData), nameof(HealthData.ConsumeNicotine))]
         static class Nicotine { static void Postfix() { if (activated != null) activated.Personal = true; } }
@@ -243,11 +263,18 @@ namespace ProbablyAccountant
         static ActionItem Material(GameItem item) =>
             Economy.Capture("upgrade.start", () => Snapshot(item));
 
-        static void Capitalize(GameItem machine, ActionItem input) => Economy.Observe("upgrade", b =>
+        static void Capitalize(GameItem target, ActionItem input, bool vendingCore = false) => Economy.Observe("upgrade", b =>
         {
             // Tinkerer can retain the material. A successful button press
             // without an actual consumption is not an additional asset cost.
             if (!Gone(input)) return;
+            // Both vending upgrades receive the core. Only its host carries the equipment cost.
+            var machine = vendingCore ? Economy.Host(target) : target;
+            if (machine == null || (vendingCore && target.identifier != machine.identifier + "_core"))
+            {
+                b.Issue(b.Id("upgrade.unmatched"), target == null ? "" : Economy.Key(target));
+                return;
+            }
             var key = Economy.Key(machine);
             if (GeneralHelper.IsItemEffectivelyOwned(machine) && b.Lots.TryGetValue(key, out var asset)
                 && asset.Account == A.Equipment && asset.Qty == 1 && input.Part.Key != key)
@@ -308,14 +335,14 @@ namespace ProbablyAccountant
         static class VendingMachineHelperUpgradeCapacity
         {
             static void Prefix(GameItem __1, out ActionItem __state) => __state = Material(__1);
-            static void Postfix(GameItem __0, ActionItem __state) => Capitalize(__0, __state);
+            static void Postfix(GameItem __0, ActionItem __state) => Capitalize(__0, __state, vendingCore: true);
         }
 
         [HarmonyPatch(typeof(VendingMachineHelper), nameof(VendingMachineHelper.UpgradeAttractiveness))]
         static class VendingMachineHelperUpgradeAttractiveness
         {
             static void Prefix(GameItem __1, out ActionItem __state) => __state = Material(__1);
-            static void Postfix(GameItem __0, ActionItem __state) => Capitalize(__0, __state);
+            static void Postfix(GameItem __0, ActionItem __state) => Capitalize(__0, __state, vendingCore: true);
         }
 
         [HarmonyPatch(typeof(WaterTankHelper), nameof(WaterTankHelper.Upgrade))]

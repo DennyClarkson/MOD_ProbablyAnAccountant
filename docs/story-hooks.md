@@ -2,9 +2,11 @@
 
 **包含剧透。** 依据 Windows 构建 27316719（1.0.1.5）的 `Assembly-CSharp.dll`。下列路线已接入并静态核对，尚无逐线实机验证记录。金额示例取自该构建，入账以实际变动为准。分类见[会计政策](accounting.md)，现有证据和复测方法见[运行验证](runtime.md)。
 
+新增交付点见[导师、乔治奥、晋级、分红与供应商](story.md)。这些回调只认实际到手的物品。
+
 ## 结算观察点
 
-[Story.cs](../Mod/Story.cs) 仅在 `ModHelper.GetGameVersion()` 返回 `1.0.1.5` 时启用。通过 [ModReflect](https://github.com/dragonpan2/probably-stolen-modding/blob/main/ModdingGuide.zh-CN.md#反射) 按类型、方法、参数表查找 30 个目标。找不到的目标记录 `CSA skipped` 后跳过。适配器只观察具体结算回调，没有全局拦截 `ModCash`、`PayMoney` 或直接写入 `playerCash` 的操作。部分对话回调名由编译器生成，换版后需重新核对。柜台和易物界面的补丁另在 [Economy.cs](../Mod/Economy.cs)，不计入上述目标数。
+[Story.cs](../Mod/Story.cs) 仅在 `ModHelper.GetGameVersion()` 返回 `1.0.1.5` 时启用。通过 [ModReflect](https://github.com/dragonpan2/probably-stolen-modding/blob/main/ModdingGuide.zh-CN.md#反射) 按类型、方法、参数表查找 41 个目标。找不到的目标记录 `CSA skipped` 后跳过。适配器只观察具体结算回调，没有全局拦截 `ModCash`、`PayMoney` 或直接写入 `playerCash` 的操作。部分对话回调名由编译器生成，换版后需重新核对。柜台和易物界面的补丁另在 [Economy.cs](../Mod/Economy.cs)，不计入上述目标数。
 
 | 路线 | 结算方法或对话回调所属函数 | 会计处理 |
 | --- | --- | --- |
@@ -12,7 +14,7 @@
 | Eleanor 实物 | `OnItemSold`、`CreateEleanorUncle`、`AddEleanorCrateTrap`、`Eleanor9` | 零价食物援助按账面成本列提款。收走物资箱列损失。告别时实际收到的自动补充香水按零成本登记。 |
 | 免费自选奖励 | `EleanorWarned`、`CreateLouGift`、`SerpicoStoryline.CreateConclusion` → `PlayerStore.AcceptBarter` | 只在确认领取并实际取得物品后登记零成本赠品。翻页、预览和拒绝不记。 |
 | Georgio 与 Serpico | `CreateGeorgioAssistance`、`PayGeorgioForFood` | 夜间协助费按实付列当期服务费用。代为送餐视作店主援助，列提款。已经送餐、现金不足的跳过路径不扣款。 |
-| 鉴定行会 | `CreateStoryAppraisalBoard`、`CreateStoryAppraisalBoard2`、`CreatePromotionOffer` | 两次入会机会及晋级分别按实际扣款列费用。指引手册、放大镜和证书仅按实际新增自有数量记录附赠。 |
+| 鉴定行会 | `CreateStoryAppraisalBoard`、`CreateStoryAppraisalBoard2`、`CreatePromotionOffer` | 两次入会机会及晋级分别按实际扣款列费用。指引手册、放大镜及晋级赠书只按新增自有数量记录。未购买、零价值的重要证书按备忘排除。 |
 | 举报与安保 | `OnCustomerReported`、`CreateStolenReportReward`、`SecurityDialogInspectionFine` 的两条付款路径、`GraftFineDialogue` 的两条路径 | 错报罚款、检查罚款和安保追缴列费用。举报赃物获得的奖励列其他损益。错报计数增加并不保证扣钱，拒付或逮捕结局不自动记罚款。 |
 | Lou | `CreateRevealDialogue`、`CreateLouDemandCollect`、`CreateOperativeIntro` | 按当次实际支付额记损失，允许部分付款。初次会面的一次性实收列其他损益。普通任务奖励仍由已有 `PayReward` 处理。 |
 | Lou 实物 | `GiveLocker`、`CollectLocker`、`RemoveTransmitters` | 新增交接箱和发信器按赠品登记。收走箱子及其自有内容物、收回发信器时按实际减少的账面成本出库，归入剧情损失。归还后仍在自有库存中的物品不重复扣减。 |

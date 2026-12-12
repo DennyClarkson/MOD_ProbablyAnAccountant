@@ -46,11 +46,19 @@ namespace ProbablyAccountant
         {
             Console.WriteLine("OFFLINE synthetic callbacks only. Game signatures, patch installation and timing untested.");
             Inventory();
+            StockUpgrades();
+            WholesaleAndValues();
             Trades();
             StoryActions();
             int story = checks;
             Production();
-            Console.WriteLine($"PASS offline adapters, {story} inventory/story/trade + {checks-story} production = {checks} checks.");
+            CraftingReplay();
+            FermentationReplay();
+            int production = checks - story;
+            VendingAndLease();
+            int vending = checks - story - production;
+            ConsumptionReplay();
+            Console.WriteLine($"PASS offline adapters, {story} inventory/story/trade + {production} production + {vending} vending/lease + {checks-story-production-vending} consumption/stash = {checks} checks.");
         }
     }
 

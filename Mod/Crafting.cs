@@ -1,0 +1,390 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+
+namespace ProbablyAccountant
+{
+    internal static partial class Economy
+    {
+        static bool Held(GameItem item) => item?.parentInventory != null
+            && GeneralHelper.IsItemEffectivelyOwned(item) && !(item is GameItemElement e && e.IsDestroyed());
+        static bool Destroyed(GameItem item) => item.parentInventory == null
+            && item is GameItemElement e && e.IsDestroyed();
+
+        // Never share a printer's WIP or power draws with a second machine.
+        static string PrinterJob(GameItem printer) =>
+            Held(printer) && printer.uniqueId > 0 && printer.IsTag("PRINTER_TAG")
+                && Key(printer).StartsWith("item/", StringComparison.Ordinal) ? PrintJob(Key(printer)) : null;
+
+        static string PrinterPower(Book b, GameItem printer, GameItem source)
+        {
+            var job = PrinterJob(printer);
+            if (job == null || !Held(source) || MachineHelper.GetBatterySlot(printer)?.childItem != source)
+                return null;
+            // Installation mid-print: the first observed draw belongs to this
+            // job, but no amount is known for the feed or the earlier draws.
+            if (!b.Lots.ContainsKey(job)
+                && printer.ReadTagString(MachineProgressHelper.MACHINE_STATE_TAG) == MachineProgressHelper.STATE_WORKING)
+                b.CraftStart(b.Id("print.resume"), job, Array.Empty<Part>(), Array.Empty<UseShare>(), true);
+            return job;
+        }
+
+        static void ClearPrint(Book b, string job, A destination)
+        {
+            if (job != null && b.Lots.TryGetValue(job, out var lot) && lot.Account == A.Wip)
+                b.Use(b.Id(destination == A.Loss ? "print.cancel" : "print.unmatched"),
+                    new Part(job, lot.Type, lot.Qty, 1, A.Wip), destination);
+        }
+
+        // A compacted pack retains its last count tag after Destroy, and a
+        // whole pack used as an ingredient can be destroyed with many units.
+        sealed class Ingredient
+        {
+            internal readonly Part Stock;
+            readonly GameInventory origin;
+            readonly bool packed;
+            readonly int stored;
+            internal decimal Metered;
+            internal Ingredient(GameItem item)
+            {
+                Stock = Describe(item);
+                origin = item.parentInventory;
+                packed = item.IsTag(MaterialCompactorHelper.COMPACTED_TAG);
+                stored = Charge(item);
+            }
+
+            internal bool Collect(GameItem item, List<Part> inputs)
+            {
+                if (Destroyed(item))
+                {
+                    inputs.Add(Stock);
+                    // A destroyed battery takes its remaining energy with it.
+                    // Actual draws already have their own meter observations.
+                    if (stored > Metered)
+                        inputs.Add(new Part("power/" + Stock.Key, Stock.Type, stored - Metered, 1, A.Energy));
+                    return true;
+                }
+                if (item.parentInventory != origin || !Held(item) || Key(item) != Stock.Key
+                    || packed != item.IsTag(MaterialCompactorHelper.COMPACTED_TAG)) return false;
+                decimal left = packed ? MaterialCompactorHelper.GetCount(item) : item.unitCount;
+                if (left <= 0 || left >= Stock.Qty) return false;
+                inputs.Add(new Part(Stock.Key, Stock.Type, Stock.Qty - left, Stock.Weight, Stock.Account));
+                return true;
+            }
+        }
+
+        // The use counter is a measure of consumable stock, never a method
+        // of depreciating a machine or a reusable tool with a residual shell.
+        sealed class Supply
+        {
+            readonly Part stock;
+            readonly Dictionary<GameItem, (int Uses, GameInventory Origin)> before;
+            readonly int available;
+
+            internal Supply(GameItem[] pool, IEnumerable<GameItem> selected)
+            {
+                if (pool.Length == 0 || pool.Any(i => !Held(i) || Quantity(i) != 1
+                    || !i.IsTag(UseCountHelper.USE_COUNT_ITEM_TAG) || !i.IsTag(UseCountHelper.CURRENT_USE_COUNT_INT)
+                    || !i.ReadTagBool(UseCountHelper.USE_COUNT_DESTROY_ON_EMPTY_BOOL)
+                    || Remaining(i) <= 0 || i.IsGameItemType(TypeHelper.MACHINE))) return;
+                before = selected.ToDictionary(i => i, i => (Remaining(i), i.parentInventory));
+                if (before.Keys.Any(i => !pool.Contains(i))) return;
+                stock = Describe(pool[0]);
+                stock.Qty = pool.Length;
+                available = pool.Sum(Remaining);
+            }
+
+            static int Remaining(GameItem item) => item.ReadTagInt(UseCountHelper.CURRENT_USE_COUNT_INT);
+
+            internal UseShare Read()
+            {
+                if (stock == null) return null;
+                int used = 0, exhausted = 0;
+                foreach (var pair in before)
+                {
+                    var item = pair.Key;
+                    int left = Remaining(item);
+                    if (left < 0 || left > pair.Value.Uses || !item.IsTag(UseCountHelper.CURRENT_USE_COUNT_INT))
+                        return null;
+                    if (left == 0 && Destroyed(item)) exhausted++;
+                    else if (left == 0 || item.parentInventory != pair.Value.Origin || !Held(item)
+                        || Key(item) != stock.Key) return null;
+                    used += pair.Value.Uses - left;
+                }
+                return used == 0 ? null : new UseShare(stock, available, used, exhausted);
+            }
+        }
+
+        sealed class Feed
+        {
+            internal readonly Book Owner = Main.Current;
+            internal readonly int Position = Main.Current.Journal.Count;
+            internal readonly Dictionary<GameItem, Ingredient> Before = new Dictionary<GameItem, Ingredient>();
+            internal readonly List<Supply> Supplies = new List<Supply>();
+            internal GameItem Printer;
+            internal string Job;
+            internal bool Partial, Settled;
+        }
+
+        [HarmonyPatch(typeof(MachineProgressHelper), nameof(MachineProgressHelper.ConsumeRequiredAdditionalItems))]
+        static class PrintStart
+        {
+            static void Prefix(GameItem __0, List<GameItem> __1, out Feed __state) =>
+                __state = Capture("print.feed", () =>
+                {
+                    var printer = Host(__0);
+                    var job = PrinterJob(printer);
+                    if (job == null) return null;
+                    var feed = new Feed { Printer = printer, Job = job };
+                    var counted = new List<GameItem>();
+                    foreach (var item in MachineProgressHelper.GetItemsToConsume(__0, __1).Distinct())
+                    {
+                        if (!Held(item) || item.IsGameItemType(TypeHelper.MACHINE)) feed.Partial = true;
+                        else if (MachineProgressHelper.IsRequiredItemCountedInUses(__0, item.identifier))
+                            counted.Add(item);
+                        else feed.Before.Add(item, new Ingredient(item));
+                    }
+                    // Query wider stock only for a pooled consumable. Selected
+                    // references alone can omit other units of the same supply.
+                    ILookup<string, GameItem> pools = null;
+                    foreach (var group in counted.GroupBy(Key))
+                    {
+                        var pool = group.ToArray();
+                        if (group.Key.StartsWith("pool/", StringComparison.Ordinal))
+                        {
+                            if (pools == null) pools = Stock().ToLookup(Key);
+                            pool = pools[group.Key].ToArray();
+                        }
+                        feed.Supplies.Add(new Supply(pool, group));
+                    }
+                    return feed;
+                });
+
+            static void Postfix(Feed __state) => RecordFeed(__state, true);
+            static void Finalizer(Feed __state)
+            {
+                if (__state != null && !__state.Settled) RecordFeed(__state, false);
+            }
+
+            static void RecordFeed(Feed feed, bool completed) => Observe("print.start", b =>
+            {
+                if (feed?.Owner != b || feed.Settled) return;
+                feed.Settled = true;
+                string job = feed.Job;
+                if (PrinterJob(feed.Printer) != job || b.Journal.Count != feed.Position)
+                {
+                    b.Issue(b.Id("print.unmatched"), job);
+                    return;
+                }
+                var collected = new List<Part>();
+                foreach (var pair in feed.Before)
+                    if (!pair.Value.Collect(pair.Key, collected)) feed.Partial = true;
+                var inputs = collected.ToArray();
+                var shares = feed.Supplies.Select(s => s.Read()).Where(s => s != null).ToArray();
+                bool empty = inputs.Length + shares.Length == 0;
+                if (!completed)
+                {
+                    if (empty) return;
+                    string interrupted = b.Id("print.aborted");
+                    b.CraftStart(b.Id("print.start"), interrupted, inputs, shares, true);
+                    ClearPrint(b, interrupted, A.Suspense);
+                    return;
+                }
+                if (empty && b.Lots.ContainsKey(job))
+                {
+                    b.Issue(b.Id("print.unmatched"), job);
+                    return;
+                }
+                bool partial = feed.Partial || shares.Length != feed.Supplies.Count || empty;
+                // A fresh feed cannot belong to a previous unfinished batch.
+                ClearPrint(b, job, A.Suspense);
+                b.CraftStart(b.Id("print.start"), job, inputs, shares, partial);
+            });
+        }
+
+        // Both gameside factories give us the products before placement.
+        // Check the same objects after transfer, including overflow and quality
+        // adjustments. Never allocate the whole batch to just the survivors.
+        sealed class Products
+        {
+            readonly Dictionary<GameItem, decimal> expected;
+            internal Products(List<GameItem> items, HashSet<GameItem> existing = null)
+            {
+                if (items == null || items.Any(i => i == null)) return;
+                expected = items.Where(i => existing?.Contains(i) != true).SelectMany(Bundle)
+                    .Distinct().Where(i => existing?.Contains(i) != true).ToDictionary(i => i, Quantity);
+            }
+            internal Part[] Delivered(Book b)
+            {
+                if (expected == null || expected.Count == 0 || expected.Any(p => !Held(p.Key) || p.Key.unitCount <= 0
+                    || Quantity(p.Key) != p.Value
+                    || Key(p.Key).StartsWith("item/", StringComparison.Ordinal) && b.Lots.ContainsKey(Key(p.Key))))
+                    return null;
+                return expected.Keys.SelectMany(Components).ToArray();
+            }
+        }
+
+        sealed class PrintRun
+        {
+            internal readonly Book Owner = Main.Current;
+            internal PrintRun Parent;
+            internal string Job;
+            internal GameItem Printer;
+            internal Products Products;
+            internal bool Settled;
+        }
+        [ThreadStatic] static PrintRun printing;
+
+        [HarmonyPatch(typeof(MachinePrinter), nameof(MachinePrinter.FinishPrinting))]
+        static class PrintDelivery
+        {
+            static void Prefix(GameItem __0, out PrintRun __state)
+            {
+                __state = Capture("print.delivery", () => new PrintRun {
+                    Printer = __0, Job = PrinterJob(__0), Parent = printing
+                });
+                if (__state != null) printing = __state;
+            }
+            static void Postfix(PrintRun __state) => Observe("print.delivery", b =>
+            {
+                if (__state?.Owner != b || __state.Settled || __state.Job == null) return;
+                __state.Settled = true;
+                string job = __state.Job;
+                var outputs = __state.Products?.Delivered(b);
+                if (outputs == null || PrinterJob(__state.Printer) != job)
+                {
+                    ClearPrint(b, job, A.Suspense);
+                    b.Issue(b.Id("print.unmatched"), job);
+                    return;
+                }
+                b.Finish(b.Id("print.finish"), job, outputs);
+            });
+            static void Finalizer(PrintRun __state)
+            {
+                if (__state == null || printing != __state) return;
+                printing = __state.Parent;
+                if (!__state.Settled && __state.Owner == Main.Current && __state.Job != null)
+                    Observe("print.unmatched", b => b.Issue(b.Id("print.unmatched"), __state.Job));
+            }
+        }
+
+        [HarmonyPatch(typeof(MachinePrinter), nameof(MachinePrinter.StampPrintMaterials))]
+        static class PrintOutput
+        {
+            static void Postfix(GameItem __0, List<GameItem> __1) => Observe("print.output", b =>
+            {
+                if (printing?.Owner == b && printing.Printer == Host(__0) && !printing.Settled)
+                    printing.Products = new Products(__1);
+            });
+        }
+
+        [HarmonyPatch(typeof(MachinePrinter), nameof(MachinePrinter.CancelPrinting))]
+        static class PrintCancel
+        {
+            static void Postfix(GameItem __0) => Observe("print.cancel", b =>
+                ClearPrint(b, PrinterJob(__0), A.Loss));
+        }
+
+        sealed class Craft
+        {
+            internal readonly Book Owner = Main.Current;
+            internal readonly int Position = Main.Current.Journal.Count;
+            internal Craft Parent;
+            internal HashSet<GameItem> Existing;
+            internal Dictionary<GameItem, Ingredient> Before;
+            internal readonly List<Part> Spent = new List<Part>();
+            internal Products Products;
+            internal bool Settled;
+        }
+
+        static void SettleRecipe(Craft s, bool completed) => Observe("recipe", b =>
+        {
+            if (s?.Owner != b || s.Settled) return;
+            s.Settled = true;
+            bool unchanged = s.Position == b.Journal.Count;
+            var materials = new List<Part>();
+            foreach (var pair in s.Before) pair.Value.Collect(pair.Key, materials);
+            var outputs = completed && unchanged ? s.Products?.Delivered(b) : null;
+            if (outputs == null)
+            {
+                // Failed placement or interrupted craft. Known draws have no
+                // product to absorb them. Never charge a second observer's use.
+                foreach (var power in s.Spent) b.Use(b.Id("recipe.unfinished"), power, A.Expense);
+                if (unchanged)
+                    foreach (var part in materials) b.Use(b.Id("recipe.unfinished"), part, A.Suspense);
+                if (materials.Count != 0 || s.Spent.Count != 0) b.Issue(b.Id("recipe.unfinished"));
+                return;
+            }
+            string job = b.Id("recipe");
+            materials.AddRange(s.Spent);
+            if (materials.Count != 0) b.Start(b.Id("recipe.start"), job, materials.ToArray());
+            // Without an observed input only the outer delivery proves a real
+            // receipt. A direct call returning a preview must not create stock.
+            else if (delivery?.Recipe != s) return;
+            b.Finish(b.Id("recipe.finish"), job, outputs);
+        });
+
+        sealed class Delivery
+        {
+            internal Delivery Parent;
+            internal Craft Recipe;
+        }
+        [ThreadStatic] static Delivery delivery;
+
+        [HarmonyPatch(typeof(CraftingRecipe), nameof(CraftingRecipe.TryCraftInside))]
+        static class RecipeDelivery
+        {
+            static void Prefix(out Delivery __state)
+            {
+                __state = Main.Current == null ? null : new Delivery { Parent = delivery };
+                if (__state != null) delivery = __state;
+            }
+            // The outer result contains *unplaced* items, not the products.
+            static void Postfix(Delivery __state, List<GameItem> __result) =>
+                SettleRecipe(__state?.Recipe, __result?.Count == 0);
+            static void Finalizer(Delivery __state)
+            {
+                if (__state == null || delivery != __state) return;
+                delivery = __state.Parent;
+                SettleRecipe(__state.Recipe, false);
+            }
+        }
+
+        [HarmonyPatch(typeof(CraftingRecipe), nameof(CraftingRecipe.Craft))]
+        static class Recipe
+        {
+            [ThreadStatic] static Craft active;
+            internal static bool TrackPower(Book b, GameItem battery, Part charge)
+            {
+                if (active?.Owner != b || active.Settled || !active.Before.TryGetValue(battery, out var source))
+                    return false;
+                source.Metered += charge.Qty;
+                active.Spent.Add(charge);
+                return true;
+            }
+            static void Prefix(List<GameItem> __0, out Craft __state)
+            {
+                __state = Capture("recipe.start", () => new Craft {
+                    Parent = active, Existing = new HashSet<GameItem>(__0),
+                    Before = __0.Where(Held).Distinct().ToDictionary(i => i, i => new Ingredient(i))
+                });
+                if (__state == null) return;
+                active = __state;
+                if (delivery != null && delivery.Recipe == null) delivery.Recipe = __state;
+            }
+            static void Postfix(Craft __state, List<GameItem> __result) => Observe("recipe.output", b =>
+            {
+                if (__state?.Owner != b || __state.Settled) return;
+                __state.Products = new Products(__result, __state.Existing);
+                if (delivery?.Recipe != __state) SettleRecipe(__state, true);
+            });
+            static void Finalizer(Craft __state)
+            {
+                if (__state == null || active != __state) return;
+                active = __state.Parent;
+                if (__state.Products == null || delivery?.Recipe != __state) SettleRecipe(__state, false);
+            }
+        }
+    }
+}

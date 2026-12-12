@@ -170,21 +170,7 @@ namespace ProbablyAccountant
                 d.Pair(A.Cost,l.Account,cost-reserve,Flow.None,key);
             });
         public void Start(string id,string job,params Part[] inputs) =>
-            Record(id,Kind.Start,job+" ← "+Detail(inputs),d=>{
-                decimal cost=0;
-                foreach(var p in inputs)
-                {
-                    if(p.Key==job) throw new ArgumentException("Batch cannot consume itself");
-                    cost+=d.Take(p,A.Wip,out _);
-                }
-                if (d.Get(job)==null) d.Add(new Part(job,job,1,1,A.Wip),cost);
-                else
-                {
-                    var lot=d.Get(job);
-                    if(lot.Account!=A.Wip) throw new ArgumentException("Not WIP");
-                    lot.Cost+=cost; lot.Estimated|=d.E.Estimated; lot.Missing|=d.E.Missing;
-                }
-            });
+            CraftStart(id,job,inputs,Array.Empty<UseShare>(),false);
         public void Finish(string id,string job,params Part[] outputs) =>
             Record(id,Kind.Finish,job+" → "+Detail(outputs),d=>{
                 var work=d.Get(job);

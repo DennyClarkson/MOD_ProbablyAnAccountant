@@ -102,6 +102,7 @@ namespace ProbablyAccountant
         public static int Cash = 100;
         public static void Reset() { }
         public static void Import(Book book) { }
+        public static void Resume(Book book) { }
         public static void Audit(Book book) { }
     }
 }

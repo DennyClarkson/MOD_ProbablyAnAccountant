@@ -155,6 +155,11 @@ namespace ProbablyAccountant
                 catch(Exception e) { next.Issue(next.Id("import")); Warn(e.ToString()); }
                 if(Blocked) next.Issue(next.Id("checkpoint"));
             }
+            else
+            {
+                try { Economy.Resume(next); }
+                catch(Exception e) { next.Issue(next.Id("stock.review")); Warn(e.ToString()); }
+            }
             next.Rate=rate.Value/100m;
             next.Reconcile(Economy.Cash);
             owner=store; book=next; fresh=false; sleeping=0;

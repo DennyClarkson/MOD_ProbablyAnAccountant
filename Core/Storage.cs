@@ -55,11 +55,14 @@ namespace ProbablyAccountant
         {
             Require(gameDay>0);
             if(string.IsNullOrEmpty(mark)) return gameDay;
-            Require(mark.Length>=66 && mark[64]=='.');
-            if(!mark.StartsWith(Hash(Utf8.GetBytes(token))+".",StringComparison.Ordinal)) return gameDay;
-            Require(int.TryParse(mark.Substring(65),System.Globalization.NumberStyles.None,
+            // Only a well-formed mark can belong to a different checkpoint.
+            // Treating a damaged digest as unrelated could revive a future branch.
+            Require(mark.Length>=66 && mark.Length<=75 && mark[64]=='.');
+            string digest=mark.Substring(0,64), text=mark.Substring(65);
+            Require(ValidHash(digest) && text[0]!='0' && text.All(c=>c>='0' && c<='9'));
+            Require(int.TryParse(text,System.Globalization.NumberStyles.None,
                 System.Globalization.CultureInfo.InvariantCulture,out int day) && day>0);
-            return Math.Min(day,gameDay);
+            return digest==Hash(Utf8.GetBytes(token)) ? Math.Min(day,gameDay) : gameDay;
         }
 
         public static Book RestoreForDay(string token, string run, int day, Func<string,byte[]> read,
@@ -228,9 +231,11 @@ namespace ProbablyAccountant
             using var sha = SHA256.Create();
             return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
         }
+        static bool ValidHash(string hash) => hash.Length == 64 &&
+            hash.All(c => (c >= 'a' && c <= 'f') || (c >= '0' && c <= '9'));
         static string PathFor(string hash)
         {
-            Require(hash.Length == 64 && hash.All(c => (c >= 'a' && c <= 'f') || (c >= '0' && c <= '9')));
+            Require(ValidHash(hash));
             return "ledger/v1/" + hash + ".gz";
         }
         static string Store(byte[] bytes, Action<string,byte[]> write, Func<string,byte[]> read)
