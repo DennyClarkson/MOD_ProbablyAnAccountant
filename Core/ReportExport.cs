@@ -1,0 +1,211 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+namespace ProbablyAccountant
+{
+    // Enumerate synchronously against the reader's book, one file at a time.
+    // No game services or disk I/O. The index is returned last so it can also
+    // indicate that the rest of the directory was successfully written.
+    internal sealed partial class ReportExport
+    {
+        internal static IEnumerable<KeyValuePair<string,byte[]>> Files(Book book,int from,int to,int span,bool full,
+            Func<string,string> translate,Func<Entry,string> summary,Func<string,string> lotName=null,string liveTerms=null)
+        {
+            if(book==null || translate==null || summary==null) throw new ArgumentNullException();
+            if(from<1 || from>to || to>book.Day) throw new ArgumentOutOfRangeException(nameof(from));
+            return new ReportExport(book,from,to,span,full,translate,summary,lotName,liveTerms).Write();
+        }
+
+        readonly Book book;
+        readonly int from,to,cutoff,shift;
+        readonly Func<string,string> translate,lotName;
+        readonly Func<Entry,string> summary;
+        readonly string liveTerms;
+        readonly Report current,prior;
+        readonly Comparison comparison;
+        readonly Dictionary<string,string> labels=new Dictionary<string,string>(StringComparer.Ordinal);
+        static readonly A[] Accounts=(A[])Enum.GetValues(typeof(A));
+        static readonly CultureInfo Invariant=CultureInfo.InvariantCulture;
+        ReportExport(Book book,int from,int to,int span,bool full,Func<string,string> translate,
+            Func<Entry,string> summary,Func<string,string> lotName,string liveTerms)
+        {
+            this.book=book; this.from=from; this.to=to;
+            this.translate=translate; this.summary=summary; this.lotName=lotName; this.liveTerms=liveTerms;
+            cutoff=Math.Min(to,book.Day-1);
+            current=new Report(book,from,cutoff);
+            shift=Math.Max(span,Math.Max(1,current.Expected));
+            int start=from-shift, end=full?from-1:cutoff-shift;
+            if(start>=1 && end>=book.First && start<=end)
+            {
+                var earlier=new Report(book,start,end);
+                if(earlier.Days>0) prior=earlier;
+            }
+            comparison=Navigation.Compare(current,prior);
+        }
+
+        string T(string key)
+        {
+            if(!labels.TryGetValue(key,out string label)) labels[key]=label=translate(key);
+            return label;
+        }
+        string Flag(bool value)=>T(value?"csvYes":"csvNo");
+        string Account(A a)=>T("a"+a);
+        string Status(int day)=>T(day==book.Day?"today":book.IsClosed(day)?"csvClosed":"csvOpen");
+        string Quality(Report p)=>T(p==null || p.Days==0?"apWhynoDays":p.Gap?"coverageGap":
+            p.Provisional?"provisional":"verified");
+        string CompareStatus()=>T(comparison==Comparison.Ready?"verified":comparison==Comparison.Absent?"chartNoPrior":
+            comparison==Comparison.Unequal?"compareLength":comparison==Comparison.Unverified?"compareCheck":
+            current.Complete?"comparePriorGap":prior.Complete?"compareThisGap":"compareGap");
+        static string Voucher(int index)=>"V"+(index+1).ToString("D5",Invariant);
+        IEnumerable<int> Entries()
+        {
+            for(int i=book.FirstIndex(from);i<book.Journal.Count && book.Journal[i].Day<=to;i++) yield return i;
+        }
+        IEnumerable<Report> Periods()
+        {
+            yield return current;
+            if(prior!=null) yield return prior;
+        }
+        string Side(Report p)=>T(p==current?"current":"prior");
+        delegate void Row(params object[] values);
+        KeyValuePair<string,byte[]> Table(string file,string columns,Action<Row> rows)
+        {
+            using(var bytes=new MemoryStream())
+            {
+                using(var writer=new StreamWriter(bytes,new UTF8Encoding(true),4096,true))
+                {
+                    string[] keys=columns.Split(' ');
+                    string Heading(string key)=>key.IndexOf('/')<0?T(key):string.Join(" / ",key.Split('/').Select(T));
+                    LedgerCsv.WriteRow(writer,Array.ConvertAll(keys,Heading));
+                    rows(cells=>{
+                        if(cells.Length!=keys.Length) throw new InvalidOperationException(file);
+                        LedgerCsv.WriteRow(writer,cells);
+                    });
+                }
+                return new KeyValuePair<string,byte[]>(file,bytes.ToArray());
+            }
+        }
+
+        IEnumerable<KeyValuePair<string,byte[]>> Write()
+        {
+            var index=new List<object[]>();
+            string Name(string file,string title,string basis,bool compare=false)
+            {
+                string name=file+".csv";
+                bool live=basis=="xSnapshot", working=basis=="xWorking";
+                bool closed=basis=="xSealed";
+                int? first=live?book.Day:working || closed && current.Expected>0?(int?)from:null;
+                int? last=live?book.Day:working?to:cutoff>=book.First?(int?)cutoff:null;
+                index.Add(new object[]{name,T(title),T(basis),first,last,closed?current.Days:(int?)null,
+                    closed?Quality(current):null,compare?prior?.From:null,compare?prior?.To:null,compare?CompareStatus():null});
+                return name;
+            }
+            yield return new KeyValuePair<string,byte[]>(Name("01-journal","journal","xWorking"),
+                LedgerCsv.Export(book,from,to,T,summary));
+            yield return Table(Name("02-general-t","xGeneral","xWorking"),
+                "date csvOrder voucher csvLine csvDebit csvDr csvCredit csvCr csvItem csvStatus csvSummary csvEstimate csvMissing",General);
+            yield return Table(Name("03-accounts","tDaily","xWorking"),
+                "subject xRow date voucher tCounter csvDr csvCr csvItem csvStatus begin/debit begin/credit debit credit end/debit end/credit xIssues xEstimates",AccountsT);
+            yield return Table(Name("04-trial","trial","xSealed",true),
+                "historyPeriod xFrom xTo quality subject begin debit credit end xActivity",Trial);
+            yield return Table(Name("05-statements","statements","xSealed",true),
+                "reports metric current prior diff xComparison current/quality prior/quality",Statements);
+            yield return Table(Name("06-periods","history","xSealed"),
+                "historyPeriod xNumber xFrom xTo xClosed xExpected quality csvEstimate chartSales chartGross net historyCash chartFree cashEnd assets liabilities owners",History);
+            yield return Table(Name("07-ratios","ratios","xSealed",true),
+                "historyPeriod xFrom xTo quality metric xFormula xNumerator xDenominator xResult xUnit xReason xMeaning",Ratios);
+            yield return Table(Name("08-daily-means","evidence","xSealed",true),
+                "historyPeriod date voucher metric begin end dailyMean csvEstimate csvMissing",Evidence);
+            var seal=book.IsClosed(cutoff)?book.LastClose(cutoff).Seal:null;
+            var model=Dcf.AtClose(book,seal);
+            yield return Table(Name("09-valuation","valuation","xCutoff"),"date metric xResult xUnit xReason",row=>Valuation(row,seal,model));
+            yield return Table(Name("10-scenarios","xScenario","xCutoff"),
+                "date xScenario xGrowth xMargin xReinvestment xForecastPV xTerminalPV xTerminalShare xEnterprise xExcess xNonOperating aDebt xEquity",
+                row=>Scenarios(row,model));
+            yield return Table(Name("11-forecast","chartForecast","xCutoff"),
+                "date xScenario xWeek chartForecast",row=>Forecast(row,model));
+            yield return Table(Name("12-charts","charts","xSealed"),
+                "xInterval historyPeriod xFrom xTo quality csvEstimate chartSales chartGross chartNet chartBalance chartOperations chartFree chartStock chartTurn chartAssets chartDebts chartEquity chartProduction chartPower chartGrossPct chartNetPct chartValue csvModel csvRate xLegacyPower",Charts);
+            var shop=new ShopTrace(book,from,to);
+            yield return Table(Name("13-property","premises","xWorking"),
+                "xFrom xTo quality rentStart rentCharge rentPaid xAdjustment rentEnd aShop aDebt xOutlay xFunding xPrincipal aInterest shopCash",
+                row=>Property(row,shop));
+            yield return Table(Name("14-property-events","shopEntry","xWorking"),
+                "date voucher csvStatus csvSummary rentCharge rentPaid xAdjustment rentAfter xOutlay xFunding xPrincipal aInterest csvEstimate csvMissing",
+                row=>PropertyEvents(row,shop));
+            yield return Table(Name("15-stock","lotCard","xSnapshot"),
+                "date csvItem lot xType subject qty cost reserve carrying xUnitCost csvEstimate csvMissing xShellCost xShellReserve xShellNet xInsideCost xInsideReserve xInsideNet",Stock);
+            yield return Table(Name("16-cost-trace","traceUnit","xWorking"),
+                "date voucher csvStatus csvSummary csvItem traceUnit traceCash csvEstimate csvMissing",CostTrace);
+            yield return Table(Name("17-checks","review","xSealed",true),
+                "historyPeriod xFrom xTo quality xClosed xExpected xGapStart xGapEnd xUnclear xIssues xEstimates corrections csvEstimate csvMissing positionCheck equityCheck discrepancy bridge aSuspense restartCash restartEquity xUnassigned xStockDifference xRemainingBridge xMissingSales",Checks);
+            yield return Table(Name("18-review","reviewWhy","xWorking"),
+                "date voucher csvStatus csvKind csvSummary missingShort csvEstimate corrections csvSource csvDetail",Review);
+            yield return Table(Name("19-policy","notes","xWorking"),
+                "date voucher csvKind csvStatus policynow rate csvModel csvValue csvEstimate csvMissing",Policy);
+            yield return Table(Name("20-notes","apScope","xSnapshot"),"date reports notes",Notes);
+            yield return Table("00-index.csv","xFile reports apScope xFrom xTo xClosed quality xPriorStart xPriorEnd xComparison",
+                row=>index.ForEach(values=>row(values)));
+        }
+
+        void General(Row row)
+        {
+            int day=0,order=0;
+            foreach(int i in Entries())
+            {
+                var e=book.Journal[i];
+                if(e.Day!=day) { day=e.Day; order=0; }
+                order++;
+                if(e.Lines.Count==0) continue;
+                string description=summary(e);
+                for(int j=0;j<e.Lines.Count;j++)
+                {
+                    var line=e.Lines[j];
+                    row(day,order,Voucher(i),j+1,Account(line.Debit),line.Amount,Account(line.Credit),line.Amount,
+                        line.Item,Status(day),description,Flag(e.Estimated),Flag(e.Missing));
+                }
+            }
+        }
+        void AccountsT(Row row)
+        {
+            void Totals(string label,PairedLedger t)
+            {
+                row(label,T("total"),null,null,null,null,null,null,null,t.Opening.Left,t.Opening.Right,t.Dr,t.Cr,
+                    t.Closing.Left,t.Closing.Right,t.Pending,t.Estimates);
+            }
+            // Only retain the current account's rows. The general ledger's
+            // individual pairs already appear in the preceding file.
+            var general=new PairedLedger(book,from,to,null,0,1);
+            if(!general.Observed) return;
+            Totals(T("xGeneral"),general);
+            foreach(A a in Accounts)
+            {
+                var t=new PairedLedger(book,from,to,a,0,int.MaxValue);
+                string label=Account(a);
+                foreach(var line in t.Rows)
+                {
+                    var e=book.Journal[line.Index];
+                    row(label,T("tPosted"),e.Day,Voucher(line.Index),Account(line.Left??line.Right.Value),
+                        line.Left.HasValue?(decimal?)line.Line.Amount:null,line.Right.HasValue?(decimal?)line.Line.Amount:null,
+                        line.Line.Item,Status(e.Day),null,null,null,null,null,null,null,null);
+                }
+                Totals(label,t);
+            }
+        }
+        void Trial(Row row)
+        {
+            foreach(var p in Periods())
+            {
+                if(p.Days==0) continue;
+                foreach(A a in Accounts)
+                    row(Side(p),p.From,p.To,Quality(p),Account(a),p.Opening[a],p.Debit[a],p.Credit[a],p.End[a],p.Activity[a]);
+                row(Side(p),p.From,p.To,Quality(p),T("total"),Accounts.Sum(a=>p.Opening[a]),Accounts.Sum(a=>p.Debit[a]),
+                    Accounts.Sum(a=>p.Credit[a]),Accounts.Sum(a=>p.End[a]),Accounts.Sum(a=>p.Activity[a]));
+            }
+        }
+    }
+}

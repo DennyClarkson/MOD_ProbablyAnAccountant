@@ -35,8 +35,8 @@ namespace ProbablyAccountant
                 new Metric("chartProduction", (r, e) => r.Production),
                 new Metric("chartPower", (r, e) => r.Power) }),
             ("chartMargins", new[] {
-                new Metric("chartGrossPct", (r, e) => r.Verified && r.Revenue > 0 ? 100 * r.Gross / r.Revenue : null),
-                new Metric("chartNetPct", (r, e) => r.Verified && r.Revenue > 0 ? 100 * r.Profit / r.Revenue : null) }),
+                new Metric("chartGrossPct", (r, e) => r.MarginsAvailable ? 100 * r.Gross / r.Revenue : null),
+                new Metric("chartNetPct", (r, e) => r.MarginsAvailable ? 100 * r.Profit / r.Revenue : null) }),
             ("chartHistory", new[] { new Metric("chartValue", (r, e) => e.Valuation) }),
             ("chartForecast", Array.Empty<Metric>())
         };
@@ -154,8 +154,9 @@ namespace ProbablyAccountant
             var events = new List<string>();
             if (view == "chartInputs" && report.LegacyRecipePower) events.Add(T("legacyPower"));
             if (seal == null) events.Add(T("chartMissing"));
-            else if (!report.Verified) events.Add(T("chartCheck"));
-            else if (view == "chartMargins" && report.Revenue <= 0) events.Add(T("apWhynoRevenue"));
+            else if (report.Provisional) events.Add(T("chartCheck"));
+            if (seal != null && view == "chartMargins" && !report.MarginsAvailable)
+                events.Add(T(report.Revenue<=0?"apWhynoRevenue":"apWhymissingCost"));
             else if (view == "chartTurns" && !report.Turnover.HasValue)
                 events.Add(T(report.MeanInventory <= 0 ? "apWhynoInventory" : "apWhynoTurn"));
             var previous = book.LastClose(report.From - 1)?.Seal;
@@ -198,6 +199,7 @@ namespace ProbablyAccountant
             if (model.Cases == null || model.Cases.Length != 3 || model.Cases[0].Forecast.Length == 0)
             {
                 Caption(b, T(string.IsNullOrEmpty(model.Reason) ? "dcfUnstable" : model.Reason));
+                AnalysisPages.ObservedWeeks(b,book,model);
                 return;
             }
             var names = new[] { T("chartDown"), T("chartBase"), T("chartUp") };

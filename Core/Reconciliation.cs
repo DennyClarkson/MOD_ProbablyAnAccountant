@@ -8,7 +8,7 @@ namespace ProbablyAccountant
     // events. Keep the index of source vouchers separate from those snapshots.
     internal sealed class Reconciliation
     {
-        internal const int All = 0, Unresolved = 1, Estimated = 2, Corrected = 3;
+        internal const int All = 0, Unresolved = 1, Estimated = 2, Corrected = 3, MemoOnly = 4;
         internal static bool Pending(Entry e) => e.Kind != Kind.Seal &&
             (e.Missing || e.Kind == Kind.Gap || e.Kind == Kind.Adjust || e.Kind == Kind.Issue);
         internal static bool Estimate(Entry e) => e.Kind != Kind.Seal && e.Estimated;
@@ -21,6 +21,7 @@ namespace ProbablyAccountant
                 case Unresolved: return Pending(e);
                 case Estimated: return Estimate(e);
                 case Corrected: return Correction(e);
+                case MemoOnly: return PairedLedger.Memo(e);
                 default: return true;
             }
         }

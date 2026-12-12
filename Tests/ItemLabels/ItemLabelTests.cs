@@ -141,11 +141,15 @@ namespace ProbablyAccountant
             Equal("Tape 3 (corrupted)  #5",Lot("item/5/cassette3d"));
             Equal("Tape 14 (damaged)  #990",Lot("item/990/cassette14l"));
             Equal("Tape 1  #42",Lot("item/42/cassette1"));
+            Equal("Dismantling step #51",Lot("dismantle/stage#51"));
+            Equal("Dismantling batch #322",Lot("dismantle/batch#322"));
             foreach(var other in new[]{"cassette1x","cassette15","cassette01","cassette","cassetted","cassette0"})
                 Equal(other,Lot("pool/"+other));
             L.Language="简体中文";
             Prepare();
             Equal("磁带 14（受损）  #990",Lot("item/990/cassette14l"));
+            Equal("分步拆解 #51",Lot("dismantle/stage#51"));
+            Equal("整机拆解 #322",Lot("dismantle/batch#322"));
             Equal("测试绷带  #42",Lot(lot));
             Equal("配给站额度",Lot(Book.CommissaryKey));
             Check(ModHelper.Selected==ja,"Overrode the game's locale");

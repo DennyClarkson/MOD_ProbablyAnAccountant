@@ -110,6 +110,14 @@ foreach ($file in $files) {
                 $source = "$($file.Name)($($node.GetLocation().GetLineSpan().StartLinePosition.Line + 1))"
                 if ($method -cmatch '(^|\.)T$') {
                     foreach ($key in Find-LocaleLiteral $first) { Test-LocaleReference $key $source ($argsList.Count - 1) }
+                } elseif ($file.Name -eq 'ReportExport.cs' -and $method -eq 'Table') {
+                    foreach ($columns in Find-LocaleLiteral $argsList[1].Expression) {
+                        foreach ($key in $columns -split '[ /]') { Test-LocaleReference $key $source 0 }
+                    }
+                } elseif ($file.Name -eq 'ReportExport.cs' -and $method -eq 'Name') {
+                    foreach ($i in 1,2) {
+                        foreach ($key in Find-LocaleLiteral $argsList[$i].Expression) { Test-LocaleReference $key $source 0 }
+                    }
                 } elseif ($file.Name -eq 'AnalysisPages.cs' -and $method -eq 'Text') {
                     foreach ($key in Find-LocaleLiteral $argsList[1].Expression) { Test-LocaleReference $key $source ($argsList.Count - 2) }
                 } elseif (($file.Name -eq 'Statements.cs' -and $method -in 'Value','Heading') -or
@@ -122,7 +130,7 @@ foreach ($file in $files) {
                     foreach ($reason in Find-LocaleLiteral $argsList[3].Expression) {
                         Test-LocaleReference ("apWhy" + $reason) $source 0
                     }
-                    $unit = if ($argsList.Count -gt 4) { $argsList[4].Expression.Token.ValueText } else { 'pct' }
+                    $unit = if ($argsList.Count -gt 4 -and !$argsList[4].NameColon) { $argsList[4].Expression.Token.ValueText } else { 'pct' }
                     Test-LocaleReference ("apUnit" + $unit) $source 1
                 }
             }
@@ -152,7 +160,7 @@ foreach ($file in $files) {
         }
     }
 }
-foreach ($key in 'apWhynoDays','apWhyunverified','apScenario0','apScenario1','apScenario2','description') {
+foreach ($key in 'apWhynoDays','apWhyunverified','apWhymissingCost','apScenario0','apScenario1','apScenario2','description') {
     Test-LocaleReference $key 'AnalysisPages' 0
 }
 if ($problems.Count) {

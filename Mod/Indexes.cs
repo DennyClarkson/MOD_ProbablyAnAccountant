@@ -102,6 +102,7 @@ namespace ProbablyAccountant
             Button(T("tView"),()=>{
                 var state=v;
                 Navigate("tDaily",x=>{x.From=state.From;x.To=state.To;x.Span=state.Span;
+                    x.SingleAccount=state.Account>0;
                     x.Account=state.Account>0?state.Account-1:Array.IndexOf(Accounts,A.Cash);});
             },139);
             End();
@@ -111,7 +112,7 @@ namespace ProbablyAccountant
                 i=>{v.Account=i;ApplyQuery();});
             Choice(new[]{T("anyKind")}.Concat(Kinds.Select(k=>T("k"+k))).ToArray(),v.Type,221,
                 i=>{v.Type=i;ApplyQuery();});
-            Choice(new[]{T("anyQuality"),T("missingShort"),T("estShort"),T("corrections")},v.Quality,172,
+            Choice(new[]{T("anyQuality"),T("missingShort"),T("estShort"),T("corrections"),T("tMemoFilter")},v.Quality,172,
                 i=>{v.Quality=i;ApplyQuery();});
             var flows=new[]{Flow.Operating,Flow.Investing,Flow.Financing,Flow.Unclassified,Flow.None};
             Choice(new[]{T("anyFlow")}.Concat(flows.Select(f=>T("f"+f))).ToArray(),

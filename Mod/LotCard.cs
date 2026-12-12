@@ -87,7 +87,7 @@ namespace ProbablyAccountant
             string each=LotIndex.UnitValue(lot);
             Compact(each==null?T("lotIncomplete"):T("lotEach",each),570);
             Button(T("lotAccount"),()=>Navigate("tDaily",x=>{
-                x.From=x.To=Book.Day;x.Span=1;x.Account=Array.IndexOf(Accounts,lot.Account);
+                x.From=x.To=Book.Day;x.Span=1;x.SingleAccount=true;x.Account=Array.IndexOf(Accounts,lot.Account);
             }),315);
             End();
             if(key==ProbablyAccountant.Book.CommissaryKey) Text(T("stampValue"),889);

@@ -1,0 +1,203 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace ProbablyAccountant
+{
+    internal static class ReportExportTests
+    {
+        static void Check(bool ok,string name)
+        {
+            if(!ok) throw new Exception("Report export: "+name);
+        }
+
+        // Parse logical records, including embedded line breaks, for all file widths.
+        static readonly Regex Cell=new Regex("\\G(?:\"((?:\"\"|[^\"])*)\"|([^\"\\r\\n,]*))(,|\\r\\n)");
+        static List<Dictionary<string,string>> Read(byte[] bytes)
+        {
+            Check(bytes.Take(3).SequenceEqual(new byte[]{0xef,0xbb,0xbf}),"UTF-8 BOM");
+            var text=new UTF8Encoding(false,true).GetString(bytes,3,bytes.Length-3);
+            var rows=new List<Dictionary<string,string>>();
+            var cells=new List<string>();
+            string[] header=null;
+            int offset=0;
+            foreach(Match m in Cell.Matches(text))
+            {
+                offset+=m.Length;
+                cells.Add(m.Groups[1].Success?m.Groups[1].Value.Replace("\"\"","\""):m.Groups[2].Value);
+                if(m.Groups[3].Value==",") continue;
+                if(header==null) header=cells.ToArray();
+                else
+                {
+                    Check(header.Length==cells.Count,"consistent row width");
+                    rows.Add(header.Select((key,i)=>(key,i)).ToDictionary(x=>x.key,x=>cells[x.i]));
+                }
+                cells.Clear();
+            }
+            Check(header!=null && cells.Count==0 && offset==text.Length,"CRLF and balanced quotes");
+            return rows;
+        }
+        static void Readback()
+        {
+            var files=ReportExport.Files(new Book("writer",1),1,1,1,false,Key,Summary).ToList();
+            var disk=new Dictionary<string,byte[]>();
+            byte[] Get(string name)=>disk.TryGetValue(name,out var bytes)?bytes:null;
+            void Write(string name,byte[] bytes)=>disk.Add(name,bytes);
+            bool Rejected(Action action)
+            {
+                try { action(); }
+                catch(System.IO.IOException) { return true; }
+                catch(System.IO.InvalidDataException) { return true; }
+                return false;
+            }
+            Check(Rejected(()=>ExportWriter.Save("broken",files,(path,bytes)=>{
+                if(path.EndsWith("02-general-t.csv",StringComparison.Ordinal)) bytes=new byte[]{0};
+                Write(path,bytes);
+            },Get)) && !disk.ContainsKey("broken/00-index.csv"),"failed readback leaves no completed index");
+            Check(Rejected(()=>ExportWriter.Save("missing",files.Take(20),Write,Get)) &&
+                !disk.ContainsKey("missing/00-index.csv"),"reject missing index");
+            Check(Rejected(()=>ExportWriter.Save("early",files.Reverse<KeyValuePair<string,byte[]>>(),Write,Get)) &&
+                !disk.ContainsKey("early/00-index.csv"),"reject early index");
+            Check(ExportWriter.Save("ok",files,Write,Get)==21 && disk.ContainsKey("ok/00-index.csv") &&
+                Rejected(()=>ExportWriter.Save("ok",files,Write,Get)),"complete, verified and not overwritten");
+        }
+
+        static string Key(string key)=>key;
+        static string Summary(Entry e)=>e.Id;
+        static string Number(decimal value)=>value.ToString("0.############################",CultureInfo.InvariantCulture);
+        static Dictionary<string,byte[]> Files(Book book,int from,int to,int span=Period.Week,bool full=false)
+        {
+            var set=ReportExport.Files(book,from,to,span,full,Key,Summary,k=>"\u200b@name", "=live, \"term\"\r\nnext")
+                .ToDictionary(f=>f.Key,f=>f.Value);
+            Check(set.Count==21 && set.Keys.All(name=>Regex.IsMatch(name,@"^\d\d-[a-z-]+\.csv$")),"safe unique file names");
+            foreach(var file in set.Values) Read(file);
+            Check(Read(set["00-index.csv"]).Select(r=>r["xFile"]).OrderBy(x=>x)
+                .SequenceEqual(set.Keys.Where(x=>x!="00-index.csv").OrderBy(x=>x)),"index covers package");
+            Check(set["01-journal.csv"].SequenceEqual(LedgerCsv.Export(book,from,to,Key,Summary)),"original journal unchanged");
+            return set;
+        }
+
+        internal static void Run()
+        {
+            var b=new Book("reports",1) {Rate=.4641m};
+            b.Opening(A.Cash,1000);
+            for(int day=1;day<=14;day++)
+            {
+                if(day%7==1)
+                {
+                    b.Post(b.Id("sale"),A.Cash,A.Sales,100,Flow.Operating);
+                    b.Post(b.Id("expense"),A.Expense,A.Cash,day==1?60:65,Flow.Operating);
+                }
+                b.Close(day,b.Cash);
+            }
+            var seal=b.LastClose(14).Seal;
+            var d=Dcf.AtClose(b,seal);
+            Check(d!=null && d.Equity.HasValue,"DCF fixture");
+            b.Rate=.1m;
+            const string key="item/1/壳,\"壳\"\r\nA";
+            b.Buy("+voucher",12.50m,new Part(key,"＠type"));
+            b.Lots[key].Shell=new BottleCost(5m,0);
+            b.RentPayment(7);
+            b.Issue("check","?unknown");
+            string Snapshot()=>Storage.Encode(b,(_,__)=>throw new Exception("unexpected sidecar"),_=>null);
+            var before=Snapshot();
+            var culture=CultureInfo.CurrentCulture;
+            Dictionary<string,byte[]> files;
+            try
+            {
+                CultureInfo.CurrentCulture=CultureInfo.GetCultureInfo("fr-FR");
+                files=Files(b,8,15);
+            }
+            finally { CultureInfo.CurrentCulture=culture; }
+            Check(Files(b,8,15).All(f=>files[f.Key].SequenceEqual(f.Value)) && before==Snapshot(),
+                "read-only deterministic and culture independent");
+            List<Dictionary<string,string>> Rows(string name)=>Read(files[name+".csv"]);
+            var general=Rows("02-general-t");
+            Check(general.Count==b.Entries(8,15).Sum(x=>x.Lines.Count) &&
+                general.All(x=>x["csvDr"]==x["csvCr"]) && general.Select(x=>x["voucher"])
+                    .SequenceEqual(general.Select(x=>x["voucher"]).OrderBy(x=>x)),"chronological posting pairs");
+            var buy=general.Single(x=>x["csvItem"]==key);
+            Check(buy["csvStatus"]=="today" && buy["csvSummary"]=="'+voucher" &&
+                buy["csvDebit"]=="aGoods" && buy["csvCredit"]=="aCash","open entry and injection protection");
+            var accounts=Rows("03-accounts");
+            Check(accounts.Count(x=>x["xRow"]=="tPosted")==general.Count*2 &&
+                accounts.Single(x=>x["xRow"]=="total" && x["subject"]=="aCash")["end / debit"]==Number(b.Cash),
+                "both sides and working cash");
+            Check(Rows("04-trial").Single(x=>x["historyPeriod"]=="current" && x["subject"]=="aCash")["end"]=="1075",
+                "closed trial excludes today");
+            var income=Rows("05-statements").Single(x=>x["metric"]=="net");
+            Check(income["current"]=="35" && income["prior"]=="40" && income["diff"]=="-5","matching periods");
+            Check(Rows("06-periods").Count==2 && Rows("06-periods").All(x=>x["net"]=="35"),"selected week and month");
+            var ratios=Rows("07-ratios").Where(x=>x["historyPeriod"]=="current").ToArray();
+            Check(ratios.Length==12 && ratios.Single(x=>x["metric"]=="apNamenetMargin")["xResult"]=="35" &&
+                ratios.Single(x=>x["metric"]=="apNamequick")["xReason"]=="apWhynoPayable" &&
+                ratios.Single(x=>x["metric"]=="apNameinventoryDays")["xDenominator"]=="","ratio values and missing inputs");
+            Check(Rows("08-daily-means").Count==42,"sealed daily bases for both periods");
+            Check(Rows("09-valuation").Single(x=>x["metric"]=="rate")["xResult"]=="46.41" &&
+                Rows("10-scenarios").Single(x=>x["xScenario"]=="apScenario1")["xEquity"]==Number(d.Equity.Value) &&
+                Rows("11-forecast").Select(x=>x["chartForecast"]).SequenceEqual(
+                    d.Cases.SelectMany(c=>c.Forecast).Select(Number)),"saved rate, three scenarios, eight weeks each");
+            Check(Rows("12-charts").Count==16 &&
+                Rows("12-charts").Count(x=>x["chartValue"]==Number(d.Equity.Value))==2,"daily, weekly and earlier chart points");
+            Check(Rows("13-property").Single()["rentPaid"]=="7" &&
+                Rows("14-property-events").Single()["csvStatus"]=="today","open rent");
+            var lot=Rows("15-stock").Single();
+            Check(lot["lot"]=="'\u200b@name" && lot["xType"]=="'＠type" && lot["xInsideNet"]=="7.5" &&
+                lot["date"]=="15" && Rows("16-cost-trace").Single(x=>x["csvItem"]==key)["traceUnit"]=="12.5",
+                "lot snapshot, split, escaped identifiers and historical cost");
+            Check(Rows("17-checks").First()["xIssues"]=="0" && Rows("18-review").Single()["missingShort"]=="csvYes",
+                "open issues do not contaminate sealed checks");
+            Check(Rows("19-policy").Count==7 && Rows("20-notes").Last()["notes"]=="'=live, \"term\"\r\nnext",
+                "original policy and guarded live terms");
+
+            files=Files(b,8,10,7,true);
+            Check(Rows("05-statements").Single(x=>x["metric"]=="net")["diff"]=="","unequal periods");
+            seal.Model=100;
+            files=Files(b,14,14,1);
+            Check(Rows("09-valuation").Single(x=>x["metric"]=="csvValue")["xReason"]=="apDifferentModel" &&
+                Rows("11-forecast").Count==0 && Rows("16-cost-trace").Count==0 && Rows("15-stock").Single()["date"]=="15",
+                "unsupported model, no backfilled forecast or historical inventory");
+            files=Files(new Book("new",1),1,1);
+            Check(Rows("05-statements").All(x=>x["current"]=="") && Rows("07-ratios").All(x=>x["xReason"]=="apWhynoDays")
+                && Rows("12-charts").Count==0 && Rows("17-checks").Single()["bridge"]=="","empty first day");
+            var gap=new Book("gap",1);
+            gap.Opening(A.Cash,100);
+            gap.Close(1,100);
+            gap.ResumeAfterGap(4);
+            gap.Opening(A.Cash,95);
+            while(gap.Day<=31) gap.Close(gap.Day,gap.Cash);
+            files=Files(gap,1,31,31);
+            var daily=Rows("12-charts").Where(x=>x["xInterval"]=="tPerDay").ToArray();
+            Check(daily.Length==31 && daily[1]["chartSales"]=="" && daily[2]["quality"]=="chartMissing" &&
+                daily[30]["chartSales"]=="0" && Rows("17-checks").Single()["xGapEnd"]=="3",
+                "all pages, gaps distinct from recorded zero");
+            var review=new Book("pending",1);
+            review.Opening(A.Cash,100);
+            review.Close(1,100);
+            review.BaseReceipt("inventory.in#2",new Part("pending","item"),5);
+            var sold=new Part("sold","goods");
+            review.Buy("buy",3,sold);
+            review.Sell("sell",12,sold);
+            review.Close(2,109);
+            files=Files(review,2,2,1);
+            var check=Rows("17-checks").First();
+            Check(check["aSuspense"]=="-5" && check["xUnassigned"]=="5" && check["xStockDifference"]=="5" &&
+                check["xRemainingBridge"]=="0" && check["quality"]=="provisional","stock difference and remaining bridge");
+            Check(Rows("05-statements").Single(x=>x["metric"]=="xUnassigned")["current"]=="5",
+                "unassigned amount uses the same sign on the balance sheet and summary");
+            var change=Rows("05-statements").Single(x=>x["metric"]=="net");
+            Check(change["diff"]=="9" && change["xComparison"]=="compareCheck" &&
+                Rows("12-charts").First()["chartGrossPct"]=="75","provisional but measurable");
+            review.Sell("unknown",3,new Part("absent","goods"));
+            review.Close(3,112);
+            files=Files(review,3,3,1);
+            Check(Rows("17-checks").First()["xMissingSales"]=="1" && Rows("12-charts").First()["chartGrossPct"]=="" &&
+                Rows("07-ratios").First()["xReason"]=="apWhymissingCost","missing cost cannot imply a 100% margin");
+            Readback();
+            Console.WriteLine("Report export: 21 files, periods, live data, historical valuation, gaps, readback and CSV safety passed.");
+        }
+    }
+}

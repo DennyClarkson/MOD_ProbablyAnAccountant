@@ -45,7 +45,7 @@ chartPolicy,会计政策变更
 chartLoss,资产损失或减值
 chartEquipment,设备购置
 chartEstimate,含估计
-chartCheck,待核对
+chartCheck,按已记录金额暂计
 chartMissing,记录缺失
 chartModel,模型 {0} · 月折现率 {1}%
 chartRate,折现率或模型变更
@@ -132,8 +132,8 @@ firstDay,第 {0} 天 · 尚无日结记录
 partial,仅有部分记录
 full,完整期间
 open,尚未日结
-verified,已核对
-pending,待核对，利润可能不完整
+verified,自动核算相符
+pending,含未分类变动，利润暂计
 estimated,含估计
 missing,成本或来源待核
 prior,上期
@@ -159,7 +159,7 @@ trace,追溯
 profit,利润表
 position,资产负债表
 flow,现金流量表
-equity,权益及现金核对
+equity,利润如何转为现金
 gross,毛利
 ebit,营业利润
 net,净利润
@@ -199,7 +199,7 @@ on,开
 off,关
 auto,跟随游戏
 noEntry,此筛选下没有分录
-trialNote,余额借正贷负。点击科目查看 T 账户和凭证。
+trialNote,余额借正贷负。点科目查分账，点总 T 账查每笔借贷。
 previousFull,比较上期全期
 previousSame,比较同期
 diff,变动
@@ -210,7 +210,7 @@ policynow,截至本期末的减值政策
 unknown,待核
 subtotal,所选科目合计
 periodStart,期初余额
-tAccountNote,左借右贷，点击编号查原始凭证。
+tAccountNote,按原分录先后排列。期初已含建账导入，点总 T 账查看完整借贷。
 apRatioIntro,点击比率名称展开解释。点击分子或分母查看本期相关科目。
 apCurrent,左列 · 本期第 {0}–{1} 天，已结 {2} 天
 apPrior,右列 · 前期第 {0}–{1} 天，已结 {2} 天
@@ -221,7 +221,7 @@ apUnittimes,{0} 次
 apUnitdays,{0} 天
 apNA,不适用 · {0}
 apWhynoDays,本期尚无已结账日
-apWhyunverified,尚未核对
+apWhyunverified,期间记录不全
 apWhynoRevenue,收入不为正
 apWhynoInventory,平均存货不为正
 apWhynoTurn,无有效周转
@@ -268,7 +268,7 @@ apNamecashProfit,经营现金利润比
 apFormulacashProfit,经营活动现金流量净额 ÷ 净利润
 apAboutcashProfit,每 1 信用点净利润对应多少经营现金净流入。囤货、赊销或减值都会影响它。
 dcfHistory,历史数据不足。至少需要两个已完整结账的会计周。
-dcfGap,历史有缺口或现金与利润尚未核对，暂时无法估值。
+dcfGap,样本周有缺档、成本缺失或来源差额，无法可靠估值。
 dcfRate,折现率无效。月折现率及换算后的周折现率必须为正。
 dcfUnstable,样本收入、现金流或再投资后的利润不足以支持稳定估值。
 apSnapshot,截至第 {0} 天日结 · 模型 {1} · 月折现率 {2}
@@ -299,7 +299,7 @@ apBoundary,当铺与店主分开核算。可识别的私人消费计入业主提
 apAsOf,截至第 {0} 天 · 日结减值政策 {1} · 当时月折现率 {2}
 apEnabled,开启
 apDisabled,关闭
-apIncomplete,本期存在记录缺口或未核对事项。部分金额可供检查，相关比率可能无法计算。
+apIncomplete,日结有缺口或部分金额暂计。可用的比率按已入账金额计算。
 apMeasurement,成本与估计
 apOpening,期初优先用可靠的单件购价。其余库存按基础价值估计，无法估计时标记缺失。期初差额计入权益。
 apCosts,单件跟踪实际成本，同类材料使用移动加权平均。捆绑购入和多产物按基础价值分摊。垃圾场确认免费拾取的物品按零成本入账。
@@ -309,7 +309,7 @@ apMortgage,店铺按取得成本持有。抵押按剩余期数分摊本金，实
 apLimits,已知限制
 apLimitsPower,普通电池与储能分开核算。自产能源、共享供电、部分机器和饮水机的耗用成本尚未完整归集。
 apLimitsOther,退款匹配、部分拆解与维修、长期租赁、农业和养殖尚未完整计量。两次盘点之间互相抵消的变化可能无法识别。
-apReconcile,无法确定原因的差额转入「{0}」。相关交易需核对，不能视为正常收入或费用。
+apReconcile,系统自动比对现金、库存和报表。无法确定来源的变动单列在「{0}」，无需手动记账。
 apSettings,当前设置
 apNext,下次日结减值 {0} · 月折现率 {1}% · 设备不折旧。设置不会改写历史估值。
 tDaily,日常 T 账
@@ -378,8 +378,8 @@ txn29,顾客奖励
 txn30,情报支出
 txn31,设备升级
 txnImprove,库存物品升级
-txnImproveCheck,升级成本待核
-improveReview,请对照库存核实物品编号、升级幅度和耗材成本。
+txnImproveCheck,升级成本未明
+improveReview,物品编号、升级幅度或耗材成本无法对应，升级成本暂计。
 txn32,折扣批购
 txn33,售货机销售
 txn34,饮水机销售
@@ -398,12 +398,12 @@ txn46,许可费
 txn47,维修耗用
 txnExtractorRepair,模组提取器翻修
 txnReactorRepair,反应堆维修
-txnRepairCheck,维修耗材待核
-repairReview,请核对维修对象、维修前后的状态和实际耗材成本。
+txnRepairCheck,维修耗材未明
+repairReview,维修前后的物品状态或耗材成本无法对应，维修成本暂计。
 txn48,失窃
 txn49,报废
 txnFrontClear,夜间清理前柜台
-txnFrontCheck,前柜台清理待核
+txnFrontCheck,清台差额
 txn50,没收
 txn51,店主餐食
 txn52,免费拾取
@@ -435,8 +435,8 @@ csvPolicy,日结存货减值开关
 csvRate,日结月折现率 (%)
 csvValue,日结权益估值
 csvModel,估值模型版本
-export,导出 CSV
-exportScope,导出当前期间全部凭证（含所有科目）。文件是独立快照，回档后不会自动改写。
+export,统一导出
+exportScope,导出所选日期的所有科目，不受搜索或筛选影响。CSV 只读导出，回档不覆盖旧文件。
 exported,已导出第 {0} 至 {1} 天的凭证，位置为 {2}
 exportError,导出未完成。请检查模组数据目录和磁盘空间。
 exportNone,所选期间没有可导出的凭证。
@@ -451,11 +451,11 @@ txnRewardChoice,领取自选赠品
 txnMeals,送给埃莉诺的食物
 txnCrate,物资箱被收回
 txnPerfume,埃莉诺的赠礼
-txnPerfumeCheck,埃莉诺赠礼待核对
+txnPerfumeCheck,埃莉诺赠礼未确认
 shortProfit,利润表
 shortPosition,资产负债表
 shortFlow,现金流量表
-shortBridge,权益与现金核对
+shortBridge,利润与现金
 reclassModel,模型 2 剔除存货与设备间的非现金转入转出，设备灭失损失作非现金调整。历史估值保留原模型。
 metric,指标
 tHow,点击任一行查看凭证
@@ -470,20 +470,20 @@ lotEnergy,储能 · {0}
 lotPrint,打印 · {0}
 lotRecycle,回收 · {0}
 estShort,估计
-missingShort,待核
-estBoth,估计 · 待核
+missingShort,暂计
+estBoth,估计 · 暂计
 sourceItem,原始记录
 txnCoverage,补录期初存货
 txnTapeCorrection,开局磁带转入权益
-txnStockReview,核对期初盘点
-txnWholesaleCheck,核对批发金额
+txnStockReview,期初盘点差额
+txnWholesaleCheck,批发金额差额
 txnDrink,饮用并留瓶
-txnDrinkCheck,核对空瓶成本
+txnDrinkCheck,空瓶成本未明
 txnPersonal,店主自用
 txnStashGift,首次开箱赠品
-txnStashCheck,核对开箱物品
+txnStashCheck,开箱物品未确认
 txnNetworkKit,王尔德升级赠品
-txnNetworkCheck,核对王尔德升级
+txnNetworkCheck,王尔德升级未确认
 txnLuck,乔治奥赠幸运液
 txnToken,放款获赠代币
 txnGuides,晋级赠送手册
@@ -491,51 +491,51 @@ txnAppraisalKit,鉴定入会赠品
 txnMentor,导师赠品
 txnDividend,实物分红
 txnSupplier,供应商初次赠品
-txnStoryCheck,核对剧情收付
+txnStoryCheck,剧情收付未明
 txnResumePrint,续记打印用电
 txnBottleStart,开始制瓶
 txnBottleDone,空瓶入库
-txnBottleCheck,核对制瓶用电
+txnBottleCheck,制瓶用电未明
 txnPrint,打印投料
 txnPrinted,打印交付
 txnPrintLoss,取消打印损失
-txnPrintCheck,核对打印耗料
+txnPrintCheck,打印耗料未明
 txnRecipe,制作投料
 txnMade,制作入库
-txnCraftCheck,核对制作交付
+txnCraftCheck,制作交付未确认
 txnWineWater,配给水入瓶
 txnWineStart,装瓶发酵
 txnWineFinish,发酵完工
-txnWineCheck,核对瓶内成本
+txnWineCheck,瓶内成本未明
 txnWineLoss,倒掉酒液
 lotTape,磁带 {0}
-review,核对明细
+review,自动核算结果
 chartNoValue,暂无适用数值
 chartOffset,纵轴显示与 {0} 的差额
 operatingOther,经营性其他损益
 paidInterest,减去财务费用
 rewardModel,模型 3 将经营奖励和兑奖净额纳入现金核对。一次性奖励不计入预测销售利润率。
 historicCheck,这次估值沿用旧日结模型。下方可用现行口径复核当时的凭证，原估值保持不变。
-reviewDcf,核对第 {0}–{1} 天的估值样本
+reviewDcf,查看估值样本第 {0}–{1} 天
 daysMissing,已结 {0} / {1} 天 · 有缺口
 weekProgress,本周进度  {0} / {1} 天
 monthProgress,本月进度  {0} / {1} 天
 closedOne,已结 1 天
 coverageGap,记录缺口
-openChecks,查看核对差额、待核凭证和估计依据
-reviewClear,账目已核对
-reviewWhy,需要核对的事项
+openChecks,系统已自动比对。点击查看差额来源和估计依据。
+reviewClear,现金和报表相符
+reviewWhy,差额与暂计明细
 reviewBooks,查看三张报表
 reviewGap,首段未日结期间为 {0}。这段时间没有完整的业绩记录。
-reviewSuspense,待核差异余额为 {0}，借方为正，贷方为负。
-reviewCarried,第 {0} 天日结时仍有成本或来源待核。差异可能来自较早的交易。
-reviewEarlier,追溯截至本期的待核凭证
-reviewIssues,待核凭证  {0}
+reviewSuspense,来源未明的余额在{0}，金额为 {1}。
+reviewCarried,第 {0} 天日结仍有成本或来源缺失，可能由前期结转。
+reviewEarlier,查看前期来源
+reviewIssues,暂计凭证  {0}
 reviewEstimates,估计凭证  {0}
 reviewCorrections,冲销与更正  {0}
 reviewFlags,各组按原凭证标记统计，同一笔可同时属于两组。日结快照不重复计数。
 reviewOlderEst,查看期初估计的来源
-reviewLatest,本期最近的待核凭证
+reviewLatest,最近的暂计事项
 reviewExact,四项差额均为 0。估计金额仍以凭证上的标记为准。
 explainGap,中断后重新接入，缺失交易未补记。
 explainSeal,日结时有未核成本或待核差异。
@@ -577,7 +577,7 @@ txnGeorgioOpening,期初 · 乔治奥未还本金
 apBridgeLoan,经营价值 {0} ＋ 超额现金 {1} ＋ 未收本金 {2} − 债务 {3} ＝ 基准权益 {4}
 apLoan,可识别的乔治奥借款按未收回本金面值加入各情景。未赚取的利息和售货机待收款不另加。
 svcConverter,转换器夜间服务费
-txnPowerMiss,用电归属待核
+txnPowerMiss,用电归属未明
 txnLun,突击检查没收
 txnLouCustody,代管物品接收
 txnLouReturn,返还代管物品
@@ -609,14 +609,14 @@ periodMulti,跨期查询
 periodDateRange,第 {0} 至 {1} 周
 basisRent,按本周店租和已使用天数累计计提，付款或获宽限时按实际金额调整。
 txnMortgageReview,校准旧档购店合同
-txnMortgageUnknown,购店合同待核
+txnMortgageUnknown,购店合同资料不全
 txnOpeningRent,期初应付房租
-explainMortgage,合同期限、未偿本金或本期扣款无法核对。请对照店铺贷款面板。
+explainMortgage,合同期限、未偿本金或本期扣款无法对应，已单列差额。
 explainPower,转换器已经付费，这批用电占比无法确认。未分配金额暂留在经营费用。
 txnGrow,生长投入
 txnHarvest,收获入库
 txnGrowLoss,清除种植批次
-txnGrowCheck,收获成本待核
+txnGrowCheck,收获成本未明
 lotGrowth,水培机 #{0} · 种子 #{1}
 basisGrow,生长投入沿用种子成本。能对应到单瓶的耗水按用量比例估算。
 growthPolicy,水培按设备和种子分批。耗水能对应到单瓶时按用量分摊，留种继续结果时不重复扣种。
@@ -624,7 +624,7 @@ investmentModel,模型 4 加回非现金交付设备所计的成本与费用。�
 noProceeds,本次已交付，实收为 0。
 compareGap,两期都缺少记录。仅列已记录金额，暂不计算变动。
 compareLength,两期天数不同。切换到同期比较可核对相同天数的变动。
-compareCheck,本期或上期仍有待核事项。点击期间标记可查看原因。
+compareCheck,两期天数相同，差额按已入账金额暂计。
 openPrior,查看上期的日结与核对明细。
 largePrint,放大账本
 zoomIn,放大
@@ -655,7 +655,7 @@ stampValue,数量为可用点数。账面金额按食品券的取得成本计算
 stampBasis,首次接入的配给站余额按真券基础价值估计，每点 0.75。已结期间保持原样。
 stampRedeemed,实物券换成可用额度，按交出券的账面净额转入预付款项。现金不变。
 stampPurchased,按实际扣点占原有点数的比例结转预付成本。此次领货没有再次支付现金。
-explainStamp,食品券、配给额度或领货数量无法相互核对。请对照配给站余额与实物记录。
+explainStamp,食品券、配给额度或领货数量未能对应。
 apStamps,食品券兑换后，按净成本计入预付款项。配给站领货按消耗的点数分摊成本，不重复扣现金。首次见到的旧余额按每点 0.75 估计。
 invalidPage,请输入 1 到 {0} 之间的页码。
 pageGo,跳页
@@ -677,10 +677,10 @@ restartTrace,查重建凭证
 traceActivity,上方按经营结果列示，不含月末结转。下方试算表包含结转分录。
 txnDismantle,手工拆解投入
 txnDismantled,拆解材料入库
-txnDismantleCheck,核对拆解交付
+txnDismantleCheck,拆解交付未确认
 txnAbandon,外出放弃
 txnSerpicoFood,剧情食物援助
-txnAfterHoursCheck,核对外出收发
+txnAfterHoursCheck,外出收发未确认
 bottleEmpty,空酒瓶
 bottleFilled,装水酒瓶
 bottleWip,发酵中
@@ -696,8 +696,8 @@ tNetCr,贷方净发生额
 tNetCash,现金净变动
 tNeutral,借贷相抵
 tDeltaHint,本期现金借方合计减贷方合计，包含期初建账与盘点调整。
-explainOuting,核对外出前后实际留下的物品、背包数量和剧情移交。
-explainDismantle,拆解产量和实际交付无法完全核对。可对照日终盘点查找差额。
+explainOuting,外出前后的实物、背包数量和剧情移交记录未能对应。
+explainDismantle,未能确认全部拆解产物。日结按实际库存变动列示差额。
 apSampleEstimate,样本周含估计。可打开样本核对，查看估价、分摊或租金计提的来源。
 apCutoffDays,第 {0}–{1} 天尚未满一周。只更新截止日余额，不参与预测参数计算。
 apCutoffEstimate,截止日所在的未满周含估计。
@@ -716,7 +716,7 @@ traceUnit,本笔成本
 traceCash,整单现金
 traceCostHelp,成本只看本批次，同一成本会随制作结转。现金为整张凭证的收付。
 traceBlank,短横线表示不适用或没有可靠明细。点开凭证查看原始记录。
-explainFront,清台时的实物或现金变动不一致，请对照日终盘点。
+explainFront,清台时实物或现金变动未能对应，日结按盘点结果列示差额。
 quantityTrace,点选批次追溯收发
 zeroExitNote,本次只减少零成本物品的数量，现金和损益没有变动。
 txnPaper,零价资料交付
@@ -724,15 +724,15 @@ txnRemovalCheck,库存减少待核
 txnLiquidMove,容器间转液
 txnLiquidTap,龙头接水
 txnLiquidDrain,排空液体
-txnLiquidCheck,转液待核
+txnLiquidCheck,转液成本未明
 txnWaterStart,水处理用电归集
 txnWaterCollect,夜间集水
 txnWaterPurify,夜间净水
-txnWaterCheck,水处理待核
+txnWaterCheck,水处理成本未明
 lotWaterBatch,水处理批次 #{0}
 waterBasis,估算可能来自储能成本、共享电费分摊，或加工前容器与液体的成本拆分。
 waterNote,只把本次用电成本计入瓶内液体。容器成本和件数不变。
-waterReview,请核对容器、液体变化和用电成本。滤芯或副产品可能影响成本分摊。
+waterReview,容器、液体变化或用电成本无法对应。滤芯和副产品可能影响成本分摊。
 premises,房租与产权
 shopWeek,查看该周租金明细
 rentStart,期初应付
@@ -750,7 +750,7 @@ rentNext,{0} 应付 {1}     ·     账上现金 {2}     ·     预留后 {3}
 shopBalance,店铺产权 {0}     ·     未还按揭本金 {1}
 shopMoney,购店付款 {0}    ·    新借本金 {1}    ·    归还本金 {2}    ·    支付利息 {3}
 shopLoanNote,首付和买断款列入投资活动，还本列入筹资活动，利息列入经营活动。
-shopReview,本期有未确认的店铺款项，请查看对应凭证。
+shopReview,本期有未确认的店铺款项，金额暂计。
 shopNoRows,本期还没有房租、购店或按揭凭证。
 shopEntry,日期与凭证
 shopWhat,事项
@@ -759,9 +759,9 @@ shopFoot,应付随每笔凭证更新。日常租金按周预估，付款或宽�
 paperNote,这份零价资料只登记交付，不计存货成本。
 tapNote,接水没有产生货款。瓶的成本和原有液体成本合计不变。
 pourNote,只转出已用液体的成本，容器仍留在库存。
-liquidReview,容量变化、过滤过程或瓶内成本无法对应。请查看两端批次和盘点。
+liquidReview,转液前后容量、过滤过程或瓶内成本无法对应。
 liquidBasis,按液量分配可追溯成本。瓶和液体未分开计价时，按可读的基础价值比例估计。
-removalReview,清理前后的现金或实物数量与账簿不符，请核对库存和本日其他处置。
+removalReview,清理前后的现金或实物数量与记录不符，差额单列。
 rentAfter,应付余额
 shopPrior,上周租金明细
 shopPeriodStatus,整期账簿 · {0}
@@ -803,3 +803,122 @@ legacyPower,旧配方的耗电成本可能包含整块入料电池的余电。
 marginChange,差额 · 百分点
 readingChange,差额 · 本期减上期
 chartPair,本期 {0}　·　上期 {1}
+tGeneral,总 T 账
+tMemoFilter,无分录备查
+tMemoCount,无分录备查  ·  {0} 笔
+tMemoHint,查看本期没有借贷分录的凭证，含赠品、科目内调拨和待核事项。
+tDifference,全期借贷差额
+tDifferenceTip,本期借贷差额自动计算。借贷相等时，来源不明的金额仍单独列示。
+tBalanceHint,各科目余额分别汇总在借方或贷方。期初导入和缺档重建的分录按实际入账日列示。
+tNoPosts,本期没有借贷分录。
+tNoRecords,本期没有记录，无法确认余额。
+xFile,文件
+xWorking,选定期间，含未结凭证
+xSealed,选定期间内已结账记录
+xCutoff,截止日估值，沿用原样本
+xSnapshot,导出时现况
+xFrom,起始日
+xTo,截止日
+xClosed,已结天数
+xExpected,期间天数
+xPriorStart,上期起始日
+xPriorEnd,上期截止日
+xComparison,报表比较状态
+xGeneral,总 T 账（按时间逐对列示）
+xRow,行类型
+xActivity,净发生额（不含期初、重置和结转）
+xCurrentAssets,流动资产合计
+xCurrentDue,流动应付款合计
+xNumber,期号
+xFormula,计算公式
+xNumerator,分子
+xDenominator,分母
+xResult,数值
+xUnit,单位
+xReason,不可用原因
+xMeaning,含义
+xDays,天
+xTimes,次
+xScenario,估值情景
+xGrowth,周增长率（%）
+xMargin,营业利润率（%）
+xReinvestment,净再投资占收入比（%）
+xForecastPV,预测期自由现金流现值
+xTerminalPV,终值现值
+xTerminalShare,终值现值占比（%）
+xEnterprise,企业价值
+xExcess,富余现金
+xNonOperating,非经营资产
+xEquity,权益估值
+xWeek,预测周序号
+xSampleStart,样本起始日
+xSampleEnd,样本截止日
+xWeeks,样本周数
+xSampleEstimate,样本含估算
+xPartialEstimate,未满一周部分含估算
+xWeeklyRate,周折现率
+xMeanSales,周均收入
+xFirstSales,首周收入
+xLastSales,末周收入
+xRawGrowth,限幅前周增长率
+xCapex,资本支出净额
+xOutsideRefunds,样本期外购置的退款
+xWorkingChange,经营营运资金变动
+xNetInvestment,净再投资
+xPayments,经营付款总额
+xReserve,现金储备
+xLowRate,月折现率降至原值 90% 时的权益估值
+xHighRate,月折现率升至原值 110% 时的权益估值
+xInterval,频率
+xLegacyPower,旧版耗电分摊
+xAdjustment,应付租金导入或重置
+xOutlay,购房现金支出
+xFunding,按揭融资
+xPrincipal,偿还本金
+xType,记录的类型 ID
+xUnitCost,单位账面价值
+xShellCost,容器成本
+xShellReserve,容器扣减
+xShellNet,容器账面价值
+xInsideCost,内容物成本
+xInsideReserve,内容物扣减
+xInsideNet,内容物账面价值
+xGapStart,首段缺失起始日
+xGapEnd,首段缺失截止日
+xUnclear,首次待核日结
+xIssues,待核凭证数
+xEstimates,估算凭证数
+xScopeNote,报表不计未结凭证。新期间可显示最近日结的财务状况。空白表示不可用或不适用。批次库存为当前快照。周月数据按所选期间截取，彼此重叠。
+xSignNote,T 账和试算表的余额及净发生额以借方为正。百分数以 100 表示 100%。金额以游戏货币计。
+exportBook,导出账簿
+exportPrompt,选择要导出的日期。全套包含报表、明细和索引，文件保存在同一个文件夹。
+exportRange,本页期间
+exportSelected,导出本期全套
+exportEverything,导出全账套
+exportJournal,仅凭证
+exportOne,导出凭证 CSV
+exportPackage,先打开 00-index.csv。全套含总 T 账、分科目账、三表、周月报、比率、估值、趋势、店铺租购、库存与成本记录。
+exportBasis,账簿可含今天未结的分录。报表只计已结日，库存和合同快照取自第 {0} 天。
+exportToday,本页只有今天，尚无日结。要看以往报表，请选「导出全账套」。
+exportDone,已导出并校验 {0} 份 CSV。索引文件在 {1}
+xUnassigned,未分配来源净额（贷方为正）
+xStockDifference,来源未明的非现金存货净增
+xRemainingBridge,剔除库存来源差额后的剩余差额
+xMissingSales,缺成本的销售笔数
+autoSummary,收入  {0}      净利  {1}      期末现金  {2}
+autoFigures,现金收支差额  {0}     来源未明净额  {1}（贷方为正）
+autoCash,期初现金  {0}     本期变动  {1}     期末现金  {2}
+autoStock,本期有 {0} 的存货净变动未找到对应来源。差额已单列，不计作收入。
+autoSales,有 {0} 笔销售缺少成本，利润按已入账成本暂计。
+cashAgrees,现金相符 · 暂计
+cashVariance,现金流有差额
+provisional,含暂计金额
+apWhymissingCost,销售成本缺失
+apProvisional,暂计比率采用已入账金额。来源未明的差额不会自动算成收入或成本。
+txnStageStart,分步拆解投入
+txnStageFinish,拆出零件入库
+actualWeeks,样本周实绩（非预测）
+actualWeek,第 {0}–{1} 天    收入 {2}    自由现金流 {3}    {4}
+sampleGap,第 {0}–{1} 天    期间记录不全
+lotStage,分步拆解 #{0}
+lotDismantle,整机拆解 #{0}

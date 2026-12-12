@@ -22,12 +22,13 @@ namespace ProbablyAccountant
         static void AuditLink(Report p,int span,int width)
         {
             bool good=p.Verified && p.BridgeCheck==0;
-            string label=T(good?"verified":p.Gap?"coverageGap":"missingShort");
-            if(p.Estimated) label+=" · "+T("estShort");
+            string label=T(p.Days==0?"noClose":p.Gap?"coverageGap":good?"verified":
+                p.CashCheck==0?"cashAgrees":"cashVariance");
+            if(p.Estimated && good) label+=" · "+T("estShort");
             if(v.Page=="premises") label=T("shopPeriodStatus",label);
             Button(label,()=>ReviewSpan(p.From,p.To,span),width,height:33);
             ui.Last.button.name=good?"CSA.Good":"CSA.Alert";
-            ui.WithTooltip(T("openChecks"));
+            ui.WithTooltip(T("openChecks")+"\n"+T("autoFigures",N(p.CashCheck),N(-p.End[A.Suspense])));
         }
 
         static void OpenSources(int quality,int start)
@@ -49,6 +50,13 @@ namespace ProbablyAccountant
             ui.Last.text.fontSize=22;
             Button(T("reviewBooks"),()=>Navigate("statements"),225);
             End();
+            if(r.Days>0)
+            {
+                Text(T("autoCash",N(r.Opening[A.Cash]),N(r.Cash-r.Opening[A.Cash]),N(r.Cash)),895,true);
+                Text(T("autoFigures",N(r.CashCheck),N(-r.End[A.Suspense])),895);
+                if(r.StockDifference!=0) Text(T("autoStock",N(r.StockDifference)),895);
+                if(r.UncostedSales>0) Text(T("autoSales",r.UncostedSales),895,true);
+            }
             if(index.FirstMissing!=0)
                 Text(T("reviewGap",Range(index.FirstMissing,index.LastMissing)),895,true);
             if(r.GapCash!=0 || r.GapEquity!=0)
@@ -62,10 +70,10 @@ namespace ProbablyAccountant
             if(r.End[A.Suspense]!=0)
             {
                 Row();
-                Text(T("reviewSuspense",N(r.End[A.Suspense])),640,true);
+                Text(T("reviewSuspense",T(r.End[A.Suspense]<0?"credit":"debit"),N(Math.Abs(r.End[A.Suspense]))),640,true);
                 Button(T("tView"),()=>Navigate("tDaily",x=>{
                     x.From=Book.First;x.To=r.To;x.Span=r.To-Book.First+1;
-                    x.Account=Array.IndexOf(Accounts,A.Suspense);
+                    x.SingleAccount=true; x.Account=Array.IndexOf(Accounts,A.Suspense);
                 }),225);
                 End();
             }
@@ -102,6 +110,11 @@ namespace ProbablyAccountant
             Check("equityCheck",r.EquityCheck,Rights);
             Check("discrepancy",r.CashCheck,new[]{A.Cash},r.Unknown==0?(Flow?)null:Flow.Unclassified);
             Check("bridge",r.BridgeCheck,Accounts);
+            if(r.StockDifference!=0)
+            {
+                Check("xStockDifference",r.StockDifference,new[]{A.Suspense});
+                Check("xRemainingBridge",r.BridgeCheck-r.StockDifference,Accounts);
+            }
             Rule(889,1);
             if(index.Issues.Count!=0)
             {

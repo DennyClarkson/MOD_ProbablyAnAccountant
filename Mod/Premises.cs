@@ -21,7 +21,7 @@ namespace ProbablyAccountant
             int from=v.From,to=v.To,span=v.Span;
             Navigate("tDaily",x=>{
                 x.From=from; x.To=to; x.Span=span;
-                x.Account=Array.IndexOf(Accounts,account);
+                x.SingleAccount=true; x.Account=Array.IndexOf(Accounts,account);
             });
         }
 

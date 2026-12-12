@@ -8,10 +8,51 @@ namespace ProbablyAccountant
 {
     internal static partial class Reader
     {
+        static RectTransform indexLeaf;
+        static Book indexOwner;
+        static string indexLanguage;
+        static Button[] sections;
+
+        static void ForgetIndex()
+        {
+            indexLeaf=null; indexOwner=null; indexLanguage=null;
+            sections=null;
+        }
+
+        static void ResetPage(RectTransform root)
+        {
+            if(!indexLeaf || indexLeaf.parent!=root || !ReferenceEquals(indexOwner,Book) ||
+               indexLanguage!=Language+T("indexDaily") || sections==null || sections.Length!=Menu.Length)
+            {
+                ForgetIndex();
+                CustomUIBuilder.ClearContainer(root);
+                return;
+            }
+            // Only the bound controls to the right change. Remove them from
+            // layout and hit testing synchronously before the next layout pass.
+            for(int i=root.childCount-1;i>=0;i--)
+            {
+                var child=root.GetChild(i);
+                if(child==indexLeaf) continue;
+                child.gameObject.SetActive(false);
+                child.SetParent(null,false);
+                UnityEngine.Object.Destroy(child.gameObject);
+            }
+        }
+
         // This leaf is a sibling of the scroll view. The date and index
         // therefore stay visible even at the bottom of a long report.
         static void Contents()
         {
+            string current=v.Page=="lotCard"?"lots":v.Page=="voucher" || v.Page=="memoGroup"?"journal":
+                v.Page=="account"?"trial":v.Page=="review"?"statements":v.Page=="evidence"?"ratios":v.Page;
+            if(indexLeaf)
+            {
+                for(int i=0;i<Menu.Length;i++)
+                    sections[i].name=Menu[i]==current?"CSA.Active":"CSA.Index";
+                return;
+            }
+            sections=new Button[Menu.Length];
             ui.BeginColumn(4,TextAnchor.UpperLeft);
             var leaf=ui.CurrentContainer;
             var layout=leaf.GetComponent<LayoutElement>()??leaf.gameObject.AddComponent<LayoutElement>();
@@ -19,8 +60,6 @@ namespace ProbablyAccountant
             leaf.anchorMin=leaf.anchorMax=leaf.pivot=new Vector2(0,1);
             leaf.anchoredPosition=new Vector2(26,-18);
             leaf.sizeDelta=new Vector2(174,712);
-            string current=v.Page=="lotCard"?"lots":v.Page=="voucher" || v.Page=="memoGroup"?"journal":
-                v.Page=="account"?"trial":v.Page=="review"?"statements":v.Page=="evidence"?"ratios":v.Page;
             for(int i=0;i<Menu.Length;i++)
             {
                 if(i==0 || i==3 || i==7)
@@ -32,6 +71,7 @@ namespace ProbablyAccountant
                     ui.Last.text.fontSizeMin=14;ui.Last.text.fontSizeMax=18;
                     ui.Last.text.enableWordWrapping=false;
                     ui.Last.text.fontStyle=FontStyles.Bold;
+                    ui.Last.text.name="CSA.Section";
                 }
                 string page=Menu[i];
                 Button(T(page),()=>{
@@ -42,11 +82,13 @@ namespace ProbablyAccountant
                     }
                     else if(page!=v.Page || v.Focus!=null) Navigate(page);
                 },172,current==page,true,36);
+                sections[i]=ui.Last.button;
             }
             ui.AddSpace(5);
             Button(T("language")+" · "+(Language=="Auto"?T("auto"):Language),
                 ()=>{Remember();Main.Switch(false);Render();},172,height:36);
             End();
+            indexLeaf=leaf; indexOwner=Book; indexLanguage=Language+T("indexDaily");
         }
 
         static void GoCurrent(int length)
@@ -54,13 +96,14 @@ namespace ProbablyAccountant
             Push();
             int account=v.Page=="tDaily"?v.Account:v.Page=="journal"?Math.Max(0,v.Account-1):0;
             v=new View{Page=length==1?"tDaily":"statements",Full=v.Full,
+                SingleAccount=length==1 && (v.Page=="tDaily" && v.SingleAccount || v.Page=="journal" && v.Account>0),
                 Account=length==1?account:0, Sheet=v.Page=="statements"?v.Sheet:0};
             Current(length);
         }
 
         static void Toolbar(int to)
         {
-            bool period=v.Page!="lotCard" && v.Page!="history" && v.Page!="lots" && v.Page!="voucher" && v.Page!="memoGroup" && v.Page!="notes";
+            bool period=v.Page!="exportBook" && v.Page!="lotCard" && v.Page!="history" && v.Page!="lots" && v.Page!="voucher" && v.Page!="memoGroup" && v.Page!="notes";
             Row();
             Compact(T(v.Page),308,true);
             var heading=ui.Last.text;
@@ -73,9 +116,9 @@ namespace ProbablyAccountant
             Button(T("recall"),()=>{Push();v=mark.Copy();Render();},114,enabled:mark!=null);
             if(mark!=null) ui.WithTooltip(T(mark.Page)+" · "+(mark.Page=="lotCard"?
                 ItemNames.At(Book,mark.Filter).Replace("<","(").Replace(">",")"):Range(mark.From,mark.To)));
-            if(period)
+            if(v.Page!="exportBook")
             {
-                Button(T("export"),Export,138,enabled:v.From<=v.To && v.Until==0);
+                Button(T("export"),OpenExport,138);
                 ui.WithTooltip(T("exportScope"));
             }
             End();
@@ -153,6 +196,7 @@ namespace ProbablyAccountant
         {
             Text(text,width,accent);
             ui.Last.text.alignment=TextAlignmentOptions.MidlineRight;
+            ui.Last.text.margin=new Vector4(0,0,10,0);
         }
 
         static void Figure(string value,float width,bool accent=false)
@@ -161,6 +205,7 @@ namespace ProbablyAccountant
             var t=ui.Last.text;
             t.name="CSA.Figure";
             t.alignment=TextAlignmentOptions.MidlineRight;
+            t.margin=new Vector4(0,0,10,0);
             t.enableAutoSizing=true; t.fontSizeMin=13;t.fontSizeMax=19;
             t.enableWordWrapping=false;
         }

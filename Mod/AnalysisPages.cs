@@ -69,6 +69,7 @@ namespace ProbablyAccountant
             if (r == null) { b.AddLabel(T("none")); return; }
             var previous = prior?.Ratios().ToDictionary(x => x.Key);
             Text(b, "apRatioIntro");
+            if(r.Provisional || prior?.Provisional==true) Text(b,"apProvisional");
             if (r.Days > 0) Text(b, "apCurrent", r.From, r.To, r.Days);
             if (prior != null && prior.Days > 0) Text(b, "apPrior", prior.From, prior.To, prior.Days);
             Text(b, "apMean");
@@ -144,6 +145,21 @@ namespace ProbablyAccountant
                 .Last.SetPreferredSize(470, 38);
         }
 
+        // Even where no projection is justified, show which complete weeks
+        // actually contributed observations. Never replace a saved valuation.
+        internal static void ObservedWeeks(CustomUIBuilder b,Book book,Dcf model)
+        {
+            if(model.From<1 || model.To<model.From || model.To>=book.Day) return;
+            Text(b,"actualWeeks");
+            for(int d=model.From;d<=model.To-Period.Week+1;d+=Period.Week)
+            {
+                var w=new Report(book,d,d+Period.Week-1);
+                if(!w.Complete) { Text(b,"sampleGap",w.From,w.To); continue; }
+                Text(b,"actualWeek",w.From,w.To,Reader.N(w.Revenue),Reader.N(w.Free),
+                    T(w.Provisional?"provisional":w.Estimated?"estimated":"verified"));
+            }
+        }
+
         public static void Valuation(CustomUIBuilder b, Book book, Report r, Action<int,int> review)
         {
             if (r == null || book == null) { b.AddLabel(T("none")); return; }
@@ -159,6 +175,7 @@ namespace ProbablyAccountant
             if (!model.Equity.HasValue || model.Cases == null || model.Cases.Length != 3)
             {
                 Text(b, string.IsNullOrEmpty(model.Reason) ? "dcfUnstable" : model.Reason);
+                ObservedWeeks(b,book,model);
                 if (model.Reason == "dcfGap" && model.From > 0)
                 {
                     if (seal.Model < Dcf.CurrentModel) Text(b, "historicCheck");

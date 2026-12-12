@@ -22,7 +22,7 @@
 | 6 | 移动、堆叠、拆分 | 已支持同一实例移位、同类可堆叠库存及 `OnToolTarget`、`AddLooseTo`、`TryAbsorb`、`TakeOneOut` | 普通堆叠按单价乘数量，压缩包保留总价。原料和可堆叠同类物品用成本池。不可堆叠的黑灯沿用已有成本池至耗尽，之后按独立编号核对。散件与包内同种材料一端实减一件、另一端唯一实增一件时转移原成本。未匹配的压缩或拆包留待盘点。 |
 | 7 | 顾客摆上柜台，尚未成交 | 已支持 `GetAllOwnedItems(false,true)` 和 `IsItemEffectivelyOwned` | 覆盖店内隐藏栏和夜间存放处，另读场外及播放器，去重并验证自身和容器所有权，顾客库存以及等待翻页的货物不计入。 |
 | 8 | 生产投料、加工、完工 | 部分支持 `ConsumeRequiredAdditionalItems`、`StampPrintMaterials`、`CraftingRecipe.Craft`、[制瓶与水处理](production.md#制瓶集水与净水)及[熔炉加工](production.md#熔炉分割水培和材料压缩) | 打印按机器建在制，普通配方和打印分别在 `TryCraftInside` 与 `FinishPrinting` 核对有效自有交付。**实机**配给水成本 24 归瓶后开工转入在制，第 10 晚按 24 完工。配方和打印可核对 `SlotMarker.StackItemUnchecked` 合堆，水培按设备与种子跟踪耗水、用电和收获。支持按次领料、压缩包和[跨夜发酵](production.md#装瓶与发酵)。熔炉核对本机输入、输出和助熔剂，产量不匹配时留待盘点。 |
-| 9 | 多产品、副产品、拆解、回收 | 部分支持多产物分摊、手工与自动分割、`RecyclerHelper.RunNight` 和 `DeconstructorHelper.RunNight`，详见[生产核对](production.md) | 已知成本通常按产物相对基础价值分配。回收按完工实物相对 BASE 和剩余进度的等价单位分配，[机器转出时处理剩余在制](recycling.md)。[手工整机拆解](manual-dismantling.md)核对散件、合堆和压包，拆解仅结转完整批次，原样转移部件不重计。分步拆解、直接混料或溢出待核。 |
+| 9 | 多产品、副产品、拆解、回收 | 部分支持多产物分摊、手工与自动分割、`RecyclerHelper.RunNight` 和 `DeconstructorHelper.RunNight`，详见[生产核对](production.md) | 已知成本通常按产物相对基础价值分配。回收按完工实物相对 BASE 和剩余进度的等价单位分配，[机器转出时处理剩余在制](recycling.md)。[手工整机与分步拆解](manual-dismantling.md)核对散件、合堆和压包。可确认的分步交付与剩余机身按相对 BASE 分配成本。夜间拆解仅结转完整批次，原样转移部件不重计。无法匹配、直接混料或溢出仍可能产生差额。 |
 | 10 | 取消、中断、失败、部分完成 | 部分支持 `MachinePrinter.CancelPrinting` 和回收跨夜进度。其他中断路径待支持 | 打印取消时原版解锁机器和芯片，未退回已耗材料，剩余在制转损失。暂停保留在制。打印和配方发生耗用但交付失败时保留待核记录。部分拆解仍有缺口。 |
 | 11 | 购买能源、充电、实际耗电 | 部分支持。**实机**夜间 `OnServicePaid("POWER_SERVICE",cost)`。另接 `CurrentConverterHelper.Supply`、`PowerHelper` 储能读数 | 固定电费按实扣列经营费用。夜间转换器仅分配已确认账单的可归属份额，同费率部分抵扣或换机待核，详见[用电分摊](production.md)。可归属的打印、回收、拆解及配方耗电进入批次。整块入料电池的余电随原料转入，耗电指标只含实际动力，旧账无法区分时另提示。续作打印保留未观察到的前期成本缺口。同炉同帧、独立取电且能匹配实物的熔炉批次可归集实际动力支出。 |
 | 12 | 免费能源、自产能源 | 部分支持普通电池无直接付款时的充电数量。自产成本归集待支持 | `Supply` 会先用店铺已有能源。发电、转充和共享供电的来源关系不能仅由剩余电量推定。 |
@@ -67,7 +67,7 @@
 | [Acceptance.cs](../Tests/Acceptance.cs) 与 [DailyTests.cs](../Tests/DailyTests.cs) | 离线验证购销、在制、生产用电、固定电费、减值、升级与处置、出水成本及读档排重。 | 直接操作合成账簿，未触发游戏补丁。 |
 | [LeaseAndBaseTests.cs](../Tests/LeaseAndBaseTests.cs) | 离线验证周租计提、宽限、跨周付款、旧档期初、已知投入按 BASE 权重分配，以及全缺、部分缺失、已知零成本。 | 不含房东对话、机器身份与物品交付。 |
 | [VerifyAdapters.ps1](../tools/VerifyAdapters.ps1) | 离线回放库存、交易、剧情、制作、售货、设备租购、个人消费及隐藏箱。 | 合成游戏接口，不能核实游戏调用时序。 |
-| [VerifyHooks.ps1](../tools/VerifyHooks.ps1) | 本构建有 127 个静态指定目标和 57 个动态解析的剧情目标，共 184 个，含生命周期补丁。检查唯一性、方法体与观察器签名。 | 不执行补丁，不证明原版触发次数、条件或金额。 |
+| [VerifyHooks.ps1](../tools/VerifyHooks.ps1) | 本构建有 134 个静态指定目标和 57 个动态解析的剧情目标，共 191 个，含生命周期补丁。检查唯一性、方法体与观察器签名。 | 不执行补丁，不证明原版触发次数、条件或金额。 |
 
 `PlayerStore.EndNight` 每扣除一项启用服务的费用后调用一次 `OnServicePaid`。正常过夜由 [Main.cs](../Mod/Main.cs) 在 `BeginDay` 入口结清上一营业日，`SaveGame` 入口暂存检查点。读档时 `OnGameLoadedInit` 清空旧账套，`OnGameLoadedLate` 恢复当前账套。[保存时序](timing.md)记录了触发顺序及例外。
 

@@ -355,6 +355,7 @@ namespace ProbablyAccountant
             ManualReceipts();
             ManualReviews();
             ManualBoundaries();
+            StageReplay();
         }
     }
 }

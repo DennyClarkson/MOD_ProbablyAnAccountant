@@ -40,7 +40,7 @@ namespace ProbablyAccountant
                 if(week.Days==0) right=L.T("weekWaiting");
                 else
                 {
-                    string status=week.Gap?L.T("coverageGap"):!week.Verified || week.BridgeCheck!=0?L.T("missingShort"):
+                    string status=week.Gap?L.T("coverageGap"):week.Provisional?L.T("provisional"):
                         week.Estimated?L.T("estShort"):L.T("verified");
                     right=L.T("weeklySummary",Reader.N(week.Profit),status);
                 }

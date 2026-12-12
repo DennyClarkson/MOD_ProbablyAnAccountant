@@ -40,10 +40,21 @@ namespace ProbablyAccountant
                v.Metric=="aCost" || v.Metric=="expenses" || v.Metric=="aOther")
                 Text(T("traceActivity"),895);
         }
+        static void TotalT()
+        {
+            int from=r.From, to=r.To, span=v.Span;
+            Navigate("tDaily",x=>{
+                x.From=from; x.To=to; x.Span=span; x.SealedOnly=true;
+                x.Matched=x.Full?0:to-from+1;
+            });
+        }
         static void Ledger()
         {
             MetricHeading();
-            Text(T("trialNote"));
+            Row();
+            Compact(T("trialNote"),684);
+            Button(T("tGeneral"),TotalT,211,enabled:r.To>=r.From);
+            End();
             Row(); Text(T("subject"),274,true);
             foreach(string k in new[]{"begin","debit","credit","end","prior"}) RightLabel(T(k),123,true);
             End();
@@ -71,37 +82,42 @@ namespace ProbablyAccountant
         static void Account()
         {
             A a=v.Focus[0];
-            ui.AddHeader(T("a"+a));
-            Text(T("tAccountNote"));
             Row();
-            foreach(string k in new[]{"begin","debit","credit","end","prior"}) Text(T(k),168,true);
-            End();
-            Row();
-            foreach(var t in new[]{r.Opening,r.Debit,r.Credit,r.End,prior?.End}) Text(t==null?"—":N(t[a]),168);
-            End();
-            var refs=new List<(int index,Line line)>();
-            for(int i=r.FirstPosting;i<r.AfterPostings;i++)
-            {
-                var e=Book.Journal[i];
-                if(e.Day>r.To || e.Day<r.From) continue;
-                foreach(var l in e.Lines) if(l.Debit==a || l.Credit==a) refs.Add((i,l));
-            }
-            Row(); Text(T("debit"),432,true);Text(T("credit"),432,true);End();
-            foreach(var record in Paginate(refs))
-            {
-                var l=record.line; int i=record.index;
-                string label=VoucherId(i)+"   "+T("day",Book.Journal[i].Day)+"    "+N(l.Amount);
-                Row();
-                if(l.Credit==a) Text(" ",432);
-                Button(label,()=>Navigate("voucher",x=>x.Selected=i),432);
-                End();
-            }
+            Compact(T("a"+a),350,true);
+            Button(T("tGeneral"),TotalT,242,enabled:r.To>=r.From);
             int limit=r.OpeningLimit(Book);
             if(limit>0) Button(T("periodStart"),()=>Navigate("journal",x=>{
                 x.From=Book.First; x.To=Book.Journal[limit-1].Day;
                 x.Account=Array.IndexOf(Accounts,a)+1;x.Span=x.To-x.From+1;
                 x.Until=limit; x.SealedOnly=true;
-            }),225);
+            }),274);
+            End();
+            Row();
+            foreach(string k in new[]{"begin","debit","credit","end","prior"}) RightLabel(T(k),176,true);
+            End();
+            Row();
+            foreach(var t in new[]{r.Opening,r.Debit,r.Credit,r.End,prior?.End}) Figure(t==null?"—":N(t[a]),176);
+            End();
+            var refs=new List<PairedLedger.Posting>();
+            for(int i=r.FirstPosting;i<r.AfterPostings;i++)
+            {
+                var e=Book.Journal[i];
+                if(e.Day>r.To || e.Day<r.From) continue;
+                foreach(var l in e.Lines) if(l.Debit==a || l.Credit==a) refs.Add(new PairedLedger.Posting(i,l,a));
+            }
+            var display=PageIndices(refs.Count,6);
+            ui.BeginColumn(TGap,UnityEngine.TextAnchor.UpperLeft);
+            THeader(a);
+            foreach(int i in display)
+            {
+                TRow();
+                if((i&1)!=0) Shade(false);
+                TPosting(refs[i],true);
+                End();
+            }
+            Rule(TWidth,1);
+            End();
+            Compact(T("tAccountNote"),TWidth);
         }
         static int row;
         static Comparison comparison;
@@ -139,7 +155,7 @@ namespace ProbablyAccountant
             if(prior!=null)
             {
                 Amount(get(prior),()=>Detail(prior),160);
-                Figure(comparison==Comparison.Ready?N(get(r)-get(prior)):"—",160);
+                Figure(comparison==Comparison.Ready || comparison==Comparison.Unverified?N(get(r)-get(prior)):"—",160);
             }
             End();
         }
@@ -148,6 +164,15 @@ namespace ProbablyAccountant
             if(r.Days==0 && (r.Gap || r.To<Book.First || r.Expected>0)) { Text(T("none")); return; }
             if(r.Days>0)
             {
+                Row(); Shade(true);
+                Compact(T("autoSummary",N(r.Revenue),N(r.Profit),N(r.Cash)),630,true);
+                Compact(T(r.Gap?"coverageGap":r.Provisional?"provisional":r.Estimated?"estimated":"verified"),255,true);
+                End();
+                if(r.Provisional)
+                {
+                    Compact(T("autoFigures",N(r.CashCheck),N(-r.End[A.Suspense])),890);
+                    if(r.UncostedSales>0) Compact(T("autoSales",r.UncostedSales),890,true);
+                }
                 Row();
                 string[] sheets={"shortProfit","shortPosition","shortFlow","shortBridge"};
                 for(int i=0;i<sheets.Length;i++)
@@ -192,7 +217,7 @@ namespace ProbablyAccountant
             foreach(var a in new[]{A.Capital,A.Draw,A.Retained}) Value("a"+a,p=>-p.End[a],new[]{a});
             Value("unclosed",p=>p.End.Earnings,ProbablyAccountant.Book.Income);
             Value("owners",p=>p.Equity,Rights);
-            if(r.End[A.Suspense]!=0 || (prior?.End[A.Suspense]??0)!=0) Value("aSuspense",p=>p.End[A.Suspense],new[]{A.Suspense});
+            if(r.End[A.Suspense]!=0 || (prior?.End[A.Suspense]??0)!=0) Value("xUnassigned",p=>-p.End[A.Suspense],new[]{A.Suspense});
             Value("positionCheck",p=>p.PositionCheck,Accounts);
             }
             var cash=new[]{A.Cash};
@@ -217,12 +242,14 @@ namespace ProbablyAccountant
             Value("operatingOther",p=>p.OperatingOther,new[]{A.Other});
             Value("noncash",p=>p.NonCash,new[]{A.Depreciation,A.Loss,A.Cost,A.Expense,A.Equipment});
             Value("working",p=>-p.WorkingChange,StockAccounts.Concat(new[]{A.Receivable,A.Prepaid,A.Payable,A.RentDue}).ToArray());
+            bool stock=r.StockDifference!=0 || (prior?.StockDifference??0)!=0;
+            if(stock) Value("xStockDifference",p=>p.StockDifference,new[]{A.Suspense});
             Value("paidInterest",p=>-p.Interest,new[]{A.Interest});
             Value("fOperating",p=>p.Operating,cash,Flow.Operating);
             Value("addInterest",p=>p.Interest,new[]{A.Interest});
             Value("capex",p=>-p.Capex,new[]{A.Equipment,A.Shop});
             Value("fcff",p=>p.Free,Accounts);
-            Value("bridge",p=>p.BridgeCheck,Accounts);
+            Value(stock?"xRemainingBridge":"bridge",p=>p.BridgeCheck-p.StockDifference,Accounts);
         }
     }
 }

@@ -31,7 +31,7 @@ namespace ProbablyAccountant
             return false;
         }
 
-        static void WriteRow(TextWriter writer, params object[] cells)
+        internal static void WriteRow(TextWriter writer, params object[] cells)
         {
             for (int i = 0; i < cells.Length; i++)
             {

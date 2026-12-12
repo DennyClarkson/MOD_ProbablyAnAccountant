@@ -17,8 +17,18 @@ namespace ProbablyAccountant
             string basis=metric=="inventoryDays"?(numerator?"days":"inv"):
                 numerator?null:metric=="turnover"?"inv":
                 metric=="roa" || metric=="assetTurn"?"assets":metric=="roe"?"owners":null;
-            if(basis==null) Focus(accounts);
-            else Navigate("evidence",x=>x.Evidence=basis);
+            if(basis!=null) { Navigate("evidence",x=>x.Evidence=basis); return; }
+            // Trial balances include month-end transfers. Carry the same
+            // activity heading as the income statement into ratio drilldowns.
+            if(!numerator && (metric=="grossMargin" || metric=="operatingMargin" || metric=="netMargin") ||
+                numerator && metric=="assetTurn")
+                Focus(accounts,r,"aSales",p=>p.Revenue);
+            else if(numerator && metric=="grossMargin") Focus(accounts,r,"gross",p=>p.Gross);
+            else if(numerator && metric=="operatingMargin") Focus(accounts,r,"ebit",p=>p.EBIT);
+            else if(metric=="netMargin" || metric=="roa" || metric=="roe" || metric=="cashProfit")
+                Focus(accounts,r,"net",p=>p.Profit);
+            else if(numerator && metric=="turnover") Focus(accounts,r,"aCost",p=>p.Cost);
+            else Focus(accounts);
         }
 
         static void Evidence()
@@ -40,7 +50,7 @@ namespace ProbablyAccountant
                 {
                     Row();
                     Text(T("apFormulaturnover"),480);
-                    Button(T("aCost")+"   "+Number(r.Cost),()=>Focus(new[]{A.Cost}),253);
+                    Button(T("aCost")+"   "+Number(r.Cost),()=>Focus(new[]{A.Cost},r,"aCost",p=>p.Cost),253);
                     Figure(r.Turnover.HasValue?T("apUnittimes",Number(r.Turnover.Value)):"—",127,true);
                     End();
                 }

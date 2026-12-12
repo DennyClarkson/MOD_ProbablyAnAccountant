@@ -27,6 +27,7 @@ namespace ProbablyAccountant
             {
                 Compact(T(key),169,true);
                 ui.Last.text.alignment=TMPro.TextAlignmentOptions.MidlineRight;
+                ui.Last.text.margin=new UnityEngine.Vector4(0,0,10,0);
             }
             End();
             Rule(884,2);

@@ -1,0 +1,95 @@
+using System;
+using System.Globalization;
+using System.Linq;
+using static ProbablyAccountant.L;
+
+namespace ProbablyAccountant
+{
+    internal static partial class Reader
+    {
+        // An individual voucher really belongs to its event day. Stock cards,
+        // settings and the archive have no selected period of their own.
+        static void OpenExport()
+        {
+            int from=v.From, to=v.To, span=v.Span;
+            if((v.Page=="voucher" || v.Page=="memoGroup") && v.Selected>=0 && v.Selected<Book.Journal.Count)
+            {
+                from=to=Book.Journal[v.Selected].Day;
+                span=1;
+            }
+            else if(v.Page=="lots" || v.Page=="lotCard" || v.Page=="history" || v.Page=="notes")
+            {
+                from=Book.First; to=Book.Day; span=to-from+1;
+            }
+            if(to<from && from==Book.Day) to=from;
+            Navigate("exportBook",x=>{x.From=from;x.To=to;x.Span=span;});
+        }
+
+        static void ExportPage()
+        {
+            bool valid=v.From>0 && v.From<=v.To && v.To<=Book.Day;
+            bool same=valid && v.From==Book.First && v.To==Book.Day;
+            Text(T("exportPrompt"),900,true);
+            Row(); Shade(true);
+            Compact(T("exportRange"),215,true);
+            Compact(valid?Range(v.From,v.To):T("noClose"),330);
+            Button(T("exportSelected"),()=>Export(false,true),335,true,height:42,enabled:valid);
+            End();
+            Row();
+            Compact(T("everyDate"),215,true);
+            Compact(Range(Book.First,Book.Day),330);
+            Button(T("exportEverything"),()=>Export(true,true),335,!valid,height:42);
+            End();
+            Row();
+            Compact(T("exportJournal"),215,true);
+            Compact(valid?Range(v.From,v.To):T("noClose"),330);
+            Button(T("exportOne"),()=>Export(false,false),335,height:38,enabled:valid);
+            End();
+            Rule(892,1);
+            Text(T("exportPackage"),892);
+            Text(T("exportBasis",Book.Day),892);
+            Text(T("exportScope"),892);
+            if(!same && valid && v.To==Book.Day && v.From==Book.Day) Text(T("exportToday"),892,true);
+        }
+
+        static string TodayTerms()
+        {
+            if(!ReferenceEquals(Main.Current,Book) || Main.Blocked || !PlayerStore.HasInstance) return null;
+            var store=PlayerStore.Instance;
+            string lease=store.IsPayingRent()?T("rentStatus",store.rentValue,store.temporaryRent,store.GetRentDayCounter()):
+                store.isPayingMortgage?T("mortgageStatus",store.mortgageWeekLeft,store.mortgageWeeklyPayment):T("ownedStatus");
+            return lease+"  "+T("apNext",T(Main.Impair?"apEnabled":"apDisabled"),Main.Rate);
+        }
+
+        static void Export(bool all,bool bundle)
+        {
+            int from=all?Book.First:v.From,to=all?Book.Day:v.To;
+            int span=all?to-from+1:v.Span;
+            try
+            {
+                string stem="exports/D"+from+"-"+to+"-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff",CultureInfo.InvariantCulture);
+                string root=ModHelper.GetModDataFolder(Id).Replace('\\','/')+"/";
+                if(bundle)
+                {
+                    int count=ExportWriter.Save(stem,ReportExport.Files(Book,from,to,span,!all && v.Full,
+                        key=>T(key),Summary,key=>ItemNames.At(Book,key),TodayTerms()),
+                        (path,bytes)=>ModHelper.WriteModDataFileBytes(Id,path,bytes),
+                        path=>ModHelper.ReadModDataFileBytes(Id,path));
+                    notice=T("exportDone",count,root+stem+"/00-index.csv");
+                }
+                else if(!Book.Entries(from,to).Any()) notice=T("exportNone");
+                else
+                {
+                    var data=LedgerCsv.Export(Book,from,to,key=>T(key),Summary);
+                    string name=stem+".csv";
+                    ModHelper.WriteModDataFileBytes(Id,name,data);
+                    byte[] check=ModHelper.ReadModDataFileBytes(Id,name);
+                    if(check==null || !check.SequenceEqual(data)) throw new InvalidOperationException("CSV readback");
+                    notice=T("exported",from,to,root+name);
+                }
+            }
+            catch(Exception ex) { notice=T("exportError"); Main.Warn(ex.Message); }
+            Refresh();
+        }
+    }
+}

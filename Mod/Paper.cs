@@ -183,8 +183,8 @@ namespace ProbablyAccountant
             bool red=alert || daily && !good;
             bool index=btn.name=="CSA.Index";
             bool posting=btn.name=="CSA.Posting";
-            bool link=btn.name=="CSA.Link" || btn.name=="CSA.Number" || posting;
-            bool amount=btn.name=="CSA.Number";
+            bool amount=btn.name=="CSA.Number" || btn.name=="CSA.TNumber";
+            bool link=btn.name=="CSA.Link" || amount || posting;
             bg.sprite=link?null:Ticket();
             bg.type=link?Image.Type.Simple:Image.Type.Sliced;
             bg.color=Color.white;
@@ -195,7 +195,9 @@ namespace ProbablyAccountant
             cc.highlightedColor=selected?(red?Rgb(0xa94c32):Rgb(0x366c68)):Rgb(0xffe9a8);
             cc.pressedColor=selected?Ink:Mark;
             cc.disabledColor=new Color32(158,131,94,78);
-            cc.fadeDuration=.055f;cc.colorMultiplier=1;
+            // The game creates each prefab with a white canvas tint. Never
+            // tween the whole page from white when assigning its paper style.
+            cc.fadeDuration=0;cc.colorMultiplier=1;
             btn.transition=Selectable.Transition.ColorTint;btn.colors=cc;
             foreach(var txt in btn.GetComponentsInChildren<TextMeshProUGUI>(true))
             {
@@ -208,7 +210,8 @@ namespace ProbablyAccountant
                     var parent=btn.GetComponent<HorizontalOrVerticalLayoutGroup>();
                     if(parent) parent.enabled=false;
                     rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;
-                    rect.offsetMin=new Vector2(5,1);rect.offsetMax=new Vector2(-3,-1);
+                    rect.offsetMin=new Vector2(posting?10:amount?4:5,1);
+                    rect.offsetMax=new Vector2(amount?-10:posting?-4:-3,-1);
                     txt.alignment=amount?TextAlignmentOptions.MidlineRight:TextAlignmentOptions.MidlineLeft;
                     txt.enableWordWrapping=!amount && !posting;
                     txt.margin=Vector4.zero;
@@ -233,7 +236,7 @@ namespace ProbablyAccountant
             tint.selectedColor=Rgb(0xfff1c4);
             tint.pressedColor=Rgb(0xe9bd72);
             tint.disabledColor=Rgb(0xd9be89);
-            tint.colorMultiplier=1; tint.fadeDuration=.055f;
+            tint.colorMultiplier=1; tint.fadeDuration=0;
             field.transition=Selectable.Transition.ColorTint;
             field.colors=tint;
         }
@@ -245,7 +248,7 @@ namespace ProbablyAccountant
                 if(txt.GetComponentInParent<TMP_Dropdown>() || txt.GetComponentInParent<TMP_InputField>()) continue;
                 if(txt.name=="CSA.Print" || txt.name=="Label" && ((Color32)txt.color).r==55) continue;
                 Color32 color=txt.color;
-                Color32 ink=color.r==253 && color.g==210?(daily?Rust:Sea):Ink;
+                Color32 ink=txt.name=="CSA.Section" || color.r==253 && color.g==210?(daily?Rust:Sea):Ink;
                 txt.color=txt.name=="CSA.Band"?Cream:txt.name=="CSA.Warning"?Rust:
                     txt.name=="CSA.Figure"?ValueInk(txt.text,ink):ink;
                 Typeface(txt,txt.name=="CSA.Figure");
@@ -255,6 +258,13 @@ namespace ProbablyAccountant
                     !btn.GetComponentInParent<TMP_InputField>()) ButtonInk(btn,daily);
             foreach(var bar in root.GetComponentsInChildren<Scrollbar>(true))
                 if(bar.targetGraphic) bar.targetGraphic.color=Rgb(0xb98156);
+            foreach(var field in root.GetComponentsInChildren<Selectable>(true))
+            {
+                var colors=field.colors;
+                if(colors.fadeDuration==0) continue;
+                colors.fadeDuration=0;
+                field.colors=colors;
+            }
             foreach(var input in root.GetComponentsInChildren<TMP_InputField>(true))
             {
                 Field(input);

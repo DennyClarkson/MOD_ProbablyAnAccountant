@@ -179,6 +179,8 @@ namespace ProbablyAccountant
             if(key==Book.CommissaryKey) return T("commissaryBalance");
             if(key.StartsWith("power/",StringComparison.Ordinal)) return T("lotEnergy",Lot(key.Substring(6),depth+1));
             if(key.StartsWith("print/",StringComparison.Ordinal)) return T("lotPrint",Lot(key.Substring(6),depth+1));
+            if(key.StartsWith("dismantle/stage#",StringComparison.Ordinal)) return T("lotStage",key.Substring(16));
+            if(key.StartsWith("dismantle/batch#",StringComparison.Ordinal)) return T("lotDismantle",key.Substring(16));
             if(key.StartsWith("water.batch#",StringComparison.Ordinal)) return T("lotWaterBatch",key.Substring(12));
             if(key.StartsWith("recycle/progress/",StringComparison.Ordinal)) return T("lotRecycle",Lot(key.Substring(17),depth+1));
             if(key.StartsWith("grow/",StringComparison.Ordinal))

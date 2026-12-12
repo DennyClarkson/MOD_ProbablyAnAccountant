@@ -7,10 +7,16 @@ namespace ProbablyAccountant
 {
     internal static partial class Economy
     {
-        // The same yield helpers also serve previews, individual components
-        // and the night shift. Only the synchronous whole-machine action owns
-        // the new units. Never call a factory, repeat the roll or run the tool.
+        // Share a receipt observer between manual stages and terminal dismantling.
+        // No factory calls, repeated rolls or inference from the end-of-day stock.
         [ThreadStatic] static Salvage salvage;
+
+        // An installed fixture is part of its host. Preserve any previously
+        // recorded lot, separately priced item or loose/modified component.
+        static bool FixedPanel(GameItem i) => i.IsTag("RUINED_COMPONENT_TAG")
+            && Host(i)?.IsTag("RUINED_MACHINE_V2_TAG") == true && Quantity(i) == 1
+            && !i.IsTag("BOUGHT_PRICE_TAG") && Charge(i) == 0 && Base(i) == 0
+            && Main.Current?.Lots.ContainsKey(Key(i)) != true;
 
         sealed class Unit
         {
@@ -35,6 +41,10 @@ namespace ProbablyAccountant
             internal readonly List<Unit> Units = new List<Unit>();
             internal Unit Current;
             internal bool Invalid;
+            internal GameItem Target;
+            internal Part Body;
+            internal string Material, Reveal;
+            internal HashSet<GameItem> Children;
 
             internal static Dictionary<GameItem, (string Key, decimal Qty)> Counts(GameInventory grid) =>
                 grid?.childItems.Where(i => MaterialCompactorHelper.KindOfCompacted(i) != null)
@@ -74,11 +84,12 @@ namespace ProbablyAccountant
             {
                 if (Invalid || Pending == null || Pending.Values.Any(n => n != 0) || Current != null
                     || Filled.Any(item => !Held(item) || item.parentInventory != Grid)
-                    || Units.Count == 0 || !Inputs.Keys.All(Destroyed) || !Merge.Valid(Merges) || !CheckGrid(null))
+                    || Body == null && (Units.Count == 0 || !Inputs.Keys.All(Destroyed))
+                    || !Merge.Valid(Merges) || !CheckGrid(null))
                     return null;
                 var stock = new HashSet<GameItem>(Stock());
                 if (Merges.Any(m => !stock.Contains(m.Target)) ||
-                    Tool.parentInventory != null && Filled.Any(i => !stock.Contains(i))) return null;
+                    (Body != null || Tool?.parentInventory != null) && Filled.Any(i => !stock.Contains(i))) return null;
                 var numbered = new HashSet<string>();
                 foreach (var item in Filled.Concat(Units.Where(u => u.Packed == false).Select(u => u.Item)))
                 {
@@ -110,6 +121,210 @@ namespace ProbablyAccountant
                     .Select(g => new Part(g.Key.Key, g.Key.Type, g.Count(), g.Key.Weight, g.Key.Account, g.Key.UnitBase))
                     .ToArray();
             }
+        }
+
+        // Individual actions may leave the machine usable. Only reallocate
+        // the identified machine's net basis, never adjacent goods or tools.
+        static Salvage Stage(GameItem machine, GameItem target, GameItem tool, string material, string tag)
+        {
+            if (!Held(machine) || machine.uniqueId <= 0 || !machine.IsTag("RUINED_MACHINE_V2_TAG")
+                || Quantity(machine) != 1 || Charge(machine) != 0 || machine == tool) return null;
+            var body = Describe(machine);
+            if (body.Account != A.Goods || !body.Key.StartsWith("item/", StringComparison.Ordinal)) return null;
+            var grid = tool == null ? null : MaterialCompactorHelper.GetGrid(tool);
+            var state = new Salvage {
+                Body = body, Machine = machine, Tool = tool, Origin = machine.parentInventory,
+                Target = target, Material = material, Reveal = tag,
+                Grid = grid, Packs = Salvage.Counts(grid), Pending = new Dictionary<string, long>(),
+                Children = new HashSet<GameItem>(machine.FindAllChildItems())
+            };
+            if (!state.Seen.Contains(machine) || target != null && !state.Children.Contains(target)) return null;
+            return state;
+        }
+
+        static Salvage BeginPart(GameItem target, GameItem tool, string material)
+        {
+            if (OtherProduction.InBatch) return null;
+            if (salvage != null) { salvage.Invalid = true; return null; }
+            return salvage = Capture("dismantle.stage", () =>
+            {
+                if (!Held(target) || !FixedPanel(target) || target.IsTag("RUINED_REMOVED_TAG")) return null;
+                if (material == "nuts_metal" && target.IsTag("RUINED_ANTI_TAMPER_TAG")) material = "common_electronic";
+                return Stage(Host(target), target, tool, material, null);
+            });
+        }
+
+        static Salvage BeginReveal(GameItem machine, string tag)
+        {
+            if (OtherProduction.InBatch) return null;
+            return Capture("dismantle.reveal", () =>
+            {
+                if (machine == null || machine.IsTag(tag)) return null;
+                if (salvage == null) return salvage = Stage(machine, null, null, null, tag);
+                // Opening an access panel can reveal a section in the same
+                // call. Keep one allocation and let the outer action settle.
+                if (salvage.Machine != machine || salvage.Material != "scrap_metal" || salvage.Reveal != null)
+                    salvage.Invalid = true;
+                else salvage.Reveal = tag;
+                return null;
+            });
+        }
+
+        // Restrict reveals to the observed vanilla output families. An
+        // unrelated new item in the same container cannot establish a cost.
+        static bool StageReward(GameItem item)
+        {
+            switch (item.identifier)
+            {
+                case "common_electronic": case "turbo_booster": case "turbo_booster_adv":
+                case "energy_credit": case "energy_credit_ext": case "energy_credit_breeder":
+                    return true;
+                default: return item.identifier?.StartsWith("system_module_", StringComparison.Ordinal) == true;
+            }
+        }
+
+        static Part[] StageProducts(Salvage s)
+        {
+            var b = s.Owner;
+            var key = s.Body.Key;
+            if (!Held(s.Machine) || s.Machine.parentInventory != s.Origin || Key(s.Machine) != key
+                || Quantity(s.Machine) != 1 || Charge(s.Machine) != 0 || Describe(s.Machine).Account != A.Goods
+                || !b.Lots.TryGetValue(key, out var lot) || lot.Account != A.Goods || lot.Type != s.Body.Type
+                || lot.Qty != 1 || lot.Missing || lot.Shell.HasValue
+                || s.Target != null && !Destroyed(s.Target) && !(Held(s.Target)
+                    && Host(s.Target) == s.Machine && s.Target.IsTag("RUINED_REMOVED_TAG"))) return null;
+            var received = s.Receipts();
+            if (received == null) return null;
+            var outputs = received.ToList();
+            var stock = new HashSet<GameItem>(Stock());
+            if (stock.Count(i => Key(i) == key) != 1) return null;
+            foreach (var item in s.Machine.FindAllChildItems().Distinct())
+            {
+                if (s.Children.Contains(item) || FixedPanel(item) || Memorandum(item)) continue;
+                // New detachable contents must be visible in this very
+                // machine on its first reveal. Never reprice existing items.
+                if (s.Reveal == null || !s.Machine.IsTag(s.Reveal) || s.Seen.Contains(item)
+                    || !stock.Contains(item) || Host(item) != s.Machine || !Held(item) || !StageReward(item)
+                    || item.IsTag("RUINED_COMPONENT_TAG") || item.IsTag("BOUGHT_PRICE_TAG")
+                    || item.FindAllChildItems().Count != 0 || item.IsTag(MaterialCompactorHelper.COMPACTED_TAG))
+                    return null;
+                outputs.AddRange(Components(item));
+            }
+            if (outputs.Count == 0) return Array.Empty<Part>();
+            var unique = new HashSet<string>();
+            foreach (var p in outputs)
+            {
+                if (p.Key == key || p.Account != A.Goods && p.Account != A.Raw && p.Account != A.Energy
+                    || !p.UnitBase.HasValue || p.Qty <= 0
+                    || b.Lots.TryGetValue(p.Key, out var old) && (old.Account != p.Account || old.Type != p.Type))
+                    return null;
+                if (p.Key.StartsWith("item/", StringComparison.Ordinal) || p.Key.StartsWith("power/item/", StringComparison.Ordinal))
+                {
+                    if (!unique.Add(p.Key)) return null;
+                    if (p.Account != A.Energy && stock.Count(i => Key(i) == p.Key) != 1) return null;
+                    if (s.Filled.Any(i => Key(i) == p.Key)) continue;
+                    if (b.Lots.ContainsKey(p.Key) || p.Qty != 1 && p.Account != A.Energy) return null;
+                }
+            }
+            // Require known opening quantities for affected pools. A pack
+            // that already contained unrecorded material must not absorb a
+            // new share at a fabricated average cost.
+            var totals = ComponentCounts(stock, new HashSet<string>(outputs.Select(p => p.Key)));
+            foreach (var group in outputs.GroupBy(p => p.Key))
+            {
+                if (group.Select(p => p.Account).Distinct().Count() != 1
+                    || !totals.TryGetValue(group.Key, out decimal quantity)) return null;
+                b.Lots.TryGetValue(group.Key, out var old);
+                if (quantity != (old?.Qty ?? 0) + group.Sum(p => p.Qty)) return null;
+            }
+            // Use the same relative BASE convention as a final dismantle.
+            // The remaining body keeps a positive allocation weight even at
+            // a zero quoted value and receives any final rounding residue.
+            outputs.Add(s.Body);
+            return outputs.ToArray();
+        }
+
+        static void EndStage(Salvage s, bool completed)
+        {
+            if (s == null || s != salvage) return;
+            salvage = null;
+            Observe("dismantle.stage", b =>
+            {
+                if (s.Owner != b || !s.Invalid && s.Units.Count == 0 && s.Reveal == null) return;
+                var outputs = completed && s.Position == b.Journal.Count ? StageProducts(s) : null;
+                if (outputs == null)
+                {
+                    b.Issue(b.Id("dismantle.review"), s.Body.Key);
+                    return;
+                }
+                if (outputs.Length == 0) return;
+                string job = b.Id("dismantle/stage");
+                b.Start(b.Id("dismantle.stage.start"), job, s.Body);
+                b.Finish(b.Id("dismantle.stage.finish"), job, outputs);
+            });
+        }
+
+        [HarmonyPatch(typeof(RuinedMachineHelper), "OnScrewdriverUsed")]
+        static class StageScrew
+        {
+            static void Prefix(GameItem __0, GameItem __1, out Salvage __state) =>
+                __state = BeginPart(__0, __1, "nuts_metal");
+            static void Postfix(Salvage __state) => EndStage(__state, true);
+            static void Finalizer(Salvage __state) => EndStage(__state, false);
+        }
+
+        [HarmonyPatch(typeof(RuinedMachineHelper), "OnWelderUsed")]
+        static class StagePanel
+        {
+            static void Prefix(GameItem __0, GameItem __1, out Salvage __state) =>
+                __state = BeginPart(__0, __1, "scrap_metal");
+            static void Postfix(Salvage __state) => EndStage(__state, true);
+            static void Finalizer(Salvage __state) => EndStage(__state, false);
+        }
+
+        [HarmonyPatch(typeof(RuinedMachineHelper), "OnWireCutterUsed")]
+        static class StageWire
+        {
+            static void Prefix(GameItem __0, GameItem __1, out Salvage __state) =>
+                __state = BeginPart(__0, __1, "wire");
+            static void Postfix(Salvage __state) => EndStage(__state, true);
+            static void Finalizer(Salvage __state) => EndStage(__state, false);
+        }
+
+        [HarmonyPatch(typeof(RuinedMachineHelper), "OnWireSpoolerUsed")]
+        static class StageSpool
+        {
+            static void Prefix(GameItem __0, GameItem __1, out Salvage __state) =>
+                __state = BeginPart(__0, __1, "wire");
+            static void Postfix(Salvage __state) => EndStage(__state, true);
+            static void Finalizer(Salvage __state) => EndStage(__state, false);
+        }
+
+        [HarmonyPatch(typeof(RuinedMachineHelper), "PryAccessPanel")]
+        static class StageAccess
+        {
+            static void Prefix(GameItem __0, GameItem __1, out Salvage __state) =>
+                __state = BeginPart(__0, __1, "scrap_metal");
+            static void Postfix(Salvage __state) => EndStage(__state, true);
+            static void Finalizer(Salvage __state) => EndStage(__state, false);
+        }
+
+        [HarmonyPatch(typeof(RuinedMachineHelper), "RevealInternal")]
+        static class StageInside
+        {
+            static void Prefix(GameItem __0, out Salvage __state) =>
+                __state = BeginReveal(__0, "RUINED_MACHINE_REVEALED_TAG");
+            static void Postfix(Salvage __state) => EndStage(__state, true);
+            static void Finalizer(Salvage __state) => EndStage(__state, false);
+        }
+
+        [HarmonyPatch(typeof(RuinedMachineHelper), "RevealCache")]
+        static class StageCache
+        {
+            static void Prefix(GameItem __0, out Salvage __state) =>
+                __state = BeginReveal(__0, "RUINED_CACHE_REVEALED_TAG");
+            static void Postfix(Salvage __state) => EndStage(__state, true);
+            static void Finalizer(Salvage __state) => EndStage(__state, false);
         }
 
         [HarmonyPatch(typeof(RuinedMachineHelper), "Dismantle")]
@@ -171,7 +386,7 @@ namespace ProbablyAccountant
             static void Postfix(GameItem __0, List<(string, int)> __result)
             {
                 var s = salvage;
-                if (s == null || s.Machine != __0) return;
+                if (s == null || s.Body != null || s.Machine != __0) return;
                 Observe("dismantle.plan", b =>
                 {
                     if (s.Pending != null || __result == null) { s.Invalid = true; return; }
@@ -194,10 +409,19 @@ namespace ProbablyAccountant
                 __state = null;
                 var s = salvage;
                 if (s == null || s.Invalid) return;
-                if (s.Tool != __0 || s.Origin != __1 || s.Current != null || s.Pending == null
-                    || __2 == null || !s.Pending.TryGetValue(__2, out long left) || left <= 0)
+                if (s.Tool != __0 || s.Origin != __1 || s.Current != null || s.Pending == null || __2 == null)
                 { s.Invalid = true; return; }
-                s.Pending[__2] = left - 1;
+                if (s.Body != null)
+                {
+                    // Partial actions roll their units individually. There is
+                    // no whole-machine plan to replay or assume successful.
+                    if (__2 != s.Material) { s.Invalid = true; return; }
+                }
+                else
+                {
+                    if (!s.Pending.TryGetValue(__2, out long left) || left <= 0) { s.Invalid = true; return; }
+                    s.Pending[__2] = left - 1;
+                }
                 __state = s.Current = new Unit { Id = __2 };
                 s.Units.Add(__state);
             }
@@ -231,7 +455,8 @@ namespace ProbablyAccountant
             if (u == null || s.Tool != tool || s.Owner != Main.Current || u.Item != null) return false;
             Observe("dismantle.unit", b =>
             {
-                if (!Destroyed(s.Machine) || item == null || item.identifier != u.Id || item.parentInventory != null
+                if (!(s.Body == null ? Destroyed(s.Machine) : Held(s.Machine))
+                    || item == null || item.identifier != u.Id || item.parentInventory != null
                     || Destroyed(item) || item.unitCount != 1 || item.IsTag(MaterialCompactorHelper.COMPACTED_TAG)
                     || Charge(item) != 0 || item.FindAllChildItems().Count != 0 || !s.Seen.Add(item))
                 { s.Invalid = true; return; }

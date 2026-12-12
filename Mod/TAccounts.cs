@@ -1,6 +1,6 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using static ProbablyAccountant.L;
@@ -20,8 +20,8 @@ namespace ProbablyAccountant
             var layout=go.GetComponent<LayoutElement>();
             layout.preferredWidth=width; layout.preferredHeight=height;
         }
-        // Each row has six units of spacing. Overlap the ends of its rule
-        // without letting the rule itself increase the row height.
+        // Bridge the paper between rows without adding to the row height.
+        const int TGap=4;
         static void Spine(int height)
         {
             Rule(2,height);
@@ -31,15 +31,28 @@ namespace ProbablyAccountant
             child.transform.SetParent(holder,false);
             var rect=(RectTransform)child.transform;
             rect.anchorMin=Vector2.zero; rect.anchorMax=Vector2.one;
-            rect.offsetMin=new Vector2(0,-6); rect.offsetMax=new Vector2(0,6);
+            rect.offsetMin=new Vector2(0,-TGap); rect.offsetMax=new Vector2(0,TGap);
             var stroke=child.GetComponent<Image>();
             stroke.color=line.color; stroke.raycastTarget=false;
         }
-        // Split the sheet into two inked headings. The central rule stays at
-        // the same x position as the opening balance and every posting.
-        static void THeader(bool cash)
+        // No layout gaps inside the T: both halves have exactly the same
+        // gutters. Button insets in Paper match the text margins below.
+        const int TCaption=312, TNumber=140, TSide=TCaption+TNumber, TWidth=TSide*2+2;
+        static void TRow()=>ui.BeginRow(0,TextAnchor.MiddleLeft);
+
+        static void TLabel(string value,int width,int height,bool right=false,bool accent=false)
         {
-            Row();
+            Compact(value,width,accent);
+            ui.Last.SetPreferredSize(width,height);
+            var label=ui.Last.text;
+            label.alignment=right?TextAlignmentOptions.MidlineRight:TextAlignmentOptions.MidlineLeft;
+            label.margin=right?new Vector4(4,0,10,0):new Vector4(10,0,4,0);
+            label.overflowMode=TextOverflowModes.Ellipsis;
+        }
+
+        static void THeader(A? account)
+        {
+            TRow();
             var parent=ui.CurrentContainer;
             var band=parent.gameObject.AddComponent<Image>();
             band.raycastTarget=false; band.color=Paper.Rust;
@@ -51,132 +64,178 @@ namespace ProbablyAccountant
             rect.offsetMin=Vector2.zero; rect.offsetMax=Vector2.zero;
             var ink=left.GetComponent<Image>();
             ink.color=Paper.Sea; ink.raycastTarget=false;
-            void Side(string key)
+            void Side(string title)
             {
-                Compact("  "+T(key),322);
-                ui.Last.SetPreferredSize(322,32);
+                if(account.HasValue) title+="   ·   "+T("tCounter");
+                TLabel(title,TCaption,34);
                 ui.Last.text.name="CSA.Band";
-                ui.Last.text.fontStyle=TMPro.FontStyles.Bold;
-                RightLabel(T("amount")+"  ",118);
+                ui.Last.text.fontStyle=FontStyles.Bold;
+                TLabel(T("amount"),TNumber,34,true);
                 ui.Last.text.name="CSA.Band";
             }
-            Side(cash?"tDrCash":"debit"); Rule(2,32); Side(cash?"tCrCash":"credit");
+            Side(T(account==A.Cash?"tDrCash":"debit"));
+            Rule(2,34);
+            Side(T(account==A.Cash?"tCrCash":"credit"));
             End();
+        }
+
+        static void TPosting(PairedLedger.Posting row,bool oneAccount)
+        {
+            const int height=46;
+            var e=Book.Journal[row.Index];
+            string details=ItemNames.Details(e.Item,Book,row.Index);
+            string name=string.IsNullOrEmpty(row.Line.Item)?details:ItemNames.At(Book,row.Line.Item,row.Index);
+            string summary=Summary(e), day=T("day",e.Day);
+            string id=VoucherId(row.Index)+(v.From==v.To?"":"  "+day);
+            bool pending=Reconciliation.Pending(e);
+            string flag=pending?T(e.Estimated?"estBoth":"missingShort"):e.Estimated?T("estShort"):"";
+            string debit=T("a"+row.Line.Debit),credit=T("a"+row.Line.Credit),amount=N(row.Line.Amount);
+            string info=(VoucherId(row.Index)+"  "+day+"  "+summary+"  "+flag+"\n"+
+                T("debit")+"  "+debit+"    "+T("credit")+"  "+credit+"    "+amount+"\n"+
+                (name!=details?name+"\n":"")+details).Trim().Replace("<","(").Replace(">",")");
+            void Open()=>Navigate("voucher",x=>x.Selected=row.Index);
+            void Side(A? label,string detail)
+            {
+                if(!label.HasValue) {TLabel(" ",TSide,height);return;}
+                Button(T("a"+label.Value)+"\n"+detail,Open,TCaption,height:height);
+                ui.Last.button.name="CSA.Posting";
+                ui.WithTooltip(info);
+                Button(amount,Open,TNumber,height:height);
+                ui.Last.button.name="CSA.TNumber";
+                ui.WithTooltip(info);
+            }
+            // Reserve the second line for provenance. Both halves open the
+            // same source even when the voucher has equal-price items.
+            string reference=oneAccount && flag!=""?id+"  "+flag:id;
+            string Detail(string prefix,string text)
+            {
+                if(prefix=="") return ItemNames.Brief(text,32);
+                int room=34-prefix.Sum(c=>c>255?2:1);
+                return room<6?prefix:prefix+"  "+ItemNames.Brief(text,room);
+            }
+            string item=string.IsNullOrEmpty(name)?summary:name;
+            string single=oneAccount?Detail(reference,item):null;
+            Side(row.Left,single??Detail(id,summary));
+            Spine(height);
+            Side(row.Right,single??Detail(flag,item));
         }
 
         static void DailyT()
         {
             int chosen=v.From;
+            if(!v.SingleAccount || v.Account<0 || v.Account>=Accounts.Length)
+            {
+                v.Account=0; v.SingleAccount=false;
+            }
+            A? account=v.SingleAccount?Accounts[v.Account]:(A?)null;
+            int selected=v.SingleAccount?v.Account+1:0;
+            void JournalFor(int quality=0)=>Navigate("journal",x=>{x.Account=selected;x.Quality=quality;});
             Row();
-            ui.AddDropdown(Accounts.Select(a=>T("a"+a)).ToArray(),v.Account,i=>{
-                if(v.Account!=i) { v.Account=i; v.Offset=0; Refresh(); }
+            Choice(new[]{T("tGeneral")}.Concat(Accounts.Select(a=>T("a"+a))).ToArray(),selected,306,i=>{
+                v.SingleAccount=i!=0; v.Account=Math.Max(0,i-1);
             });
-            ui.Last.SetPreferredSize(300,36).SetFixedWidth(300);
-            Text(T("date"),45);
+            Compact(T("date"),45);
             Action<string> date=s=>chosen=int.TryParse(s,out int d)?d:-1;
             ui.AddInput(T("date"),v.From.ToString(),date,onTyping:date);
-            ui.Last.SetPreferredSize(80,36).SetFixedWidth(80);
+            ui.Last.SetPreferredSize(80,34).SetFixedWidth(80);
             void Select(int step)
             {
                 if(chosen<1 || chosen>Book.Day){notice=T("tDayError",Book.Day);Render();return;}
                 v.Span=step; v.From=Period.Start(chosen,step);
                 v.Matched=0; v.SealedOnly=false;
-                v.To=Math.Min(Book.Day,v.From+step-1); v.Offset=0; Refresh();
+                v.To=Navigation.End(v.From,step,Book.Day,0); v.Offset=0; Refresh();
             }
             OnReturn(()=>Select(v.Span==Period.Week || v.Span==Period.Month?v.Span:1));
             foreach(int step in new[]{1,Period.Week,Period.Month})
                 Button(T(step==1?"tPerDay":step==Period.Week?"tPerWeek":"tPerMonth"),()=>Select(step),95,v.Span==step);
-            Button(T("journal"),()=>{
-                var state=v;
-                Navigate("journal",x=>{x.From=state.From;x.To=state.To;x.Span=state.Span;x.Account=state.Account+1;});
-            },154);
+            Button(T("journal"),()=>JournalFor(),154);
             End();
             if(v.To<Book.First) {Text(T("tOld"));return;}
-            var a=Accounts[v.Account];
-            var t=new TAccount(Book,a,v.From,v.To);
-            const float Side=446, Caption=322, Number=118;
-            const int pageSize=6;
+            var t=new PairedLedger(Book,v.From,v.To,account,v.Offset,5);
+            v.Offset=t.Page;
+            if(!t.Observed) {Text(T("tNoRecords"),TWidth,true);return;}
+
             void Amounts(string label,decimal? amount,bool accent)
             {
-                if(!amount.HasValue){ Text(" ",Side);return; }
-                Text(label,Caption,accent);Figure(N(amount.Value),Number,accent);
+                if(!amount.HasValue) {TLabel(" ",TSide,28);return;}
+                TLabel(label,TCaption,28,accent:accent);
+                string value=N(amount.Value);
+                TLabel(value,TNumber,28,true,accent);
+                ui.Last.text.name="CSA.Figure";
+                if(value.Length>11) ui.WithTooltip(label+"  "+value);
             }
-            void Pair(string key,decimal balance)
+            void Bal(string key,PairedLedger.Balance pair)
             {
-                Row();
-                Amounts(T(key),balance>=0?balance:(decimal?)null,true);
+                TRow();
+                Amounts(T(key),pair.Left,true);
                 Spine(28);
-                Amounts(T(key),balance<0?-balance:(decimal?)null,true);
+                Amounts(T(key),pair.Right,true);
                 End();
             }
-            void Cell(List<TAccount.Posting> side,int j)
-            {
-                if(j>=side.Count) {Text(" ",Side);return;}
-                var item=side[j]; var e=Book.Journal[item.Index];
-                string details=ItemNames.Details(e.Item,Book,item.Index);
-                string name=string.IsNullOrEmpty(item.Item)?details:ItemNames.At(Book,item.Item,item.Index);
-                string dateTag=v.From==v.To?"":T("day",e.Day);
-                string account=T("a"+item.Against);
-                string header=T("tPaired",VoucherId(item.Index),dateTag,account);
-                string label=string.IsNullOrEmpty(name)?Summary(e):ItemNames.Brief(name,30);
-                string info=(T("day",e.Day)+"   "+Summary(e)+"   "+Status(e)+"\n"+details)
-                    .Trim().Replace("<","(").Replace(">",")");
-                void OpenLine()=>Navigate("voucher",x=>x.Selected=item.Index);
-                Button(header+"\n"+label,OpenLine,Caption,height:46);
-                ui.Last.button.name="CSA.Posting";
-                ui.WithTooltip(info);
-                Button(N(item.Amount),OpenLine,Number,height:46);
-                ui.Last.button.name="CSA.Number";
-                ui.WithTooltip(info);
-            }
-            ui.AddSpace(6);
-            Row();
-            Text(T("a"+a)+"   /   "+Range(v.From,v.To),544,true);
-            ui.Last.text.fontSize=22; ui.Last.text.fontStyle=TMPro.FontStyles.Bold;
-            RightLabel(T("tHow"),350);
+            TRow();
+            TLabel((account.HasValue?T("a"+account.Value):T("tGeneral"))+"   /   "+Range(v.From,v.To),556,32,accent:true);
+            ui.Last.text.fontSizeMax=22; ui.Last.text.fontStyle=FontStyles.Bold;
+            if(!account.HasValue) ui.WithTooltip(T("tBalanceHint"));
+            TLabel(T("tHow"),350,32,true);
             End();
-            THeader(a==A.Cash);
-            Pair("begin",t.Open);
-            int n=Math.Max(t.Left.Count,t.Right.Count);
-            v.Offset=Math.Min(v.Offset,Math.Max(0,(n-1)/pageSize));
-            int shown=Math.Min(n-v.Offset*pageSize,pageSize);
-            for(int k=0;k<Math.Max(3,shown);k++)
+            ui.BeginColumn(TGap,TextAnchor.UpperLeft);
+            THeader(account);
+            Bal("begin",t.Opening);
+            for(int k=0;k<Math.Max(3,t.Rows.Count);k++)
             {
-                int j=k+v.Offset*pageSize;
-                Row();
+                TRow();
                 if((k&1)!=0) Shade(false);
-                if(n==0 && k==0) Text(T("tNo"),Side);
-                else Cell(t.Left,j);
-                Spine(n==0?34:46); Cell(t.Right,j); End();
+                if(k<t.Rows.Count) TPosting(t.Rows[k],v.SingleAccount);
+                else
+                {
+                    int height=t.Count==0?34:46;
+                    TLabel(t.Count==0 && k==0?T(account.HasValue?"tNo":"tNoPosts"):" ",TSide,height);
+                    Spine(height);
+                    TLabel(" ",TSide,height);
+                }
+                End();
             }
-            Rule(Side*2+14,1);
-            Row();
+            Rule(TWidth,1);
+            TRow();
             Shade(true);
-            string posted=T(n>pageSize?"tFullPosted":"tPosted");
+            string posted=T(t.Pages>1?"tFullPosted":"tPosted");
             Amounts(posted,t.Dr,false);Spine(28);Amounts(posted,t.Cr,false);
             End();
-            Pair("end",t.Closing);
-            if(v.From-v.Span>=Book.First && Book.IsClosed(v.To-v.Span) && v.To-v.Span!=v.From-1)
-                Pair("tPrevious",Book.LastClose(v.To-v.Span).End[a]);
-            int pages=Math.Max(1,(n+pageSize-1)/pageSize);
-            Row();
-            PageControls(pages);
-            if(a==A.Rent || a==A.RentDue || a==A.Debt || a==A.Shop || a==A.Interest)
-                Button(T("shopWeek"),()=>OpenShop(v.To),244);
+            Bal("end",t.Closing);
+            if(account.HasValue && v.From-v.Span>=Book.First && Book.IsClosed(v.To-v.Span) && v.To-v.Span!=v.From-1)
+                Bal("tPrevious",new PairedLedger.Balance(Book.LastClose(v.To-v.Span).End,account));
             End();
-            ui.AddSpace(4);
-            Rule(Side*2+14,1);
+
             Row();
-            if(a==A.Cash && t.NonCash>0)
+            PageControls(t.Pages);
+            if(t.Pending>0)
+                Button(T("missingShort")+"  "+t.Pending,()=>JournalFor(Reconciliation.Unresolved),148);
+            if(t.Estimates>0)
+                Button(T("estShort")+"  "+t.Estimates,()=>JournalFor(Reconciliation.Estimated),148);
+            End();
+            Rule(TWidth,1);
+            TRow();
+            if(account==A.Cash && t.NonCash>0)
             {
-                Button(T("tNonCash",t.NonCash),()=>Navigate("journal",x=>x.CashFlow=Flow.None),Side);
+                Button(T("tNonCash",t.NonCash),()=>Navigate("journal",x=>x.CashFlow=Flow.None),TSide);
                 ui.WithTooltip(T("tNonCashTip"));
             }
-            else Compact(" ",Side);
+            else if(t.Memos>0)
+            {
+                Button(T("tMemoCount",t.Memos),()=>JournalFor(Reconciliation.MemoOnly),TSide);
+                ui.WithTooltip(T("tMemoHint"));
+            }
+            else if(account==A.Rent || account==A.RentDue || account==A.Debt || account==A.Shop || account==A.Interest)
+                Button(T("shopWeek"),()=>OpenShop(v.To),TSide);
+            else TLabel(" ",TSide,34);
             decimal diff=t.Dr-t.Cr;
-            RightLabel(T(a==A.Cash?"tNetCash":diff>0?"tNetDr":diff<0?"tNetCr":"tNeutral"),Caption+8);
-            Figure((a==A.Cash && diff>0?"+":"")+N(a==A.Cash?diff:Math.Abs(diff)),Number,true);
-            if(a==A.Cash) ui.WithTooltip(T("tDeltaHint"));
+            TLabel(T(!account.HasValue?"tDifference":account==A.Cash?"tNetCash":
+                diff>0?"tNetDr":diff<0?"tNetCr":"tNeutral"),TCaption+2,34,true);
+            string net=(account==A.Cash && diff>0?"+":"")+N(account==A.Cash?diff:Math.Abs(diff));
+            TLabel(net,TNumber,34,true,true);
+            ui.Last.text.name="CSA.Figure";
+            if(!account.HasValue || account==A.Cash) ui.WithTooltip(net+"\n"+T(account.HasValue?"tDeltaHint":"tDifferenceTip"));
+            else if(net.Length>11) ui.WithTooltip(net);
             End();
         }
     }

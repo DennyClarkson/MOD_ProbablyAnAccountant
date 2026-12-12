@@ -52,7 +52,17 @@ namespace ProbablyAccountant
         public decimal EBIT=>Gross-Expenses;
         public decimal Profit=>Activity.Earnings;
         public decimal Free=>Operating+Interest-Capex;
-        public decimal? Turnover=>Verified && MeanInventory>0 && Cost>0?Cost/MeanInventory:(decimal?)null;
+        // A stock provenance warning does not erase observed revenue, cash
+        // or the recorded cost total. Never turn a completely missing cost
+        // into a reported 100% margin. Valuation still needs verified weeks.
+        internal bool Provisional=>Complete && (!Verified || BridgeCheck!=0);
+        internal int UncostedSales;
+        // Unclassified noncash changes to working stock explain a difference
+        // between profit and cash. Do not book them again as revenue or cost.
+        internal decimal StockDifference;
+        bool NoCost=>UncostedSales>0 && Cost==0;
+        internal bool MarginsAvailable=>Complete && Revenue>0 && !NoCost;
+        public decimal? Turnover=>Complete && MeanInventory>0 && Cost>0?Cost/MeanInventory:(decimal?)null;
         public decimal CashCheck=>Cash-Opening[A.Cash]-GapCash-Operating-Investing-Financing;
         public decimal PositionCheck=>Assets-Equity-Liabilities;
         public decimal EquityCheck=>Equity-Opening.Equity-GapEquity-Profit+Activity[A.Capital]+Activity[A.Draw];
@@ -169,6 +179,8 @@ namespace ProbablyAccountant
                 {
                     Missing|=e.Missing || e.Kind==Kind.Issue || e.Kind==Kind.Adjust;
                     Estimated|=e.Estimated;
+                    if(e.Kind==Kind.Sell && e.Missing && e.Lines.Any(l=>l.Credit==A.Sales) &&
+                        !e.Lines.Any(l=>l.Debit==A.Cost)) UncostedSales++;
                 }
                 if(closed && e.Kind==Kind.Gap)
                 {
@@ -198,6 +210,12 @@ namespace ProbablyAccountant
                     // open tail. Keep both halves for trial balance only.
                     if(!closed || !ActivityEntry(e)) continue;
                     Activity.Apply(l);
+                    if(l.Flow==Flow.None && (l.Credit==A.Suspense || l.Debit==A.Suspense))
+                    {
+                        var other=l.Credit==A.Suspense?l.Debit:l.Credit;
+                        if(other==A.Goods || other==A.Raw || other==A.Wip || other==A.Energy)
+                            StockDifference-=l.Delta(A.Suspense);
+                    }
                     decimal cash=l.Delta(A.Cash);
                     switch(l.Flow)
                     {
@@ -262,21 +280,21 @@ namespace ProbablyAccountant
         }
         public IEnumerable<Ratio> Ratios()
         {
-            Ratio Metric(string name,decimal num,decimal den,string reason="zero",string unit="pct",bool available=true) =>
+            Ratio Metric(string name,decimal num,decimal den,string reason="zero",string unit="pct",bool available=true,bool earnings=false) =>
                 new Ratio { Key=name, Unit=unit, Num=num, Den=den,
-                    Reason=Days==0?"noDays":!Verified?"unverified":den<=0||!available?reason:"" };
-            yield return Metric("grossMargin",Gross,Revenue,"noRevenue");
-            yield return Metric("operatingMargin",EBIT,Revenue,"noRevenue");
-            yield return Metric("netMargin",Profit,Revenue,"noRevenue");
+                    Reason=Days==0?"noDays":!Complete?"unverified":earnings && NoCost?"missingCost":den<=0||!available?reason:"" };
+            yield return Metric("grossMargin",Gross,Revenue,"noRevenue",earnings:true);
+            yield return Metric("operatingMargin",EBIT,Revenue,"noRevenue",earnings:true);
+            yield return Metric("netMargin",Profit,Revenue,"noRevenue",earnings:true);
             yield return Metric("turnover",Cost,MeanInventory,MeanInventory<=0?"noInventory":"noTurn","times",Cost>0);
             yield return Metric("inventoryDays",Days,Turnover??0,"noTurn","days");
             yield return Metric("assetTurn",Revenue,MeanAssets,"noAssets","times");
-            yield return Metric("roa",Profit,MeanAssets,"noAssets");
-            yield return Metric("roe",Profit,MeanEquity,"noEquity");
+            yield return Metric("roa",Profit,MeanAssets,"noAssets",earnings:true);
+            yield return Metric("roe",Profit,MeanEquity,"noEquity",earnings:true);
             yield return Metric("currentRatio",End.Current,End.Due,"noPayable","times");
             yield return Metric("quick",Cash+End[A.Receivable],End.Due,"noPayable","times");
             yield return Metric("leverage",Liabilities,Assets,"noAssets");
-            yield return Metric("cashProfit",Operating,Profit,"noProfit","times");
+            yield return Metric("cashProfit",Operating,Profit,"noProfit","times",earnings:true);
         }
     }
     internal sealed class Ratio

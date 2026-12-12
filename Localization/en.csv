@@ -45,7 +45,7 @@ chartPolicy,Accounting policy changed
 chartLoss,Asset loss or write-down
 chartEquipment,Equipment acquired
 chartEstimate,Includes estimates
-chartCheck,Unverified
+chartCheck,Provisional figures
 chartMissing,Missing records
 chartModel,Model {0} · Monthly rate {1}%
 chartRate,Rate or model changed
@@ -132,8 +132,8 @@ firstDay,Day {0} · No closes yet
 partial,Partial period
 full,Full period
 open,Open
-verified,Reconciled
-pending,Unverified, profit may be incomplete
+verified,Balances agree
+pending,Unclassified changes. Profit is provisional.
 estimated,Includes estimates
 missing,Cost or source unverified
 prior,Prior
@@ -159,7 +159,7 @@ trace,Trace
 profit,Income Statement
 position,Statement of Financial Position
 flow,Statement of Cash Flows
-equity,Equity and cash reconciliation
+equity,From profit to cash
 gross,Gross profit
 ebit,Operating profit
 net,Net income
@@ -199,7 +199,7 @@ on,On
 off,Off
 auto,Follow game
 noEntry,No matching entries
-trialNote,Balances are debit-positive. Select an account for its T-account and vouchers.
+trialNote,Debit balances are positive. Select an account or view all pairs.
 previousFull,Compare full period
 previousSame,Compare like days
 diff,Change
@@ -210,7 +210,7 @@ policynow,Write-downs at cutoff
 unknown,Unverified
 subtotal,Selected accounts
 periodStart,Opening balances
-tAccountNote,Debits on the left, credits on the right. Select a voucher for details.
+tAccountNote,Rows follow posting order. Opening includes imports. Select General T-account for both sides.
 apRatioIntro,Select a ratio for its meaning. Select either input for current-period accounts.
 apCurrent,Left · Days {0}–{1} · Days closed {2}
 apPrior,Right · Days {0}–{1} · Days closed {2}
@@ -221,7 +221,7 @@ apUnittimes,{0}×
 apUnitdays,{0} days
 apNA,N/A · {0}
 apWhynoDays,No days closed
-apWhyunverified,Not verified
+apWhyunverified,incomplete period
 apWhynoRevenue,No positive sales
 apWhynoInventory,No average stock
 apWhynoTurn,No turnover
@@ -268,7 +268,7 @@ apNamecashProfit,Cash flow to profit
 apFormulacashProfit,Net operating cash flow ÷ net profit
 apAboutcashProfit,Operating cash generated per credit of profit. Stock and receivables can tie up cash.
 dcfHistory,At least two complete accounting weeks are needed.
-dcfGap,Missing dates or unreconciled cash flows prevent valuation.
+dcfGap,Missing days, costs or unclassified changes prevent a reliable valuation.
 dcfRate,The monthly discount rate and its weekly equivalent must be positive.
 dcfUnstable,The sample does not support a stable value after reinvestment.
 apSnapshot,Close of day {0} · Model {1} · Monthly discount rate {2}
@@ -299,7 +299,7 @@ apBoundary,The shop is separate from its owner. Identified personal use is a wit
 apAsOf,Through day {0} · Write-downs {1} · Saved monthly rate {2}
 apEnabled,on
 apDisabled,off
-apIncomplete,Gaps or unverified entries limit this period. Some ratios may be unavailable.
+apIncomplete,Some days are missing or amounts are provisional. Available ratios use recorded amounts.
 apMeasurement,Costs and estimates
 apOpening,Opening stock uses reliable purchase prices first. Other costs use base values where possible. Unavailable costs are flagged. The opening difference goes to equity.
 apCosts,Separate items retain individual costs. Pooled materials use moving averages. Bundles and joint outputs use relative base values. Confirmed free salvage has zero cost.
@@ -309,7 +309,7 @@ apMortgage,The shop is held at cost. Mortgage principal is allocated over the re
 apLimits,Known limits
 apLimitsPower,Standard batteries and stored power are separate. Self-generation, shared power, some machinery and water dispensers have incomplete cost attribution.
 apLimitsOther,Refund matching and some dismantling and repair costs remain incomplete. Long leases and farming need further measurement. Offsetting changes between counts may be missed.
-apReconcile,Unexplained differences go to {0} pending review. They do not establish ordinary income or expenses.
+apReconcile,Cash, inventory and statements are checked automatically. Unexplained changes stay in {0}. No manual entries are needed.
 apSettings,Current settings
 apNext,Next close write-downs {0} · Monthly discount rate {1}% · No depreciation. Historical estimates stay unchanged.
 tDaily,T-Accounts
@@ -378,8 +378,8 @@ txn29,Customer reward
 txn30,Information fee
 txn31,Equipment upgrade
 txnImprove,Inventory item upgrade
-txnImproveCheck,Check upgrade cost
-improveReview,Check the item ID, upgrade level and material cost against stock.
+txnImproveCheck,Unconfirmed upgrade cost
+improveReview,The item, upgrade level or materials could not be matched. The upgrade cost is provisional.
 txn32,Wholesale purchase
 txn33,Vending sale
 txn34,Fountain sale
@@ -398,12 +398,12 @@ txn46,Permit fee
 txn47,Repair supplies
 txnExtractorRepair,Extractor repair
 txnReactorRepair,Reactor repair
-txnRepairCheck,Check repair supplies
-repairReview,Check the item, its condition before and after repair, and the cost of materials used.
+txnRepairCheck,Unconfirmed repair cost
+repairReview,Changes in condition or materials could not be matched. The repair cost is provisional.
 txn48,Theft
 txn49,Discard
 txnFrontClear,Overnight front counter disposal
-txnFrontCheck,Check front counter disposal
+txnFrontCheck,Counter clearance difference
 txn50,Confiscation
 txn51,Owner meal
 txn52,Scavenged goods
@@ -435,8 +435,8 @@ csvPolicy,Write-down policy at close
 csvRate,Monthly discount rate at close (%)
 csvValue,Saved equity valuation
 csvModel,Valuation model version
-export,Export CSV
-exportScope,Export every voucher in this period across all accounts. Snapshots remain separate after a rollback.
+export,Export
+exportScope,Includes all accounts for the selected dates regardless of filters. Snapshots are independent of the save.
 exported,Saved vouchers for days {0} to {1} in {2}
 exportError,Export failed. Check the mod data directory and free space.
 exportNone,No vouchers to export for this period.
@@ -451,11 +451,11 @@ txnRewardChoice,Selected reward received
 txnMeals,Food donated to Eleanor
 txnCrate,Supply crate reclaimed
 txnPerfume,Parting gift from Eleanor
-txnPerfumeCheck,Check Eleanor’s gift
+txnPerfumeCheck,Unconfirmed gift from Eleanor
 shortProfit,Income
 shortPosition,Financial position
 shortFlow,Cash flows
-shortBridge,Reconciliation
+shortBridge,Profit to cash
 reclassModel,Model 2 excludes noncash transfers between inventory and equipment and adjusts for equipment losses. Saved valuations keep their original model.
 metric,Metric
 tHow,Select a line to open its voucher
@@ -470,20 +470,20 @@ lotEnergy,Charge · {0}
 lotPrint,Print · {0}
 lotRecycle,Recycle · {0}
 estShort,Estimate
-missingShort,Pending
-estBoth,Est. · Pending
+missingShort,Provisional
+estBoth,Est. · provisional
 sourceItem,Original record
 txnCoverage,Opening stock added
 txnTapeCorrection,Starter tape equity
-txnStockReview,Check opening stock
-txnWholesaleCheck,Check wholesale bill
+txnStockReview,Opening stock difference
+txnWholesaleCheck,Wholesale bill difference
 txnDrink,Drink & keep bottle
-txnDrinkCheck,Check bottle cost
+txnDrinkCheck,Unknown empty bottle cost
 txnPersonal,Owner use
 txnStashGift,Stash contents
-txnStashCheck,Check stash items
+txnStashCheck,Unconfirmed stash contents
 txnNetworkKit,Wild upgrade gift
-txnNetworkCheck,Check Wild upgrade
+txnNetworkCheck,Unconfirmed Wild upgrade
 txnLuck,Georgio’s gift
 txnToken,Loan gift token
 txnGuides,Promotion guides
@@ -491,51 +491,51 @@ txnAppraisalKit,Guild welcome kit
 txnMentor,Mentor’s gift
 txnDividend,Goods dividend
 txnSupplier,Supplier sample
-txnStoryCheck,Check story event
+txnStoryCheck,Unclassified story payment
 txnResumePrint,Resume print batch
 txnBottleStart,Bottle print started
 txnBottleDone,Empty bottle printed
-txnBottleCheck,Check bottle power cost
+txnBottleCheck,Unallocated bottle power
 txnPrint,Print inputs
 txnPrinted,Print complete
 txnPrintLoss,Print cancelled
-txnPrintCheck,Check print costs
+txnPrintCheck,Unconfirmed print costs
 txnRecipe,Recipe inputs
 txnMade,Recipe output
-txnCraftCheck,Check recipe output
+txnCraftCheck,Unconfirmed recipe output
 txnWineWater,Fill wine bottle
 txnWineStart,Fermentation
 txnWineFinish,Wine ready
-txnWineCheck,Check bottle cost
+txnWineCheck,Unknown cost of contents
 txnWineLoss,Wine discarded
 lotTape,Tape {0}
-review,Reconciliation
+review,Balance details
 chartNoValue,No applicable values
 chartOffset,Vertical scale shows changes from {0}
 operatingOther,Other operating gains and losses
 paidInterest,Less finance costs
 rewardModel,Model 3 reconciles rewards and net prize proceeds to operating cash. One-off rewards do not raise forecast margins.
 historicCheck,This valuation uses its original model. Review the same vouchers under current rules without changing the saved result.
-reviewDcf,Review valuation days {0}–{1}
+reviewDcf,View sample days {0}–{1}
 daysMissing,Closed {0}/{1} days · gaps
 weekProgress,Week so far  {0}/{1} days
 monthProgress,Month so far  {0}/{1} days
 closedOne,1 day closed
 coverageGap,Missing days
-openChecks,Inspect differences and trace flagged entries and estimates.
-reviewClear,Book balances agree
-reviewWhy,Items to review
+openChecks,Checked automatically. Open to see differences and estimates.
+reviewClear,Cash and statements agree
+reviewWhy,Differences and estimates
 reviewBooks,See statements
 reviewGap,The first gap is {0}. Results for those days are incomplete.
-reviewSuspense,Suspense balance {0}. Debit is positive and credit is negative.
-reviewCarried,Day {0} closed with unresolved costs or balances. Earlier activity may be involved.
-reviewEarlier,Check earlier unresolved entries
-reviewIssues,Pending  {0}
+reviewSuspense,Unassigned balance on the {0} side  {1}
+reviewCarried,Day {0} closed with a missing cost or source, possibly carried forward.
+reviewEarlier,See earlier records
+reviewIssues,Provisional  {0}
 reviewEstimates,Estimates  {0}
 reviewCorrections,Corrections  {0}
 reviewFlags,Counts use original voucher flags. Groups may overlap. Day closes are excluded.
 reviewOlderEst,Trace prior estimates
-reviewLatest,Recent items to check
+reviewLatest,Recent provisional entries
 reviewExact,All four checks balance. Estimated amounts retain their voucher flags.
 explainGap,History was interrupted. Missing trades were not recreated.
 explainSeal,A cost or balance was unresolved at close.
@@ -577,7 +577,7 @@ txnGeorgioOpening,Georgio opening loan
 apBridgeLoan,Enterprise {0} + excess cash {1} + loan principal {2} − debt {3} = base equity {4}
 apLoan,All cases add identifiable Georgio principal at face value. Future interest and vending receipts are excluded from this adjustment.
 svcConverter,Converter service
-txnPowerMiss,Check power share
+txnPowerMiss,Unallocated power
 txnLun,Inspection seizure
 txnLouCustody,Items held for Lou
 txnLouReturn,Custody items returned
@@ -609,14 +609,14 @@ periodMulti,Multiple periods
 periodDateRange,Weeks {0}–{1}
 basisRent,Accrued from the weekly rent and days used. Payment or grace adjusts the balance to the actual amount.
 txnMortgageReview,Mortgage correction
-txnMortgageUnknown,Check mortgage terms
+txnMortgageUnknown,Incomplete mortgage terms
 txnOpeningRent,Opening rent payable
-explainMortgage,The term, outstanding balance or instalment could not be reconciled. Check the loan panel.
+explainMortgage,The term, principal or payment could not be matched to the contract.
 explainPower,The converter bill was paid. This batch’s unconfirmed share remains in operating expenses.
 txnGrow,Growing inputs
 txnHarvest,Harvest
 txnGrowLoss,Plant removal
-txnGrowCheck,Check harvest cost
+txnGrowCheck,Unconfirmed harvest cost
 lotGrowth,Grower #{0} · Seed #{1}
 basisGrow,Growth carries the seed cost. Water from one identifiable bottle is estimated by the share used.
 growthPolicy,Hydroponic batches follow the machine and seed. Water is allocated by use when traced to one bottle. A retained seed is charged only once.
@@ -624,7 +624,7 @@ investmentModel,Model 4 adds back equipment handed over as a noncash cost or exp
 noProceeds,Delivered for zero proceeds.
 compareGap,Both periods have gaps. Only recorded amounts are shown. Change is unavailable.
 compareLength,Periods differ in length. Compare matching days to see the change.
-compareCheck,One period needs review. Select its status to check before comparing.
+compareCheck,Equal-length periods. Differences use provisional figures.
 openPrior,Review the prior period's daily closes and checks.
 largePrint,Large print
 zoomIn,Larger
@@ -655,7 +655,7 @@ stampValue,Quantity is in points. The cost of redeemed stamps passes to goods in
 stampBasis,Previously untracked points use the base value of a genuine stamp, 0.75 per point. Earlier closes stay unchanged.
 stampRedeemed,The stamp’s carrying amount moved to prepaid credit. Redeeming points has no cash effect.
 stampPurchased,The goods absorb the share of prepaid cost corresponding to points spent. No cash changed hands.
-explainStamp,The ticket, point balance or delivery did not reconcile. Check the station balance and inventory.
+explainStamp,The ticket, points balance or quantity delivered could not be matched.
 apStamps,Food stamps become prepaid credit at carrying cost. Purchases transfer that cost by points used, without further cash payment. A pre-existing balance is estimated at 0.75 per point.
 invalidPage,Enter a page number from 1 to {0}.
 pageGo,Go
@@ -677,10 +677,10 @@ restartTrace,View restart vouchers
 traceActivity,The result above excludes month-end transfers. The trial balance below includes them.
 txnDismantle,Salvage inputs
 txnDismantled,Salvage received
-txnDismantleCheck,Check salvage
+txnDismantleCheck,Unconfirmed salvage
 txnAbandon,Left behind
 txnSerpicoFood,Food donation
-txnAfterHoursCheck,Check outing
+txnAfterHoursCheck,Unconfirmed outing items
 bottleEmpty,Empty wine bottle
 bottleFilled,Water in bottle
 bottleWip,Fermenting wine
@@ -696,8 +696,8 @@ tNetCr,Net credit
 tNetCash,Net cash change
 tNeutral,Net movement
 tDeltaHint,Cash debits less credits. Includes opening entries and adjustments.
-explainOuting,Check items left behind, the backpack balance and any story handoff.
-explainDismantle,Some salvage could not be matched to a delivery. Check the closing stocktake.
+explainOuting,Stock, backpack counts and story transfers do not agree after the outing.
+explainDismantle,Some salvage could not be matched to a delivery. The closing stocktake records any remaining difference.
 apSampleEstimate,The sample includes estimates. Review the sample for estimated costs, allocations or rent accruals.
 apCutoffDays,Days {0}–{1} form a partial week. They update closing balances only.
 apCutoffEstimate,The partial week includes estimates.
@@ -716,7 +716,7 @@ traceUnit,Lot cost
 traceCash,Cash total
 traceCostHelp,Costs follow this lot through each step. Do not add them. Cash covers the entire voucher.
 traceBlank,A dash means not applicable or unavailable. Open the voucher for original details.
-explainFront,Stock or cash changed unexpectedly during counter clearance. Check the closing stocktake.
+explainFront,Stock or cash movements during clearance did not match. The closing stocktake records any remaining difference.
 quantityTrace,Select a lot to trace its history
 zeroExitNote,Only the quantity of zero-cost stock changed. Cash and profit are unchanged.
 txnPaper,Free paper handover
@@ -724,15 +724,15 @@ txnRemovalCheck,Stock exit to check
 txnLiquidMove,Transfer liquid
 txnLiquidTap,Fill from tap
 txnLiquidDrain,Drain liquid
-txnLiquidCheck,Check liquid transfer
+txnLiquidCheck,Unconfirmed transfer cost
 txnWaterStart,Water processing
 txnWaterCollect,Water collected
 txnWaterPurify,Water purified
-txnWaterCheck,Check water processing
+txnWaterCheck,Unconfirmed water processing cost
 lotWaterBatch,Water batch #{0}
 waterBasis,Estimates can come from the power source, a shared invoice or splitting the original container and liquid cost.
 waterNote,Only the power cost of this run is added to the liquid. Container cost and quantity stay unchanged.
-waterReview,Check the container, liquid change and power cost. Filters or additional products may affect the allocation.
+waterReview,The container, volume or power cost could not be matched. Filters and by-products can affect the allocation.
 premises,Rent & property
 shopWeek,Open this week's rent
 rentStart,Opening due
@@ -750,7 +750,7 @@ rentNext,{0} due {1}    ·    Book cash {2}    ·    After reserving rent {3}
 shopBalance,Property at cost {0}    ·    Mortgage outstanding {1}
 shopMoney,Purchase cash {0}    ·    New borrowing {1}    ·    Principal paid {2}    ·    Interest {3}
 shopLoanNote,Purchase payments are investing cash flows. Principal is financing and interest is operating.
-shopReview,Some property entries need review. Open their vouchers.
+shopReview,Unconfirmed property payments make these amounts provisional.
 shopNoRows,No rent or property movements in this period.
 shopEntry,Date & voucher
 shopWhat,Event
@@ -759,9 +759,9 @@ shopFoot,Rent payable follows each voucher. Daily estimates are adjusted on paym
 paperNote,This free paper is logged as a handover only. No stock cost was released.
 tapNote,Water from the tap adds no cost. Existing contents and the container keep their combined cost.
 pourNote,Only the liquid used leaves this lot. The container stays in stock.
-liquidReview,Check volumes and costs of both lots. Filtering or unpriced liquid may affect the transfer.
+liquidReview,Volume, filtering or the cost of the contents could not be matched between lots.
 liquidBasis,Measured volume allocates known costs. A combined container price may need a BASE estimate.
-removalReview,Recorded cash or quantity conflicts with this removal. Check the lots and other disposals.
+removalReview,Recorded cash or quantity does not match this removal. Any difference is shown separately.
 rentAfter,Balance due
 shopPrior,Prior week's rent
 shopPeriodStatus,Period · {0}
@@ -803,3 +803,122 @@ legacyPower,Older recipe power costs may include charge left in batteries used a
 marginChange,Change · percentage points
 readingChange,Current less prior
 chartPair,Current {0} · Prior {1}
+tGeneral,General T-account
+tMemoFilter,No posting
+tMemoCount,No posting  ·  {0} vouchers
+tMemoHint,View vouchers without debit or credit lines, including gifts, internal transfers and pending items.
+tDifference,Period difference
+tDifferenceTip,Automatic debit minus credit check. Unresolved sources are shown separately even when the books balance.
+tBalanceHint,Balances are summed by debit or credit side across accounts. Opening and restart entries appear on their posting dates.
+tNoPosts,No postings in this period.
+tNoRecords,No records for this period. Balances are unavailable.
+xFile,File
+xWorking,Selected days including open entries
+xSealed,Closed records in the selected period
+xCutoff,Valuation at cutoff using the original sample
+xSnapshot,Current snapshot at export
+xFrom,First day
+xTo,Last day
+xClosed,Closed days
+xExpected,Calendar days in range
+xPriorStart,Prior period start
+xPriorEnd,Prior period end
+xComparison,Statement comparison
+xGeneral,General T-account by posting pair
+xRow,Row type
+xActivity,Net activity excluding openings and transfers
+xCurrentAssets,Total current assets
+xCurrentDue,Total current payables
+xNumber,Period number
+xFormula,Formula
+xNumerator,Numerator
+xDenominator,Denominator
+xResult,Value
+xUnit,Unit
+xReason,Reason unavailable
+xMeaning,Interpretation
+xDays,Days
+xTimes,Times
+xScenario,Valuation scenario
+xGrowth,Weekly growth (%)
+xMargin,EBIT margin (%)
+xReinvestment,Net investment to sales (%)
+xForecastPV,Present value of forecast FCFF
+xTerminalPV,Present value of terminal value
+xTerminalShare,Terminal share (%)
+xEnterprise,Enterprise value
+xExcess,Excess cash
+xNonOperating,Non-operating assets
+xEquity,Equity value
+xWeek,Forecast week number
+xSampleStart,First sample day
+xSampleEnd,Last sample day
+xWeeks,Sample weeks
+xSampleEstimate,Sample includes estimates
+xPartialEstimate,Partial week includes estimates
+xWeeklyRate,Weekly discount rate
+xMeanSales,Mean weekly sales
+xFirstSales,First week sales
+xLastSales,Last week sales
+xRawGrowth,Weekly growth before cap
+xCapex,Net cash capital expenditure
+xOutsideRefunds,Refunds on purchases outside sample
+xWorkingChange,Change in operating working capital
+xNetInvestment,Net investment
+xPayments,Gross operating payments
+xReserve,Cash reserve
+xLowRate,Equity at 90% of monthly rate
+xHighRate,Equity at 110% of monthly rate
+xInterval,Frequency
+xLegacyPower,Legacy power allocation
+xAdjustment,Rent import or reset
+xOutlay,Property cash outlay
+xFunding,Mortgage financing
+xPrincipal,Principal repaid
+xType,Recorded type ID
+xUnitCost,Book value per unit
+xShellCost,Container cost
+xShellReserve,Container deductions
+xShellNet,Container book value
+xInsideCost,Contents cost
+xInsideReserve,Contents deductions
+xInsideNet,Contents book value
+xGapStart,First missing interval start
+xGapEnd,First missing interval end
+xUnclear,First unresolved close
+xIssues,Pending vouchers
+xEstimates,Estimated vouchers
+xScopeNote,Statements exclude open entries. A new period can show the last closed position. Blank cells mean unavailable or inapplicable. Stock is a live snapshot. Weeks and months are clipped to the selected range and overlap.
+xSignNote,Balances and net activity in T-accounts and the trial balance are debit-positive. Percentages use 100 for 100%. Money is in game credits.
+exportBook,Export books
+exportPrompt,Choose dates for the reports, supporting records and index. Each export gets its own folder.
+exportRange,Page dates
+exportSelected,Export this period
+exportEverything,Export all dates
+exportJournal,Vouchers only
+exportOne,Save journal CSV
+exportPackage,Start with 00-index.csv. Includes T-accounts, statements, weekly and monthly reports, ratios, DCF, trends, rent, property and stock records.
+exportBasis,Entries can include today. Reports use closed days. Stock and contract snapshots are from day {0}.
+exportToday,Today is still open. Choose Export all dates for prior statements.
+exportDone,Saved and verified {0} CSV files. Index at {1}
+xUnassigned,Unassigned balance (credit positive)
+xStockDifference,Unclassified noncash increase in stock
+xRemainingBridge,Residual after unclassified stock changes
+xMissingSales,Sales with no cost recorded
+autoSummary,Sales  {0}     Net profit  {1}     Cash  {2}
+autoFigures,Cash flow difference  {0}     Unassigned balance  {1} (credit positive)
+autoCash,Opening cash  {0}     Net change  {1}     Closing cash  {2}
+autoStock,Unclassified stock movement of {0} is shown separately and excluded from income.
+autoSales,{0} sales lack cost entries. Profit uses recorded costs only.
+cashAgrees,Cash agrees · provisional
+cashVariance,Cash flow difference
+provisional,Provisional
+apWhymissingCost,sales cost unavailable
+apProvisional,Provisional ratios use recorded amounts. Unclassified differences are excluded from income and expenses.
+txnStageStart,Strip machine
+txnStageFinish,Recovered parts
+actualWeeks,Recorded weeks only
+actualWeek,Days {0}–{1}    Sales {2}    Free cash flow {3}    {4}
+sampleGap,Days {0}–{1}    Incomplete records
+lotStage,Dismantling step #{0}
+lotDismantle,Dismantling batch #{0}

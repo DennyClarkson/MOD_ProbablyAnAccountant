@@ -155,7 +155,7 @@ namespace ProbablyAccountant
         {
             yield return item;
             foreach (var child in item.FindAllChildItems())
-                if (child != null && child != item) yield return child;
+                if (child != null && child != item && !FixedPanel(child)) yield return child;
         }
 
         internal static Part[] Parts(IEnumerable<GameItem> roots) =>
@@ -190,7 +190,7 @@ namespace ProbablyAccountant
             // Negative IDs -101/-102/-103 are recreated shop fixtures. Filter
             // the fixture itself but keep any stock inside its inventory.
             return owned.Where(x => x != null && x.uniqueId != -101 && x.uniqueId != -102 && x.uniqueId != -103
-                && GeneralHelper.IsItemEffectivelyOwned(x) && !Memorandum(x)).Distinct().ToList();
+                && GeneralHelper.IsItemEffectivelyOwned(x) && !Memorandum(x) && !FixedPanel(x)).Distinct().ToList();
         }
 
         // propertyBoughtAt is the financed amount. A cash purchase records

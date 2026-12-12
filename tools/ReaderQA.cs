@@ -158,7 +158,11 @@ namespace ProbablyAccountant
                     Add("lotCard",62,62,x=>x.Filter=key);
                 foreach(LotOrder order in Enum.GetValues(typeof(LotOrder))) Add("lots",60,61,x=>x.LotSort=order);
                 foreach(int index in new[]{paid,loan,pour,tap}) Add("voucher",1,61,x=>x.Selected=index);
-                Add("tDaily",1,56,x=>x.Account=Array.IndexOf(Accounts,A.RentDue));
+                Add("tDaily",1,56,x=>{x.SingleAccount=true;x.Account=Array.IndexOf(Accounts,A.RentDue);});
+                Add("tDaily",1,1,x=>{x.SingleAccount=true;x.Account=Array.IndexOf(Accounts,A.Cash);});
+                Add("exportBook",1,62);
+                Add("exportBook",62,62);
+                Add("exportBook",29,56);
                 Add("premises",8,14);
                 Add("premises",15,21);
                 Add("premises",1,28,x=>x.Offset=2);
@@ -173,7 +177,7 @@ namespace ProbablyAccountant
                 foreach(int selected in new[]{fill,sale,missing,rental,guide,left}) Add("voucher",57,57,x=>x.Selected=selected);
                 Add("tDaily",8,21);
                 Add("tDaily",57,57);
-                Add("tDaily",57,57,x=>x.Account=Array.IndexOf(Accounts,A.Goods));
+                Add("tDaily",57,57,x=>{x.SingleAccount=true;x.Account=Array.IndexOf(Accounts,A.Goods);});
                 Add("tDaily",1,1);
                 Add("tDaily",58,58);
                 Add("journal",57,57,x=>x.CashFlow=Flow.None);
@@ -214,12 +218,19 @@ namespace ProbablyAccountant
                 try
                 {
                     if(!ReferenceEquals(source,Main.Current) || !ui.Handle.root || count>=pages.Count) {Restore();return;}
+                    var shell=ui.Handle;
+                    var section=indexLeaf;
+                    bool sameIndex=fixture==test && Language==pages[count].Item1;
                     fixture=test;
                     Language=pages[count].Item1;
                     v=pages[count].Item2;
                     Render();
                     var page=ui.Handle.ContentRoot;
                     var at=(Language=="English"?"en":"zh")+"/"+v.Page;
+                    if(shell!=ui.Handle || sameIndex && indexLeaf!=section) Emit(at+" replaced window or index");
+                    foreach(var button in page.GetComponentsInChildren<Button>(true))
+                        if(button.name.StartsWith("CSA.",StringComparison.Ordinal) && button.colors.fadeDuration!=0)
+                            Emit(at+" fading "+button.name);
                     if(v.Page=="memoGroup" || v.Page=="voucher" && (v.Selected==tap || v.Selected==pour))
                     {
                         var copy=page.GetComponentsInChildren<TextMeshProUGUI>(false).Select(label=>label.text).ToArray();
@@ -251,6 +262,26 @@ namespace ProbablyAccountant
                             if(scroll && scroll.content.rect.height>scroll.viewport.rect.height+3 && scroll.verticalNormalizedPosition<.99f)
                                 Emit(at+" top="+scroll.verticalNormalizedPosition);
                             var root=(RectTransform)ui.Handle.root.transform;
+                            if(v.Page=="tDaily" || v.Page=="account")
+                            {
+                                // Compare text edges in reader units after the layout pass.
+                                float Right(TextMeshProUGUI t)
+                                {
+                                    var box=t.rectTransform;
+                                    return root.InverseTransformPoint(box.TransformPoint(
+                                        new Vector3(box.rect.xMax-t.margin.z,0,0))).x;
+                                }
+                                var captions=page.GetComponentsInChildren<TextMeshProUGUI>(false)
+                                    .Where(t=>t.name=="CSA.Band" && t.text==T("amount")).Select(Right).ToArray();
+                                var numbers=page.GetComponentsInChildren<Button>(false).Where(b=>b.name=="CSA.TNumber")
+                                    .Select(b=>b.GetComponentInChildren<TextMeshProUGUI>()).ToList();
+                                if(v.Page=="tDaily")
+                                    numbers.AddRange(page.GetComponentsInChildren<TextMeshProUGUI>(false)
+                                        .Where(t=>t.name=="CSA.Figure" && Math.Abs(t.rectTransform.rect.width-TNumber)<1));
+                                foreach(var number in numbers)
+                                    if(!captions.Any(x=>Math.Abs(Right(number)-x)<1))
+                                        Emit(at+" amount misaligned x="+Right(number));
+                            }
                             if(root.parent is RectTransform parent && (root.rect.width*root.localScale.x>parent.rect.width+1 ||
                                 root.rect.height*root.localScale.y>parent.rect.height+1)) Emit(at+" window outside parent");
                             foreach(var txt in page.GetComponentsInChildren<TextMeshProUGUI>(false))

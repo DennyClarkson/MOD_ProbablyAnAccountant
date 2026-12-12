@@ -22,7 +22,7 @@ namespace ProbablyAccountant
             public Flow? CashFlow;
             public int Quality, Matched, Until;
             public LotOrder LotSort;
-            public bool SealedOnly, Exact, Individual;
+            public bool SealedOnly, Exact, Individual, SingleAccount;
             public string Evidence;
             public bool Full,Weekly,Compare;
             public int Sheet,Chart,ChartDay,HistoryUnit,Expanded=-1;
@@ -65,6 +65,7 @@ namespace ProbablyAccountant
         {
             if(CustomUIManager.Instance!=null && CustomUIManager.Instance.GetWindow(Window)!=null)
                 CustomUIManager.Instance.CloseWindow(Window);
+            ForgetIndex();
             ui=null; scroll=null; r=prior=null;notice=null;
         }
         public static void Open(bool reports)
@@ -172,25 +173,6 @@ namespace ProbablyAccountant
         static void End()=>ui.End();
         static string Range(int a,int z)=>a==z?T("day",a):T("chartSpan",a,z);
         static string notice;
-        static void Export()
-        {
-            int from=Math.Max(v.From,Book.First),to=Math.Min(v.To,Book.Day);
-            try
-            {
-                if(!Book.Entries(from,to).Any()) notice=T("exportNone");
-                else
-                {
-                    byte[] data=LedgerCsv.Export(Book,from,to,key=>T(key),Summary);
-                    var name="exports/D"+from+"-"+to+"-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff",CultureInfo.InvariantCulture)+".csv";
-                    ModHelper.WriteModDataFileBytes(Id,name,data);
-                    byte[] check=ModHelper.ReadModDataFileBytes(Id,name);
-                    if(check==null || !check.SequenceEqual(data)) throw new InvalidOperationException("CSV readback");
-                    notice=T("exported",from,to,ModHelper.GetModDataFolder(Id).Replace('\\','/')+"/"+name);
-                }
-            }
-            catch(Exception ex) { notice=T("exportError");Main.Warn(ex.Message); }
-            Render();
-        }
         static void Render()
         {
             if(Book==null || CustomUIManager.Instance==null) return;
@@ -199,15 +181,31 @@ namespace ProbablyAccountant
             int to=Math.Min(v.To,Book.Day-1);
             int shift=Math.Max(v.Span,Math.Max(1,to-v.From+1));
             int pFrom=v.From-shift,pTo=v.Full?v.From-1:to-shift;
-            bool needsReport=v.Page!="lotCard" && v.Page!="lots" && v.Page!="history" && v.Page!="voucher" && v.Page!="memoGroup" &&
+            bool needsReport=v.Page!="exportBook" && v.Page!="lotCard" && v.Page!="lots" && v.Page!="history" && v.Page!="voucher" && v.Page!="memoGroup" &&
                 !(Live(v.Page) && v.To==Book.Day);
             r=needsReport?new Report(Book,v.From,to):null;
             prior=needsReport && v.Page!="notes" && v.Page!="review" && v.Page!="valuation" && v.Page!="charts"
                 && pFrom>=1 && pTo>=Book.First && pFrom<=pTo?new Report(Book,pFrom,pTo):null;
             if(prior!=null && prior.Days==0) prior=null;
             bool daily=v.Page=="tDaily" || v.Page=="journal" || v.Page=="voucher" || v.Page=="memoGroup" || v.Page=="lots" || v.Page=="lotCard";
-            ui=CustomUIManager.Window(Window,"C S A     /     "+T(daily?"daily":"reports")+"     ·     "+T("day",Book.Day),
-                CustomUIManager.LAYER_PAPER).SetSize(Paper.Width,Paper.Height).SetDraggable(true);
+            string title="C S A     /     "+T(daily?"daily":"reports")+"     ·     "+T("day",Book.Day);
+            // Creating a second window with this ID closes the first. Its old
+            // frame survives until the end of the Unity frame and can flash
+            // underneath the new controls. Keep one frame and one index.
+            var window=ui?.Handle;
+            bool reuse=window!=null && window.IsVisible && window.ContentRoot;
+            if(reuse)
+            {
+                window.SetTitle(title);
+                ResetPage(window.ContentRoot);
+                ui=new CustomUIBuilder(CustomUIManager.Instance,window);
+            }
+            else
+            {
+                ForgetIndex();
+                ui=CustomUIManager.Window(Window,title,CustomUIManager.LAYER_PAPER)
+                    .SetSize(Paper.Width,Paper.Height).SetDraggable(true);
+            }
             Contents();
             Toolbar(to);
             ui.BeginScrollFlexible(360);
@@ -215,6 +213,7 @@ namespace ProbablyAccountant
             switch(v.Page)
             {
                 case "tDaily": DailyT(); break;
+                case "exportBook": ExportPage(); break;
                 case "journal": Journal(); break;
                 case "memoGroup": MemoGroup(); break;
                 case "voucher": Voucher(v.Selected); break;
@@ -240,7 +239,7 @@ namespace ProbablyAccountant
             }
             End();
             Paper.Apply(ui.Handle,daily);
-            ui.Show();
+            if(!reuse) ui.Show();
             Paper.Fit(ui.Handle,Main.LargePrint,pos);
             if(scroll)
             {
@@ -390,6 +389,8 @@ namespace ProbablyAccountant
                 case "commissary.out": return T("txnStampOut");
                 case "commissary.mismatch": return T("txnStampMismatch");
                 case "recycle.orphan": return T("txnRecycleOrphan");
+                case "dismantle.stage.start": return T("txnStageStart");
+                case "dismantle.stage.finish": return T("txnStageFinish");
                 case "dismantle.start": return T("txnDismantle");
                 case "dismantle.finish": return T("txnDismantled");
                 case "dismantle.review": return T("txnDismantleCheck");
