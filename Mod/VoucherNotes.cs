@@ -36,13 +36,6 @@ namespace ProbablyAccountant
             }
         }
 
-        static bool ZeroExit(Entry e) => e.Kind==Kind.Use && e.Lines.Count==0 && !e.Missing &&
-            (e.Id.StartsWith("afterhours.abandon#",StringComparison.Ordinal)
-            || e.Id.StartsWith("repair.extractor#",StringComparison.Ordinal)
-            || e.Id.StartsWith("repair.reactor#",StringComparison.Ordinal)
-            || e.Id.StartsWith("story.serpico.food#",StringComparison.Ordinal)
-            || e.Id.StartsWith("front.clear#",StringComparison.Ordinal));
-
         // Zero-value items do not have a debit or credit to click. Link
         // their keys without manufacturing an amount for the T-account.
         static void QuantityLinks(Entry e,int index)
@@ -98,7 +91,7 @@ namespace ProbablyAccountant
                 Compact(ItemNames.Brief(names,37),312);
                 Hint(names.Replace("<","(").Replace(">",")"));
                 Compact(source.Missing?T("missingShort"):source.Estimated?T("estShort"):
-                    source.Kind==Kind.Gift || ZeroExit(source)?T("freeShort"):"",112,source.Missing);
+                    source.FreeReceipt || source.ZeroExit?T("freeShort"):"",112,source.Missing);
                 End();
             }
         }

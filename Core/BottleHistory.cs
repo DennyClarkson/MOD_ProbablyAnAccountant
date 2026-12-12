@@ -21,11 +21,13 @@ namespace ProbablyAccountant
                 return BottleStage.Unknown;
 
             // PreviousMentions stops at a gap and also checks exact keys after
-            // the hash lookup. A sale shows the item delivered on that line.
+            // the hash lookup. A sale or confirmed whole-item loss shows the
+            // stage immediately before removal, only for that voucher.
             foreach (int i in PreviousMentions(key, index + 1))
             {
                 var e = Journal[i];
-                if (e.Kind == Kind.Impairment || (i == index && e.Kind == Kind.Sell)) continue;
+                if (e.Kind == Kind.Impairment || i == index && (e.Kind == Kind.Sell ||
+                    e.StockExit && e.Item == key + " ×1")) continue;
                 bool Is(string tag) => e.Id.StartsWith(tag + "#", StringComparison.Ordinal);
                 if (e.Kind == Kind.Start && Is("wine.start") && e.Item.EndsWith(" → " + key, StringComparison.Ordinal))
                     return BottleStage.Fermenting;

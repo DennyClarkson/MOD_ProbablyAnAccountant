@@ -62,6 +62,19 @@ namespace ProbablyAccountant
             Equal("Empty wine bottle  #398",At(b,bottle.Key));
             Equal("Finished wine  #398",Caption(done));
             b=Storage.Decode(branch,"sale-trace",_=>null);
+            foreach(string cause in new[]{"theft","seizure","trash","front.clear","repo","afterhours.abandon"})
+            {
+                b.Use(b.Id(cause),bottle,A.Loss);
+                Equal("Finished wine  #398",Caption(sale));
+                Equal("Finished wine  #398 ×1",Details(b.Journal[sale].Item,b,sale));
+                b.Buy("reacquire",4,empty);
+                Equal("Wine bottle  #398",At(b,bottle.Key));
+                Equal("Finished wine  #398",Caption(sale));
+                b=Storage.Decode(branch,"sale-trace",_=>null);
+            }
+            b.Use(b.Id("theft.mismatch"),bottle,A.Loss);
+            Equal("Wine bottle  #398",Caption(sale));
+            b=Storage.Decode(branch,"sale-trace",_=>null);
             for(int i=0;i<80;i++) b.Post(b.Id("other"),A.Cash,A.Capital,1,Flow.Financing);
             Equal("Finished wine  #398",At(b,bottle.Key));
             b.Issue(b.Id("wine.check"),bottle.Key);

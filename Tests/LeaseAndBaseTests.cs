@@ -92,6 +92,8 @@ namespace ProbablyAccountant
             Check(plan.Day==20 && plan.DueDay==21 && plan.Night.LastBill==15 && plan.AfterRent==-17 &&
                 plan.AtPayment==-32 && plan.AfterNight==-47 && before==Storage.Encode(b,null,null),
                 "cash to rent differs from cash through the night without changing the book");
+            Check(plan.Tonight==187 && Read(0).Tonight==-32 && plan.Covered==202m/219m &&
+                Read(6,100).Covered==1,"rent today and a future rent use different cash estimates");
             Check(Read(0).AtPayment==-17 && Read(0).AfterNight==-32 &&
                 Read(6,100).AtPayment==12 && Read(6,100).AfterNight==-3,
                 "no extra night charged before the visit, including the start of the week");
@@ -110,7 +112,8 @@ namespace ProbablyAccountant
             b.Post("sale",A.Cash,A.Sales,32,Flow.Operating);
             Check(Read().AtPayment==0 && Read().AfterNight==-15,"break-even payment including current receipts");
             b.RentGrace(219);
-            Check(Read()==null,"deferred rent has no second warning");
+            Check(Read()==null && b.Journal[NightBudget.Read(b,b.Day,b.Cash).Settlement].Kind==Kind.Grace,
+                "deferred rent has a direct link and no second warning");
             b=Storage.Decode(before,"forecast",null);
             Check(Read().AtPayment==-32,"restore recomputes the estimate");
             b.RentPayment(219);
@@ -128,7 +131,7 @@ namespace ProbablyAccountant
             Check(Read(0).AtPayment==11 && Read(0).AfterNight==-6,"payment date after a price increase");
             b.RentPayment(219);
             var paid=NightBudget.Read(b,21,11);
-            Check(paid.Settled && paid.Rent(0,219)==null && paid.AfterServices==-6,
+            Check(paid.Settled && b.Journal[paid.Settlement].Kind==Kind.RentPayment && paid.Rent(0,219)==null && paid.AfterServices==-6,
                 "after paying rent only services remain");
             Check(NightBudget.Read(b,21,11,11).AfterServices==0,"new evening price after rent");
             b.Close(21,b.Cash);
@@ -152,6 +155,13 @@ namespace ProbablyAccountant
             Check(free.NoServicePayment && free.LastBill==null && free.AfterServices==b.Cash &&
                 free.Rent(4,229).AfterNight==b.Cash-229 && Read().Night.Rate==null,
                 "only live selection establishes zero after restore");
+            var poor=new Book("shortfall",25);
+            poor.Opening(A.Cash,11);
+            var sample=NightBudget.Read(poor,25,11,17).Rent(3,229);
+            Check(sample.AfterRent==-218 && sample.Tonight==-6 && sample.AtPayment==-269 &&
+                sample.AfterNight==-286 && sample.Covered==11m/229m,"independent D25 tonight, current rent and projected scenarios");
+            poor.Post("cash",A.Expense,A.Cash,12,Flow.Operating);
+            Check(NightBudget.Read(poor,25,-1).Rent(3,229).Covered==0,"negative cash cannot extend the gauge");
             WithNight(()=>b.Reconcile(83));
             Check(Read().Night.LastBill==null && !Read().Night.NoServicePayment,"unclassified cash during the last night");
             WithNight(()=>b.Post("service/1/UNKNOWN",A.Expense,A.Cash,3));

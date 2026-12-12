@@ -151,6 +151,30 @@ namespace ProbablyAccountant
             }
             var firstSession=new Book("opening-session",25);
             firstSession.Opening(A.Cash,250);
+            Book Visit(bool pay)
+            {
+                var b=new Book(pay?"rent-paid":"rent-carried",27);
+                b.Opening(A.Cash,pay?300:10);
+                b.LeaseOpening(229,0);
+                b.Power("service/27/POWER_SERVICE",null,5);
+                b.LeaseClose(true,229,0);
+                b.Close(27,b.Cash);
+                if(pay) b.RentPayment(229); else b.RentGrace(229);
+                return b;
+            }
+            var loss=new Book("lost-quantity",25);
+            loss.Opening(A.Cash,3);
+            var scrap=new Part("pool/junk","junk");
+            loss.Gift(loss.Id("scavenge"),scrap);
+            loss.Close(25,3);
+            loss.Use(loss.Id("theft"),scrap,A.Loss);
+            loss.LeaseClose(true,229,0);
+            var crate=new Book("free-order",28);
+            crate.Opening(A.Cash,3);
+            crate.Buy(crate.Id("RunStats.OnItemBought"),0,new Part("item/2021/luxury_supply_crate","luxury_supply_crate"));
+            crate.RentGrace(229);
+            var settled=Visit(true);
+            var grace=Visit(false);
             var outing=new Book("quantity-only",21);
             outing.Opening(A.Cash,14);
             outing.Close(21,14);
@@ -175,6 +199,11 @@ namespace ProbablyAccountant
                 Start(outing,"tDaily",1,balances:true);
                 Start(outing,"ratios",7);
                 Start(monday,"journal",1);
+                Start(settled,"tDaily",1);
+                Start(loss,"tDaily",1);
+                Start(crate,"tDaily",1);
+                Start(grace,"tDaily",1);
+                Start(outing,"premises",7);
                 foreach(var key in Menu.Concat(new[]{"voucher","account","review"}))
                 {
                     int n=key=="statements" || key=="notes"?4:key=="charts"?10:key=="ratios"?12:1;
@@ -822,7 +851,33 @@ namespace ProbablyAccountant
                         if(text.Count(t=>t==T("planZero"))!=1 || text.Any(t=>t.Contains("× 0")))
                             Emit(at+" repeated or missing zero quote");
                     }
-                    if(fixture!=test)
+                    if(v.Page=="premises" || v.Page=="tDaily")
+                    {
+                        var track=page.GetComponentsInChildren<Image>(false).SingleOrDefault(i=>i.name=="CSA.RentCash");
+                        if(v.To==Book.Day)
+                        {
+                            var night=TodayBudget(out var plan);
+                            var printed=page.GetComponentsInChildren<TextMeshProUGUI>(false).Select(label=>label.text).ToArray();
+                            if(plan!=null && v.Page=="premises")
+                            {
+                                if(!track || track.raycastTarget || track.rectTransform.parent.GetComponent<Image>().raycastTarget ||
+                                    Math.Abs(track.rectTransform.rect.width-890f*(float)plan.Covered)>1) Emit(at+" wrong rent coverage");
+                                if(printed.Contains(T("planGrace"))!=GraceOption(plan)) Emit(at+" grace hint");
+                                if(!printed.Contains(RentSummary(plan))) Emit(at+" missing cash-only summary");
+                            }
+                            else if(track) Emit(at+" misplaced rent coverage");
+                            if(night!=null && night.Rate.HasValue && !printed.Contains(TonightText(night,plan)))
+                                Emit(at+" missing service budget");
+                            string scenario=night==null?"":FutureNights(night,plan);
+                            if(scenario!="" && printed.Contains(scenario)!=(v.Page=="premises"))
+                                Emit(at+" wrong projection location");
+                            if(night!=null && night.Settled &&
+                                (!printed.Contains(VoucherId(night.Settlement)+"  ›") || plan!=null))
+                                Emit(at+" missing settlement");
+                        }
+                        else if(track) Emit(at+" live quote in historical period");
+                    }
+                    if(fixture!=test && fixture!=grace && fixture!=settled && fixture!=loss && fixture!=crate && v.Page!="premises")
                     {
                         var copy=page.GetComponentsInChildren<TextMeshProUGUI>(false).Select(label=>label.text).ToArray();
                         if(v.Page=="ratios")
@@ -928,6 +983,30 @@ namespace ProbablyAccountant
                             if(v.Page=="ratios") CheckRatios(scroll.content,at);
                             if(v.Page=="charts") CheckChartOptions(scroll.content,at);
                             if(v.Page=="tDaily") CheckTurns(page,at);
+                            if(fixture==loss || fixture==crate)
+                            {
+                                bool theft=fixture==loss;
+                                int before=Back.Count;
+                                var link=scroll.content.GetComponentsInChildren<Button>(false).Single(b=>
+                                    b.GetComponentsInChildren<TextMeshProUGUI>(false).Any(t=>t.text.StartsWith(T(theft?"txn48":"noCharge"),StringComparison.Ordinal)));
+                                link.onClick.Invoke();
+                                if(Back.Count!=before+1 || v.Page!="voucher" || v.Selected!=(theft?3:1) ||
+                                    !ui.Handle.ContentRoot.GetComponentsInChildren<TextMeshProUGUI>(false).Any(t=>t.text==T(theft?"zeroExitNote":"noChargeNote")))
+                                    Emit(at+" quantity voucher");
+                                if(Back.Count==before+1) {v=Back.Pop();Render();}
+                            }
+                            if(fixture==grace || fixture==settled)
+                            {
+                                int index=TodayBudget(out _).Settlement;
+                                var link=scroll.content.GetComponentsInChildren<Button>(false).Single(b=>
+                                    b.name=="CSA.Record" && b.GetComponentsInChildren<TextMeshProUGUI>(false)
+                                        .Any(t=>t.text==VoucherId(index)+"  ›"));
+                                int before=Back.Count;
+                                link.onClick.Invoke();
+                                if(Back.Count!=before+1 || v.Page!="voucher" || v.Selected!=index)
+                                    Emit(at+" settlement link");
+                                if(Back.Count==before+1) {v=Back.Pop();Render();}
+                            }
                             if(v.Page=="lots" || v.Page=="journal" && v.Selected<0 || v.Page=="memoGroup")
                                 CheckListTurns(page,at);
                             count++;

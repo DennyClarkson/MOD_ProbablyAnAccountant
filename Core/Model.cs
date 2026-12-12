@@ -72,6 +72,34 @@ namespace ProbablyAccountant
         // Nonposting amounts for changes of lot within one account.
         public decimal? InternalCost;
         internal bool CanTransfer => Kind==Kind.Move || Kind==Kind.Start || Kind==Kind.Finish;
+        internal bool FreeReceipt => (Kind==Kind.Gift || Kind==Kind.Buy) && !Missing &&
+            Lines.Count==0 && !InternalCost.HasValue && !string.IsNullOrEmpty(Item);
+
+        // A confirmed removal with no monetary line has zero carrying cost.
+        // A gap, an unrecognized use or a nonposting transfer is not proof of zero.
+        internal bool ZeroExit => !Estimated && Lines.Count==0 && !InternalCost.HasValue && StockExit;
+        internal bool StockExit
+        {
+            get
+            {
+                if(Kind!=Kind.Use || Missing || string.IsNullOrEmpty(Item)) return false;
+                int token=Id.IndexOf('#');
+                if(token<=0) return false;
+                switch(Id.Substring(0,token))
+                {
+                    case "theft": case "seizure": case "trash": case "repo":
+                    case "afterhours.abandon": case "front.clear":
+                    case "story.serpico.food": case "story.eleanor.food": case "permit.delivery":
+                    case "story.eleanor.crate": case "story.lou.handover":
+                    case "story.lou.return": case "story.cartel.delivery":
+                    case "repair.extractor": case "repair.reactor": case "repair":
+                    case "personal": case "personal.use": case "meal": case "supplement":
+                    case "prize.ticket": case "vending.cost": case "harvest.clear":
+                        return true;
+                    default: return false;
+                }
+            }
+        }
         internal decimal? SaleGross
         {
             get

@@ -180,7 +180,7 @@ namespace ProbablyAccountant
             {
                 Text(T("openingTrade"),896,true);
                 YesterdayRow("journal");
-                RentReminder(true);
+                RentReminder();
                 return;
             }
             JournalTable(rows,folded);
@@ -300,7 +300,7 @@ namespace ProbablyAccountant
                 decimal amount=DetailAmount(e);
                 line.Cell(ComponentDetail?Signed(amount):amount!=0 || e.Kind==Kind.Sell || e.Kind==Kind.Buy?N(amount):"—",money,true);
                 string state=e.Missing?T(e.Estimated?"estBoth":"missingShort"):e.Estimated?T("estShort"):
-                    e.Kind==Kind.Gift || ZeroExit(e)?T("freeShort"):e.Kind==Kind.Seal?T("closedShort"):"";
+                    e.FreeReceipt || e.ZeroExit?T("freeShort"):e.Kind==Kind.Seal?T("closedShort"):"";
                 line.Cell(state,quality,ink:e.Missing?Paper.Rust:Paper.Ink);
                 line.Show();
             }

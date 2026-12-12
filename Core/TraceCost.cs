@@ -105,9 +105,8 @@ namespace ProbablyAccountant
                     // the discarded water and ingredients were all free.
                     if (Voucher("wine.discard") && Exact() && e.Lines.Count == 1
                         && lines.Any(l => l.Debit == A.Goods && l.Credit == A.Wip)) return 0;
-                    if (e.Lines.Count == 0 && Exact() && (Voucher("liquid.drain") || Voucher("fountain.cost") ||
-                        Voucher("wine.discard") || Voucher("personal.drink") || Voucher("afterhours.abandon") ||
-                        Voucher("story.serpico.food") || Voucher("front.clear"))) return 0;
+                    if (e.Lines.Count == 0 && Exact() && (e.ZeroExit || Voucher("liquid.drain") ||
+                        Voucher("fountain.cost") || Voucher("wine.discard") || Voucher("personal.drink"))) return 0;
                     return null;
                 default:
                     return null;

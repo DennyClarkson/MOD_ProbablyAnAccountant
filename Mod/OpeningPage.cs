@@ -23,7 +23,7 @@ namespace ProbablyAccountant
             Button(T("howProfit"),Today,174,height:38);
             Button(T("tDaily"),()=>Jump(today,1,"tDaily"),181,height:38);
             End();
-            RentReminder(true);
+            RentReminder();
             ui.AddSpace(5);
             var last=Navigation.PreviousPeriod(Book,span);
             if(last==null)

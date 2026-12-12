@@ -482,7 +482,7 @@ txnStashGift,首次开箱赠品
 txnStashCheck,开箱物品未确认
 txnNetworkKit,王尔德升级赠品
 txnNetworkCheck,王尔德升级未确认
-txnLuck,乔治奥赠幸运液
+txnLuck,乔治奥赠好运水
 txnToken,放款获赠代币
 txnGuides,晋级赠送手册
 txnAppraisalKit,鉴定入会赠品
@@ -743,7 +743,7 @@ rentSettlement,前几天已逐日计提。本次只补计差额，付款冲销�
 rentGrace,宽限保留了欠租。本次没有支付现金。
 rentToday,今天
 rentLive,回到本周
-rentNext,{0} 应付 {1}     ·     账上现金 {2}     ·     预留后 {3}
+rentNext,{0} 交租 {1}     ·     手头现金 {2}     ·     只留房租还剩 {3}
 shopBalance,店铺产权 {0}     ·     未还按揭本金 {1}
 shopMoney,购店付款 {0}    ·    新借本金 {1}    ·    归还本金 {2}    ·    支付利息 {3}
 shopLoanNote,首付和买断款列入投资活动，还本列入筹资活动，利息列入经营活动。
@@ -766,7 +766,7 @@ txnInfoPaper,情报纸条交付
 infoPaperNote,情报费在购买消息时列支。零价交付纸条只作备查。
 tapeDamaged,磁带 {0}（受损）
 tapeCorrupt,磁带 {0}（损毁）
-rentShort,{0} 应付 {1}     ·     账上现金 {2}     ·     房租还差 {3}
+rentShort,{0} 交租 {1}     ·     手头现金 {2}     ·     只算房租还差 {3}
 comparePriorGap,上期缺少记录。上期只列已记录金额，暂不计算变动。
 compareThisGap,本期缺少记录。本期只列已记录金额，暂不计算变动。
 lotCard,批次明细
@@ -1070,11 +1070,11 @@ todayExportBalance,只选今天时，资产负债表显示第 {0} 天结账时�
 startsLate,这本账从第 {0} 天开始。更早的日子不计入合计。
 planLeft,剩 {0}
 planShort,差 {0}
-planNights,交租前 {0} 晚 × {1} ＝ {2}    ·    交租后{3}，再付当晚服务费{4}
-planTonight,今晚服务费按 {0} 计算，交租和付费后预计{1}。
+planNights,若每晚都一样，交租前 {0} 晚 × {1} ＝ {2}。交租后{3}，再付交租当晚服务费就{4}。
+planTonight,今晚已选服务 {0}    ·    加上今天房租还{1}
 planInvoices,昨晚账单
 servicePayments,夜间服务费
-planAssume,按昨晚实付服务费估算，不含后续买卖或其他收支。实际扣款时才记账。
+planAssume,按昨晚实付估算，不计新的买卖和其他收支。只在实际付款时记账。
 resultLoss,亏损
 resultGain,盈利
 resultPending,暂计
@@ -1112,11 +1112,8 @@ lotClass,类别
 lotGoods,商品
 lotWip,制作中
 lotEquipment,设备
-planWhen,{0}交租 {1}
-planPay,交租时预计{0}
-planEnd,付完夜费预计{0}
 planQuote,按关店时所选服务的报价估算，假定每晚相同，不含其他收支。实际付款时才记账。
-planOnly,今晚服务费预计 {0}    ·    只扣这笔后{1}
+planOnly,今晚已选服务 {0}    ·    只算服务费还{1}
 planDetails,查看预算
 rentSettledAt,今天已付房租 {0}，本周房租已结清。
 openingToday,第 {0} 天的买卖已计入，夜费还没扣。
@@ -1248,3 +1245,9 @@ statementCompact,收起空行  −
 statementExpand,显示全部科目  +
 statementScope,精简表保留有金额的行、发生过收付的科目和主要合计。统一导出始终含完整报表。
 statementIdentity,资产 {0}  =  负债 {1}  +  权益 {2}
+planByLast,今晚按昨晚的 {0} 估算    ·    只算服务费还{1}
+planDueEstimate,今晚按昨晚的 {0} 估算    ·    加上今天房租还{1}
+rentDifference,已记的应付租金 {0} 包含在租约里。还有 {1} 没有计入应付。
+planGrace,已解锁房租宽限。若房东同意，欠租会留到下次收取。
+noCharge,零价购入
+noChargeNote,柜台成交价为 0。物品已入库，没有扣钱。

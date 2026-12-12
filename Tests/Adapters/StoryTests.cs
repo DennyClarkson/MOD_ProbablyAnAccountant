@@ -168,7 +168,22 @@ namespace ProbablyAccountant
 
             const string trap = "<AddEleanorCrateTrap>b__1", report = "<CreateEleanorUncle>b__3";
             b = Start();
-            var box = Stock.Add("luxury_supply_crate");
+            var box = Stock.Add("luxury_supply_crate",uniqueId:2021);
+            var key=Economy.Key(box);
+            b.Buy(b.Id("RunStats.OnItemBought"),0,Economy.Describe(box));
+            var content=box.children.Add("wood",2,uniqueId:7);
+            Buy(content,4);
+            b = Reload(b);
+            Check(b.Journal[1].FreeReceipt && !b.Journal[2].FreeReceipt && b.TraceCost(1,key)==0,
+                "zero-price counter receipt keeps the quantity and does not mark the contents as free");
+            Settle(trap,()=>box.MoveTo(null));
+            Economy.Audit(b);
+            var lost=b.Journal.Single(e=>e.Id.StartsWith("story.eleanor.crate#") && e.Item.Contains(key));
+            Check(lost.ZeroExit && b.TraceCost(b.Journal.IndexOf(lost),key)==0 && b.Balance(A.Loss)==4 &&
+                b.Cash==96 && b.Lots.Count==0 && b.Journal.Count==5,
+                "free crate and paid contents are independently removed at their original costs");
+            b = Start();
+            box = Stock.Add("luxury_supply_crate");
             box.children.Add("wood", 2, uniqueId: 7);
             var wood = Stock.Add("wood", 3, uniqueId: 8);
             Buy(box, 7);

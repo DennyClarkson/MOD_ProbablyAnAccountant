@@ -54,6 +54,7 @@ namespace ProbablyAccountant
         internal readonly Balance Opening, Closing;
         internal readonly decimal Dr, Cr;
         internal readonly int Count, Page, Pages, Memos, NonCash, Pending, Estimates;
+        internal readonly int LatestMemo=-1;
         internal readonly bool Observed;
 
         // A multi-account export visits the journal in order once. Each
@@ -157,7 +158,7 @@ namespace ProbablyAccountant
             {
                 int i=hits==null?pos:hits[pos];
                 var e=book.Journal[i];
-                if(all && Memo(e)) Memos++;
+                if(all && Memo(e)) { Memos++; LatestMemo=i; }
                 int n=0;
                 foreach(var line in e.Lines)
                 {

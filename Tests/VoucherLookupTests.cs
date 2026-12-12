@@ -75,6 +75,14 @@ namespace ProbablyAccountant
             b.RestoreIndex();
             Check(b.TransferCost(fill) == null && b.RelatedBefore(fill, 3).SequenceEqual(new[] { second, first }),
                 "notice blocks inference but is excluded from related vouchers");
+            Add(Kind.Gap, y);
+            int zero = Add(Kind.Buy, x+" ×1");
+            int poured = Add(Kind.Move,x+" ×1 → "+y);
+            b.RestoreIndex();
+            Check(b.Journal[zero].FreeReceipt && b.TransferCost(poured)==0,"free purchase remains known after transfer");
+            b.Journal[zero].Missing=true;
+            b.RestoreIndex();
+            Check(!b.Journal[zero].FreeReceipt && b.TransferCost(poured)==null,"a missing source never implies zero");
         }
 
         // SHA-256 captured with the original backwards scan, before indexing.

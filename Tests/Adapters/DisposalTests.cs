@@ -65,6 +65,18 @@ namespace ProbablyAccountant
             Check(b.Journal.Count == 3 && !b.Journal.Last().Missing && b.Journal.Last().Lines.Count == 0 &&
                 b.Journal.Last().Item == "pool/paper ×2" && b.Lots.Count == 0 && b.Balance(A.Loss) == 0,
                 "zero-cost confiscation removes quantity once and survives a checkpoint");
+            Check(b.Journal[2].ZeroExit && b.TraceCost(2,"pool/paper")==0,
+                "a confirmed no-cost seizure can be traced to zero");
+
+            b = Start();
+            a = Paper(1);
+            b.Gift("free", Economy.Describe(a));
+            Run("Theft", a.Destroy, a);
+            Economy.Audit(b);
+            b = Reload(b);
+            Check(b.Journal.Count==3 && b.Journal[2].ZeroExit && b.TraceCost(2,"pool/paper")==0 &&
+                b.TraceCost(2,"other")==null && b.Balance(A.Loss)==0 && b.Lots.Count==0,
+                "known free theft remains zero without inventing a line or the cost of another item");
 
             b = Start();
             var root = Stock.Add("case", uniqueId: 13);

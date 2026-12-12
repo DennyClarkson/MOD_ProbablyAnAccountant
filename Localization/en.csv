@@ -743,7 +743,7 @@ rentSettlement,Only the adjustment affects today's expense. Payment clears rent 
 rentGrace,The grace period carries unpaid rent forward. No cash was paid.
 rentToday,Today
 rentLive,This week
-rentNext,{0} due {1}    ·    Book cash {2}    ·    After reserving rent {3}
+rentNext,Rent {1} due {0}    ·    Cash {2}    ·    {3} left after rent alone
 shopBalance,Property at cost {0}    ·    Mortgage outstanding {1}
 shopMoney,Purchase cash {0}    ·    New borrowing {1}    ·    Principal paid {2}    ·    Interest {3}
 shopLoanNote,Purchase payments are investing cash flows. Principal is financing and interest is operating.
@@ -766,7 +766,7 @@ txnInfoPaper,Intel slip handover
 infoPaperNote,The fee belongs to the information service. Handing over its slip adds no cost.
 tapeDamaged,Tape {0} (damaged)
 tapeCorrupt,Tape {0} (corrupted)
-rentShort,{0} due {1}    ·    Book cash {2}    ·    Rent shortfall {3}
+rentShort,Rent {1} due {0}    ·    Cash {2}    ·    Rent shortfall {3}
 comparePriorGap,The prior period has gaps. Only recorded amounts are shown. Change is unavailable.
 compareThisGap,This period has gaps. Only recorded amounts are shown. Change is unavailable.
 lotCard,Stock card
@@ -1070,8 +1070,8 @@ todayExportBalance,For today alone, the balance sheet shows balances at the clos
 startsLate,This book starts on day {0}. Totals exclude earlier days.
 planLeft,{0} left
 planShort,{0} short
-planNights,{0} × {1} = {2} before rent. Estimate {3} after rent and {4} after bills.
-planTonight,At {0} for services, expect {1} after rent and bills.
+planNights,If the price stays the same, {0} nights × {1} = {2} before rent. Expect {3} after rent and {4} after that night’s bill.
+planTonight,Tonight's selection {0}    ·    {1} including rent
 planInvoices,Last bill
 servicePayments,Night services
 planAssume,Based on last night’s bill. Excludes other cash movements. Only actual payments are posted.
@@ -1112,11 +1112,8 @@ lotClass,Category
 lotGoods,Goods
 lotWip,In progress
 lotEquipment,Equipment
-planWhen,Rent {1} · {0}
-planPay,Est. at rent  {0}
-planEnd,After bills  {0}
 planQuote,Uses closing prices for the selected services each night. Excludes other activity. Only payments are posted.
-planOnly,Est. services tonight  {0}    ·    {1} after services alone
+planOnly,Tonight's selection {0}    ·    {1} after services alone
 planDetails,Budget
 rentSettledAt,Paid {0} today. This week’s rent is settled.
 openingToday,Day {0} so far, before tonight’s bill.
@@ -1248,3 +1245,9 @@ statementCompact,Hide empty rows  −
 statementExpand,Show all rows  +
 statementScope,Compact reports keep key totals and accounts with activity in either period. The CSV always includes the full report.
 statementIdentity,Assets {0}  =  Liabilities {1}  +  Equity {2}
+planByLast,Tonight at last night's price of {0}    ·    {1} after services alone
+planDueEstimate,Tonight at last night's price of {0}    ·    {1} including rent
+rentDifference,The rent bill includes {0} already owed. Another {1} has yet to be recorded.
+planGrace,Rent grace is unlocked. If the landlord agrees, the unpaid rent carries over to the next visit.
+noCharge,Free purchase
+noChargeNote,Received at the counter for 0. Stock increased and no cash was paid.

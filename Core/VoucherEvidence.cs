@@ -190,7 +190,7 @@ namespace ProbablyAccountant
                 var details = receipt.Item.Split(DetailSeparators, StringSplitOptions.None);
                 if (!details.Contains(parts[0]) || DetailKeys(receipt).Count(k => k == key) != 1) return null;
                 var lines = receipt.Lines.Where(l => l.Item == key).ToArray();
-                if (receipt.Kind == Kind.Gift && lines.Length == 0) value = 0;
+                if (receipt.FreeReceipt) value = 0;
                 else if ((receipt.Kind == Kind.Buy || receipt.Kind == Kind.Opening) &&
                     lines.Length == 1 && lines[0].Debit == A.Goods &&
                     lines[0].Credit == (receipt.Kind == Kind.Buy ? A.Cash : A.Capital))

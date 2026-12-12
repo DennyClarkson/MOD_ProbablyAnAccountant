@@ -31,6 +31,19 @@ namespace ProbablyAccountant
                 JournalRows.Memos(trip,21,21).Vouchers==0 && trip.Cash==14,
                 "closed preview excludes seals and future activity");
 
+            trip.Use(trip.Id("theft"),new Part("pool/junk","junk"),A.Loss);
+            trip.Close(23,14);
+            trip.Use(trip.Id("theft"),new Part("pool/junk","junk",2),A.Loss);
+            var lost=new PairedLedger(trip,24,24,null,0,5);
+            var cash=new PairedLedger(trip,24,24,A.Cash,0,5);
+            var prior=new PairedLedger(trip,23,23,null,0,5);
+            Check(lost.Memos==1 && lost.LatestMemo==trip.Journal.Count-1 && prior.Memos==2 &&
+                prior.LatestMemo==lost.LatestMemo-2 && cash.LatestMemo==-1 && cash.Memos==0,
+                "memo detail obeys the displayed dates and the account filter");
+            Check(trip.Journal[prior.LatestMemo].ZeroExit && !trip.Journal[lost.LatestMemo].ZeroExit &&
+                trip.TraceCost(prior.LatestMemo,"pool/junk")==0 && trip.TraceCost(lost.LatestMemo,"pool/junk")==null,
+                "unknown lost item stays unpriced while a confirmed free one has zero cost");
+
             var entries = new List<Entry>();
             Entry Add(Kind kind, string name, int day = 16)
             {

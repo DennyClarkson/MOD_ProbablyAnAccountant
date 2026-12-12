@@ -587,7 +587,7 @@ namespace ProbablyAccountant
                 case "meal": return T("txn51");
                 case "scavenge": return T("txn52");
                 case "repo": return T("repo");
-                default: return T("k"+e.Kind);
+                default: return T(e.Kind==Kind.Buy && e.FreeReceipt?"noCharge":"k"+e.Kind);
             }
         }
         static bool Has(string text,string term) => text!=null && text.IndexOf(term,StringComparison.OrdinalIgnoreCase)>=0;
@@ -631,8 +631,8 @@ namespace ProbablyAccountant
                 Text(T("waterNote"),890);
             if(e.Id.StartsWith("liquid.move/",StringComparison.Ordinal) || e.Id.StartsWith("liquid.drain#",StringComparison.Ordinal))
                 Text(T("pourNote"),890);
-            if(e.Kind==Kind.Gift && e.Lines.Count==0) Text(T("giftNote"),895,true);
-            if(ZeroExit(e)) Text(T("zeroExitNote"),895,true);
+            if(e.FreeReceipt) Text(T(e.Kind==Kind.Buy?"noChargeNote":"giftNote"),895,true);
+            if(e.ZeroExit) Text(T("zeroExitNote"),895,true);
             if(e.Kind==Kind.Sell && !e.Lines.Any(l=>l.Debit==A.Cash)) Text(T("noProceeds"),895,true);
             if(e.Kind==Kind.Gap) Text(T("gapNote"),895);
             if(e.Id.StartsWith("stock.correction/",StringComparison.Ordinal))

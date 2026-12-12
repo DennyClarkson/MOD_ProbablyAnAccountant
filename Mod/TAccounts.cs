@@ -203,7 +203,7 @@ namespace ProbablyAccountant
                     if(grouped) ids+=" – "+VoucherId(group.Last);
                     string detail=grouped?T("quietRun",group.Count):ItemNames.Details(entry.Item,Book,group.First);
                     string status=Reconciliation.Pending(entry)?T("missingShort"):entry.Estimated?T("estShort"):
-                        grouped || entry.Kind==Kind.Gift || ZeroExit(entry)?T("freeShort"):"";
+                        grouped || entry.FreeReceipt || entry.ZeroExit?T("freeShort"):"";
                     var line=OpenRow(TWidth,44,()=>OpenMemo(group),label+"   "+ids+"\n"+detail,(n&1)==0);
                     line.Cell(label,242,gap:0,bold:true,wrap:true);
                     line.Cell(ItemNames.Brief(detail,28),268,gap:0,wrap:true);
@@ -228,7 +228,7 @@ namespace ProbablyAccountant
                 Text(T("tExample"),TWidth);
             }
             Rule(TWidth,1);
-            RentReminder(today);
+            RentReminder();
             if(today) YesterdayRow("tDaily");
             if(today && Period.Start(Book.Day,Period.Week)!=Book.Day && Sibling(-1)>0)
                 Button(T("weekActivity"),()=>ChangePeriod(Book.Day,Period.Week),215);
@@ -312,6 +312,16 @@ namespace ProbablyAccountant
                 Button(T("tNonCash",t.NonCash),()=>Navigate("journal",x=>x.CashFlow=Flow.None),TSide);
                 Hint(T("tNonCashTip"));
             }
+            else if(t.Memos==1)
+            {
+                int index=t.LatestMemo;
+                var e=Book.Journal[index];
+                string summary=Summary(e),detail=ItemNames.Details(e.Item,Book,index);
+                string description=summary+(string.IsNullOrEmpty(detail)?"":"   "+detail);
+                string label=ItemNames.Brief(description,30)+"  ›";
+                Button(label,()=>Navigate("voucher",x=>x.Selected=index),TSide);
+                Hint(VoucherId(index)+"   "+description+"\n"+(e.ZeroExit?T("zeroExitNote"):T("tMemoHint")));
+            }
             else if(t.Memos>0)
             {
                 Button(T("tMemoCount",t.Memos),()=>JournalFor(Reconciliation.MemoOnly),TSide);
@@ -329,7 +339,7 @@ namespace ProbablyAccountant
             if(!account.HasValue || account==A.Cash) Hint(net+"\n"+T(account.HasValue?"tDeltaHint":"tDifferenceTip"));
             else if(net.Length>11) Hint(net);
             End();
-            RentReminder(quiet && today);
+            RentReminder();
             if(quiet && today) YesterdayRow("tDaily");
         }
     }
