@@ -7,7 +7,8 @@ namespace ProbablyAccountant
     {
         void Property(Row row,ShopTrace s)
         {
-            row(from,to,T(s.Gap?"coverageGap":s.Uncertain?"missingShort":to==book.Day?"today":"csvClosed"),
+            var status=T(s.Gap?"coverageGap":s.Uncertain?"missingShort":to==book.Day?"today":"csvClosed");
+            row(from,to,WithOpening(status,from<book.First && to>=book.First),
                 s.Opening,s.Expense,s.Paid,s.Adjustment,s.Due,s.Property,s.Debt,s.Outlay,s.Funding,s.Principal,s.Interest,s.TotalCash);
         }
         void PropertyEvents(Row row,ShopTrace s)

@@ -50,7 +50,13 @@ namespace ProbablyAccountant
             var days = new ChartPage(1, 7, false, 0).Columns;
             Check(days[0].Read(b) == null && !days[0].CanOpen(b), "before installation");
             var partial = new ChartPeriod(1, 2);
-            Check(!partial.Read(b).Complete && partial.CanOpen(b), "incomplete week with accessible close");
+            Check(!partial.Read(b).Complete && partial.Read(b).Observed && partial.CanOpen(b),
+                "short opening period with accessible close");
+            var mixedWeek = new Report(b, 1, 7);
+            var seals = new Reconciliation(b, 1, 7);
+            Check(mixedWeek.StartsLate && mixedWeek.Gap && !mixedWeek.Observed && !mixedWeek.Balanced &&
+                seals.FirstMissing == 3 && seals.LastMissing == 5 && b.HasCloseGap(1,7),
+                "a short opening week cannot suppress a real interruption on the same chart");
             Check(days[1].Read(b).Complete && days[1].Read(b).Cash == 70 && days[1].CanOpen(b), "exact close");
             Check(!days[3].Read(b).Complete && !days[3].CanOpen(b), "do not display or jump to a stale close");
             Check(!days[5].Read(b).Complete && days[5].CanOpen(b), "gap flag preserves a real closing day link");

@@ -260,8 +260,14 @@ namespace ProbablyAccountant
             var current=Report.WeekToDate(b);
             var priorWeek=new Report(b,50,52);
             var priorMonth=new Report(b,29,31);
-            Check(first.Gap && first.Days==23 && !first.Verified && first.Profit==391 &&
+            Check(!first.Gap && first.StartsLate && first.Observed && first.Balanced && first.Days==23 && !first.Verified && first.Profit==391 &&
                 first.Opening[A.Cash]==100 && first.Cash==491,"partial first month");
+            Check(!first.Complete && first.RecordedFrom==6 && !first.Provisional && first.MarginsAvailable &&
+                first.Ratios().Single(x=>x.Key=="netMargin").Value==1 &&
+                Navigation.Compare(second,first)==Comparison.Incomplete &&
+                Navigation.GapDescription(second,first)=="compareOpening" &&
+                !b.HasCloseGap(1,28) && new Reconciliation(b,1,28).FirstMissing==0,
+                "first-month evidence supports actual ratios but not a full month comparison");
             Check(second.Verified && second.Profit==1190 && second.End[A.Retained]==-1581 &&
                 second.End.Earnings==0 && second.Cash==1681,"second month and cumulative earnings");
             Check(current.Verified && current.Days==3 && current.Profit==174 && current.Cash==1855 &&

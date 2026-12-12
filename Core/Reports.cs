@@ -34,7 +34,12 @@ namespace ProbablyAccountant
     internal sealed class Report
     {
         public int From, To, Days, Expected;
-        public readonly int FirstPosting, AfterPostings;
+        public readonly int FirstPosting, AfterPostings, RecordedFrom;
+        // A first calendar week can begin before installation. Its observed
+        // days support averages and balance checks, but never count as a
+        // full sample for period comparisons or a valuation.
+        internal bool StartsLate=>RecordedFrom>From && RecordedFrom<=To;
+        internal readonly bool Observed, Balanced;
         public bool Complete, Verified, Estimated, Gap, Impairment, Missing;
         internal readonly bool LegacyRecipePower;
         public decimal MonthlyRate;
@@ -68,14 +73,14 @@ namespace ProbablyAccountant
         // A stock provenance warning does not erase observed revenue, cash
         // or the recorded cost total. Never turn a completely missing cost
         // into a reported 100% margin. Valuation still needs verified weeks.
-        internal bool Provisional=>Complete && (!Verified || BridgeCheck!=0);
+        internal bool Provisional=>Observed && (!Balanced || BridgeCheck!=0);
         internal int UncostedSales;
         // Unclassified noncash changes to working stock explain a difference
         // between profit and cash. Do not book them again as revenue or cost.
         internal decimal StockDifference;
         bool NoCost=>UncostedSales>0 && Cost==0;
-        internal bool MarginsAvailable=>Complete && Revenue>0 && !NoCost;
-        public decimal? Turnover=>Complete && MeanInventory>0 && Cost>0?Cost/MeanInventory:(decimal?)null;
+        internal bool MarginsAvailable=>Observed && Revenue>0 && !NoCost;
+        public decimal? Turnover=>Observed && MeanInventory>0 && Cost>0?Cost/MeanInventory:(decimal?)null;
         public decimal CashCheck=>Cash-Opening[A.Cash]-GapCash-Operating-Investing-Financing;
         public decimal PositionCheck=>Assets-Equity-Liabilities;
         public decimal EquityCheck=>Equity-Opening.Equity-GapEquity-Profit+Activity[A.Capital]+Activity[A.Draw];
@@ -137,8 +142,7 @@ namespace ProbablyAccountant
         {
             From=from; To=to; Expected=Math.Max(0,to-from+1);
             // An empty Monday still has a position at the last close.
-            int start=Math.Max(from,b.First);
-            Gap=from<b.First && Expected>0;
+            int start=RecordedFrom=Math.Max(from,b.First);
             var prior=b.LastClose(Math.Min(to,start-1));
             int i=prior?.Next??0,limit=b.LastClose(to)?.Next??0;
             // A period may begin inside a disabled interval. Skip abandoned
@@ -283,15 +287,17 @@ namespace ProbablyAccountant
                 }
             }
             if(Days>0) { MeanInventory/=Days; MeanAssets/=Days; MeanEquity/=Days; }
-            if(Days<Expected || (Expected==0 && to>=b.First && prior?.Seal.Day!=to)) Gap=true;
-            Complete=Days==Expected && !Gap && to<b.Day && Expected>0;
-            Verified=Complete && !Missing && End[A.Suspense]==0 && CashCheck==0 && PositionCheck==0 && EquityCheck==0;
+            if(Days<to-RecordedFrom+1 || (Expected==0 && to>=b.First && prior?.Seal.Day!=to)) Gap=true;
+            Observed=Days>0 && !Gap && to<b.Day;
+            Complete=Observed && Days==Expected;
+            Balanced=Observed && !Missing && End[A.Suspense]==0 && CashCheck==0 && PositionCheck==0 && EquityCheck==0;
+            Verified=Complete && Balanced;
         }
         public IEnumerable<Ratio> Ratios()
         {
             Ratio Metric(string name,decimal num,decimal den,string reason="zero",string unit="pct",bool available=true,bool earnings=false) =>
                 new Ratio { Key=name, Unit=unit, Num=num, Den=den,
-                    Reason=Days==0?"noDays":!Complete?"unverified":earnings && NoCost?"missingCost":den<=0||!available?reason:"" };
+                    Reason=Days==0?"noDays":!Observed?"unverified":earnings && NoCost?"missingCost":den<=0||!available?reason:"" };
             yield return Metric("grossMargin",Gross,Revenue,"noRevenue",earnings:true);
             yield return Metric("operatingMargin",EBIT,Revenue,"noRevenue",earnings:true);
             yield return Metric("netMargin",Profit,Revenue,"noRevenue",earnings:true);

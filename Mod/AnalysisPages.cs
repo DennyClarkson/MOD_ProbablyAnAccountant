@@ -144,7 +144,8 @@ namespace ProbablyAccountant
             if (r.Days > 0)
             {
                 if (r.Estimated) Text(b, "apEstimate");
-                if (!r.Verified) Text(b, "apIncomplete");
+                if (r.StartsLate) Text(b, "startsLate", r.RecordedFrom);
+                if (!r.Balanced || r.Provisional) Text(b, "apIncomplete");
             }
             else Text(b, "apWhynoDays");
             Title(b,T("apLimits"));

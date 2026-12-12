@@ -194,8 +194,9 @@ namespace ProbablyAccountant
         // complete financial reports before a search over the entire book.
         internal bool HasCloseGap(int from,int to)
         {
+            from=Math.Max(from,First);
             if(to<from) return false;
-            if(from<First || ClosedThrough(to)-ClosedThrough(from-1)!=to-from+1) return true;
+            if(ClosedThrough(to)-ClosedThrough(from-1)!=to-from+1) return true;
             int first=FirstIndex(from);
             return first<Journal.Count && Journal[first].Kind==Kind.Gap;
         }

@@ -126,16 +126,17 @@ namespace ProbablyAccountant
                         Button(T(v.Full?"useLikeDays":"useFullPeriod"),()=>{Remember();v.Full=!v.Full;Render();},196);
                     if(prior!=null)
                     {
-                        Button(T("prior")+"  "+Range(prior.From,prior.To),()=>ReviewSpan(prior.From,prior.To,unit),247);
+                        Button(T("prior")+"  "+Range(prior.RecordedFrom,prior.To),()=>ReviewSpan(prior.From,prior.To,unit),247);
                         Hint(T("openPrior")+"\n"+T(prior.Gap?"coverageGap":prior.Provisional?
-                            "provisional":prior.Estimated?"estimated":"verified"));
+                            "provisional":prior.Estimated?"estimated":"verified")+
+                            (prior.StartsLate?"\n"+T("startsLate",prior.RecordedFrom):""));
                     }
                 }
                 End();
             }
-            if(v.From<Book.First || (r==null?Book.HasCloseGap(v.From,to):r.Gap && r.Expected>0))
-                Text(v.From<Book.First && cut>=Book.First && !Book.HasCloseGap(Book.First,to)?
-                    T("startsLate",Book.First):T("partialWarning"),920,true);
+            if(v.From<Book.First && cut>=Book.First) Compact(T("startsLate",Book.First),920);
+            if(r==null?Book.HasCloseGap(v.From,to):r.Gap && r.Expected>0)
+                Text(T("partialWarning"),920,true);
             Rule(940,1);
         }
     }

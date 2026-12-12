@@ -163,7 +163,7 @@ namespace ProbablyAccountant
                 else if(s.Estimated || prior.Estimated) diff+=" · "+T("estShort");
             }
             else diff=T(state==Comparison.Unequal?"unequalShort":Navigation.GapDescription(r,prior,true));
-            string days=Range(prior.From,prior.To);
+            string days=Range(prior.RecordedFrom,prior.To);
             string caption=prior.Profit==0?T("priorEven",days):
                 T(prior.Profit<0?"priorLoss":"priorGain",days,N(Math.Abs(prior.Profit)));
             bool toggle=(v.Span==Period.Week || v.Span==Period.Month) && r.Expected<v.Span;

@@ -8,7 +8,9 @@ namespace ProbablyAccountant
     {
         static string PeriodCaption(Report p,int span)
         {
-            if(p.Gap || p.Days!=p.Expected) return T("daysMissing",p.Days,p.Expected);
+            if(p.Gap) return T("daysMissing",p.Days,p.To-p.RecordedFrom+1);
+            if(p.Days==0) return T("noClose");
+            if(p.StartsLate) return T("recordedDays",p.Days);
             if(p.Days<span && (span==Period.Week || span==Period.Month))
                 return T(span==Period.Week?"weekProgress":"monthProgress",p.Days,span);
             return T(p.Days==1?"closedOne":"full");
@@ -21,7 +23,7 @@ namespace ProbablyAccountant
 
         static void AuditLink(Report p,int span,int width)
         {
-            bool good=p.Verified && p.BridgeCheck==0;
+            bool good=p.Balanced && p.BridgeCheck==0;
             string label=T(p.Days==0?"noClose":p.Gap?"coverageGap":good?"verified":
                 p.CashCheck==0?"cashAgrees":"cashVariance");
             if(p.Estimated && good) label+=" · "+T("estShort");
@@ -44,7 +46,7 @@ namespace ProbablyAccountant
         static void Review()
         {
             var index=new Reconciliation(Book,r.From,r.To);
-            bool ok=r.Verified && r.BridgeCheck==0;
+            bool ok=r.Balanced && r.BridgeCheck==0;
             Row();
             Text(T(ok?"reviewClear":"reviewWhy"),640,true);
             ui.Last.text.fontSize=22;

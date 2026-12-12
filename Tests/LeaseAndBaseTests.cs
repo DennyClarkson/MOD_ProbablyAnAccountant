@@ -35,7 +35,7 @@ namespace ProbablyAccountant
             b.Post("mortgage.interest/3",A.Interest,A.Cash,5,Flow.Operating);
             for(int i=15;i<=28;i++) b.Close(i,b.Cash);
             s=new ShopTrace(b,1,28);
-            Check(s.Gap && s.Property==600 && s.Principal==125 && s.Interest==5 &&
+            Check(!s.Gap && s.Property==600 && s.Principal==125 && s.Interest==5 &&
                 s.TotalCash==439 && s.Debt==375 && s.Expense==209 && s.Paid==209 &&
                 s.Rows.Count==11,"monthly sweep is not a refund");
             s=new ShopTrace(b,29,29);

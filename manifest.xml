@@ -3,7 +3,7 @@
   <ID>probably_accountant</ID>
   <Name>深空当铺：可能是会计 / Probably an Accountant</Name>
   <Author>Probably Accountant</Author>
-  <ModVersion>0.25.0</ModVersion>
+  <ModVersion>0.26.0</ModVersion>
   <Description>CSA 自动复式记账与财务报告。账簿检查点随档保存，长历史需一并备份 ModData/probably_accountant。试验版，请使用测试档。 | Automatic books and reports. Saves include checkpoints. Back up ModData/probably_accountant for long histories. Preview, use a test slot.</Description>
   <GameVersions><Version>1.0.1.5</Version></GameVersions>
   <Prerequisites />

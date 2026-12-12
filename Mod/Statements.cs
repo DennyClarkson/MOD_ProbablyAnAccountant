@@ -182,8 +182,8 @@ namespace ProbablyAccountant
             int nameWidth=width-figure*(earlier==null?1:3);
             var comparison=Navigation.Compare(now,earlier);
             bool difference=comparison==Comparison.Ready || comparison==Comparison.Unverified;
-            string here=now.Days>0?"    "+Range(now.From,now.To):"";
-            string there=earlier==null?"":"    "+Range(earlier.From,earlier.To);
+            string here=now.Days>0?"    "+Range(now.RecordedFrom,now.To):"";
+            string there=earlier==null?"":"    "+Range(earlier.RecordedFrom,earlier.To);
             string help=T(sheet==0?"statementEffect":earlier==null?"statementOpen":"statementOpenTwo");
             int number=0;
             foreach(var line in StatementLayout.Sheets[sheet])

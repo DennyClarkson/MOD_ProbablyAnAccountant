@@ -1251,3 +1251,9 @@ rentDifference,The rent bill includes {0} already owed. Another {1} has yet to b
 planGrace,Rent grace is unlocked. If the landlord agrees, the unpaid rent carries over to the next visit.
 noCharge,Free purchase
 noChargeNote,Received at the counter for 0. Stock increased and no cash was paid.
+bookFrom,First day on file
+recordedDays,{0} days on file
+shortOpening,Partial opening period
+compareOpening,The first period starts when the book opens. Changes are hidden for that partial period.
+shortWeek,Partial week
+chartPriorShort,* The earlier period starts on day {0}. Changes are hidden when the day counts differ.

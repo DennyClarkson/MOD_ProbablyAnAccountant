@@ -1251,3 +1251,9 @@ rentDifference,已记的应付租金 {0} 包含在租约里。还有 {1} 没有�
 planGrace,已解锁房租宽限。若房东同意，欠租会留到下次收取。
 noCharge,零价购入
 noChargeNote,柜台成交价为 0。物品已入库，没有扣钱。
+bookFrom,建账日
+recordedDays,已记 {0} 天
+shortOpening,建账未满一期，暂不比较
+compareOpening,建账前没有记录。首期只列已记金额，不计算差额。
+shortWeek,不足一周
+chartPriorShort,* 上期从第 {0} 天开始记账。两边天数不同时不计算差额。

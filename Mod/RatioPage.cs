@@ -126,8 +126,8 @@ namespace ProbablyAccountant
             int width=compare?300:450, title=TWidth-(compare?2:1)*width;
             string PeriodName(string key,Report p)
             {
-                string name=T(key)+"  "+Range(p.From,p.To);
-                if(!p.Complete) name+=" · "+T("coverageGap");
+                string name=T(key)+"  "+Range(p.RecordedFrom,p.To);
+                if(p.Gap) name+=" · "+T("coverageGap");
                 else if(p.Provisional) name+=" · "+T("resultPending");
                 else if(p.Estimated) name+=" · "+T("estShort");
                 return name;

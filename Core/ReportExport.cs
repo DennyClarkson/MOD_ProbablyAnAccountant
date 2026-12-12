@@ -52,8 +52,10 @@ namespace ProbablyAccountant
         readonly string[] accounts=new string[Accounts.Length];
         string Account(A a)=>accounts[(int)a]??(accounts[(int)a]=T("a"+a));
         string Status(int day)=>T(day==book.Day?"today":book.IsClosed(day)?"csvClosed":"csvOpen");
-        string Quality(Report p)=>T(p==null || p.Days==0?"apWhynoDays":p.Gap?"coverageGap":
-            p.Provisional?"provisional":"verified");
+        string WithOpening(string status,bool partial)=>partial?
+            T("bookFrom")+" "+book.First.ToString(Invariant)+" · "+status:status;
+        string Quality(Report p)=>WithOpening(T(p==null || p.Days==0?"apWhynoDays":p.Gap?"coverageGap":
+            p.Provisional?"provisional":"verified"),p?.StartsLate==true);
         bool PositionOnly=>current.Expected==0 && book.IsClosed(cutoff);
         string PositionStatus()=>T("closedPositionAt")+" "+cutoff.ToString(Invariant);
         string CompareStatus()=>T(current.Days==0?"noPeriodComparison":
@@ -168,6 +170,7 @@ namespace ProbablyAccountant
             string status=T(s.Open?"today":s.Gap?"coverageGap":"csvClosed");
             string quality=s.Gap && s.Provisional?T("coverageGap")+" · "+T("provisional"):
                 T(s.Gap?"coverageGap":s.Provisional?"provisional":s.Open?"open":s.Estimated?"estShort":"verified");
+            quality=WithOpening(quality,from<book.First && to>=book.First);
             void Value(string group,string label,decimal? amount)=>
                 row(from,to,status,quality,Flag(s.Estimated),s.Days,T(group),T(label),s.Days==0?null:amount);
             Value("overview","shopReceived",s.Moves.Received);

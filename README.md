@@ -1,6 +1,6 @@
 # 深空当铺：可能是会计 / Probably an Accountant
 
-**0.25.0 试验版 · Windows · Probably Stolen 1.0.1.5（101-REV5）**
+**0.26.0 试验版 · Windows · Probably Stolen 1.0.1.5（101-REV5）**
 
 模组自动记录店铺交易，睡觉时日结。红本查今天的 T 账，青本先看本周已结的赚亏和现金变化。周初就看今天的钱和上周小结。玩家无需录入分录。点击收款、付款、余额或赚亏就能看明细。制作与拆解可按批次追溯，交付不明时会标出估算。
 
@@ -13,7 +13,7 @@
 GitHub 的 **Code → Download ZIP** 只含源码。要从源码生成安装包，请按[构建与打包步骤](CONTRIBUTING.md)使用本机游戏程序集编译。
 
 1. 退出游戏。先将游戏存档与已有的 `ModData\probably_accountant` 目录一起备份。建议先用独立测试档核对。
-2. 解压 `ProbablyAccountant-0.25.0.zip`，把整个 `probably_accountant` 文件夹放进游戏目录的 `Mods` 下。确认 `Mods\probably_accountant\manifest.xml` 与 `ProbablyAccountant.dll`、`Localization` 同级。
+2. 解压 `ProbablyAccountant-0.26.0.zip`，把整个 `probably_accountant` 文件夹放进游戏目录的 `Mods` 下。确认 `Mods\probably_accountant\manifest.xml` 与 `ProbablyAccountant.dll`、`Localization` 同级。
 3. 进入「改装件」启用模组并重启游戏。中途启用会按当前可见资产和负债建账，先前交易无法补录。若已安装本地版本，直接检查启用状态即可。
 
 **降版提醒**　从 0.10 起，已有瓶身分拆的存档带附加成本记录。0.9 可读的旧档能在新版打开，0.9 无法打开已写入新分拆的账簿。回退旧版时请同时还原升级前的游戏存档与模组数据，详见[存档格式](docs/data.md)。
@@ -37,6 +37,8 @@ GitHub 的 **Code → Download ZIP** 只含源码。要从源码生成安装包�
 | 上周和上月经营情况 | 青本 →「周报与月报」按周或月并排看收入、毛利、净利润和经营现金流。点金额追溯，点周次或月份看三表。点三表中的科目查本期，点上期金额查上期。利润表直达交易，资产负债表点单个科目查 T 账。点「显示全部科目」可查看空行，统一导出一直保留完整报表。默认按相同天数比较。选择「对比完整上期」看整个上期，再选「改比相同天数」切回。 |
 | 指标怎么算 | 展开「更多报表」可查三表、总账、比率和估值。点「财务比率」中的一行，看每卖出 100 能留下多少、库存够卖几天等解释。再点毛利、收入等金额看来源。平均余额可逐日查期初期末。「现金流折现」有[估值复算示例](docs/valuation.md)。「趋势图」点「看全部走势」，可逐日查看或按周汇总。标 * 的周只含部分天数。只有一组读数时看横条，实心是本期，空心是上期。选择「对比上期」看同点差额，毛利率和净利率用百分点。点日期查期末 T 账，返回后仍在刚才的读数。 |
 | 留住查询条件 | 打开「书签」，点「加书签」保存当前查询，点「读书签」恢复。「返回」回到上一层。书签在重新载入账簿时清空。 |
+
+如果第 2 天才装模组，首周会写「已记 6 天」，首月会写「已记 27 天」。建账前的天数不补零。真正缺日会提示「记录缺口」。
 
 日结后报表直接显示收入、净利和期末现金。系统自动比对余额，点状态可看差额来源，无需手动核对。今天未结时，日常 T 账仍会更新。缺日或天数不等时不计算两期差额。日结齐全但成本或来源不明时，按账面数显示暂计金额和能计算的比率。估值仍需可靠的整周数据。详见[会计政策和例题](docs/accounting.md)。
 
@@ -65,14 +67,14 @@ GitHub 的 **Code → Download ZIP** 只含源码。要从源码生成安装包�
 
 ## English
 
-**Preview 0.25.0 for Probably Stolen 1.0.1.5 on Windows.** The mod records shop transactions automatically. Open a sale to see its gross profit, estimate notes and earlier vouchers for the same items. Sleep closes the day. The book tracks confirmed deliveries, partial tool use, fermentation and verified night salvage across saves. Select a total for its underlying transactions. Unexplained differences remain flagged. Daily Books shows live T-accounts. Ledger & Reports opens with this week’s closed shop results. On the first day of the week, it shows today’s money above last week’s results.
+**Preview 0.26.0 for Probably Stolen 1.0.1.5 on Windows.** The mod records shop transactions automatically. Open a sale to see its gross profit, estimate notes and earlier vouchers for the same items. Sleep closes the day. The book tracks confirmed deliveries, partial tool use, fermentation and verified night salvage across saves. Select a total for its underlying transactions. Unexplained differences remain flagged. Daily Books shows live T-accounts. Ledger & Reports opens with this week’s closed shop results. On the first day of the week, it shows today’s money above last week’s results.
 
 ### Install and recover
 
 GitHub’s **Code → Download ZIP** contains source files. [Build from source](#build-from-source) using your local game installation to create an installable mod.
 
 1. Close the game. Back up the save files and any existing `ModData\probably_accountant` folder together. Start with a test save.
-2. Extract `ProbablyAccountant-0.25.0.zip` into the game's `Mods` folder. Check that `Mods\probably_accountant\manifest.xml` sits alongside `ProbablyAccountant.dll` and `Localization`.
+2. Extract `ProbablyAccountant-0.26.0.zip` into the game's `Mods` folder. Check that `Mods\probably_accountant\manifest.xml` sits alongside `ProbablyAccountant.dll` and `Localization`.
 3. Enable the mod in the mod menu and restart. Enabling mid-run creates opening balances from available assets and liabilities. Earlier trades cannot be reconstructed.
 
 **Downgrades.** Starting in 0.10, the ledger can store a split between a container and its contents. This build reads 0.9 ledgers. Version 0.9 cannot open a ledger containing the new split. Restore the pre-upgrade game save and mod data together before using 0.9 again.
@@ -83,7 +85,7 @@ When moving to another computer or restoring a backup, use the save and the mod 
 
 Open **Accounts** in the shop calendar. To use the two books below the phone on the left of the counter, choose **Settings & help → Desk books** in either book. Both entrances share the ledger. Choose Follow game, Simplified Chinese or English directly. The calendar shows cash, today's voucher count and net income for closed days this week. **Smaller** and **Larger** save your reading size. Press Enter in the day or search field to run a query.
 
-- **On the first day of a week or month**, check today’s cash and estimated bills at the top. Select a figure below for its previous-period details. Choose the month view on day 29 for the first month’s results. First-time users get a guide in place of missing history.
+- **On the first day of a week or month**, check today’s cash and estimated bills at the top. Select a figure below for its previous-period details. Choose the month view on day 29 for the first month’s results. First-time users get a guide in place of missing history. If the book opens on day 2, the first week shows six days of activity. Missing days after opening are flagged separately.
 - Before the first monetary posting, **T-accounts** shows today's recent records, including free pickups and items left behind. Select **Show balances** for the full T-account. It appears automatically once a transaction posts an amount.
 - **Settings & help → Quick guide** takes you to the page that answers each question. Expand a row in **Costs & rent** to see how amounts are calculated. **Advanced** sets write-downs and the monthly discount rate. All slots use these settings at their next close. Existing results stay unchanged.
 - **Shop results** opens with profit and its components. Choose **Include today** on the current week or month, then **Closed days only** to switch back. Select a cost to see each voucher’s impact on profit. Choose **Why cash differs** to trace changes in stock, unpaid rent and other adjustments. Use **More reports** for statements, the trial balance, ratios and DCF.

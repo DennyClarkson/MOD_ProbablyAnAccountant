@@ -72,8 +72,10 @@ namespace ProbablyAccountant
 
         internal static string GapDescription(Report current,Report prior,bool brief=false)
         {
-            if(current.Complete) return brief?"gapPrior":"comparePriorGap";
-            if(prior.Complete) return brief?"gapCurrent":"compareThisGap";
+            if(!current.Gap && !prior.Gap && (current.StartsLate || prior.StartsLate))
+                return brief?"shortOpening":"compareOpening";
+            if(!current.Gap) return brief?"gapPrior":"comparePriorGap";
+            if(!prior.Gap) return brief?"gapCurrent":"compareThisGap";
             return brief?"gapBoth":"compareGap";
         }
 

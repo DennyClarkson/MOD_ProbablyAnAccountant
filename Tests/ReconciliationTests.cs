@@ -22,7 +22,8 @@ namespace ProbablyAccountant
             var r = new Report(b, 1, 3);
             var index = new Reconciliation(b, 1, 3);
             Check(index.Issues.SequenceEqual(new[]{1}) && index.Estimates.SequenceEqual(new[]{2}) &&
-                index.FirstMissing == 1 && index.LastMissing == 1, "single opening receipt and leading gap");
+                index.FirstMissing == 0 && index.LastMissing == 0 && r.StartsLate && r.Observed &&
+                !r.Gap && r.Provisional && !r.Balanced, "opening warning retained without a fictitious missing seal");
             Check(r.OpeningLimit(b) == 3 && b.Journal.Take(r.OpeningLimit(b)).SelectMany(e=>e.Lines)
                 .Sum(l=>l.Delta(A.Goods)) == r.Opening[A.Goods], "include same-day opening but not purchase");
             var measured = new Report(b, 2, 3);

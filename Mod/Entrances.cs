@@ -42,7 +42,7 @@ namespace ProbablyAccountant
                 else
                 {
                     string status=week.Gap?L.T("coverageGap"):week.Provisional?L.T("provisional"):
-                        week.Estimated?L.T("estShort"):L.T("verified");
+                        week.StartsLate?L.T("recordedDays",week.Days):week.Estimated?L.T("estShort"):L.T("verified");
                     right=L.T(monday?"priorWeekSummary":"weeklySummary",Reader.N(week.Profit),status);
                 }
             }

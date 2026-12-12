@@ -45,7 +45,7 @@ namespace ProbablyAccountant
             Opening=Due=-(prior?.End[A.RentDue]??0);
             Property=prior?.End[A.Shop]??0;
             Debt=-(prior?.End[A.Debt]??0);
-            Gap=from<book.First || book.HasCloseGap(from,Math.Min(to,book.Day-1));
+            Gap=book.HasCloseGap(from,Math.Min(to,book.Day-1));
             int limit=Math.Min(book.Journal.Count,until);
             for(int i=prior?.Next??0;i<limit;i++)
             {

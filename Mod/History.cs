@@ -53,7 +53,7 @@ namespace ProbablyAccountant
                 Number(report.Operating,()=>FlowJournal(report,Flow.Operating,p.Span));
                 End();
                 Row();
-                Compact(Range(p.From,p.To),180);
+                Compact(Range(report.RecordedFrom,p.To),180);
                 Compact(PeriodCaption(report,p.Span),215,true);
                 AuditLink(report,p.Span,228);
                 Button(T("journal"),()=>Jump(p.From,p.Span,"journal",true),120);

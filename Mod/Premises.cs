@@ -155,7 +155,7 @@ namespace ProbablyAccountant
                     ui.AddSpace(12);
                     Row();
                     Button(T("shopPrior"),()=>OpenShop(last),244);
-                    Compact(Range(last-Period.Week+1,last)+(recent.Gap?" · "+T("coverageGap"):
+                    Compact(Range(Math.Max(Book.First,last-Period.Week+1),last)+(recent.Gap?" · "+T("coverageGap"):
                         recent.Uncertain?" · "+T("missingShort"):""),635,true);
                     End();
                     RentSlip(recent);

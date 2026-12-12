@@ -26,7 +26,7 @@ namespace ProbablyAccountant
 
         void History(Row row)
         {
-            var index=new PeriodIndex(from,cutoff);
+            var index=new PeriodIndex(Math.Max(from,book.First),cutoff);
             for(int i=index.Count-1;i>=0;i--)
             {
                 var period=index[i];
@@ -155,21 +155,26 @@ namespace ProbablyAccountant
             {
                 void Point(ChartPeriod period,bool earlier)
                 {
-                    if(earlier && period.To<book.First) return;
+                    if(period.To<book.First) return;
                     var p=period.Read(book);
-                    var seal=p!=null && p.Complete?book.LastClose(period.To)?.Seal:null;
+                    var seal=p!=null && p.Observed?book.LastClose(period.To)?.Seal:null;
+                    int start=Math.Max(book.First,period.From);
+                    string quality=seal==null?T("chartMissing"):Quality(p);
+                    if(weekly && period.To-start+1<Period.Week && seal!=null)
+                        quality=T("shortWeek")+" · "+quality;
                     if(seal==null) p=null;
-                    row(T(weekly?"tPerWeek":"tPerDay"),T(earlier?"prior":"current"),Math.Max(1,period.From),period.To,
-                        p==null?T("chartMissing"):Quality(p),p==null?null:Flag(p.Estimated),
+                    row(T(weekly?"tPerWeek":"tPerDay"),T(earlier?"prior":"current"),start,period.To,
+                        quality,p==null?null:Flag(p.Estimated),
                         p?.Revenue,p?.Gross,p?.Profit,p?.Cash,p?.Operating,p?.Free,p?.Inventory,p?.Turnover,
                         p?.Assets,p?.Liabilities,p?.Equity,p?.Production,p?.Power,
                         p?.MarginsAvailable==true?100*p.Gross/p.Revenue:(decimal?)null,
                         p?.MarginsAvailable==true?100*p.Profit/p.Revenue:(decimal?)null,
                         seal?.Valuation,seal?.Model,100*seal?.Rate,p==null?null:Flag(p.LegacyRecipePower));
                 }
-                for(int first=from;first<=cutoff;)
+                int recorded=Math.Max(from,book.First);
+                for(int first=recorded;first<=cutoff;)
                 {
-                    var page=new ChartPage(from,cutoff,weekly,first);
+                    var page=new ChartPage(recorded,cutoff,weekly,first);
                     foreach(var column in page.Columns)
                     {
                         Point(column,false);

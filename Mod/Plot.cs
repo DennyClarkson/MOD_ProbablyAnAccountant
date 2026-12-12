@@ -16,6 +16,7 @@ namespace ProbablyAccountant
     internal sealed class PlotRow
     {
         internal readonly string[] Dates, Notes;
+        internal readonly int[] Days;
         internal string Unavailable;
         internal readonly Action[] Open;
         internal readonly PlotMark[] Marks;
@@ -23,6 +24,7 @@ namespace ProbablyAccountant
 
         internal PlotRow(int metrics, int count)
         {
+            Days = new int[count];
             Dates = new string[count];
             Notes = new string[count];
             Open = new Action[count];
@@ -331,12 +333,13 @@ namespace ProbablyAccountant
                 if (!pair) return;
                 for (int s = 0; s < names.Length; s++)
                 {
-                    var difference = ChartPage.Difference(rows[0].Values[s][i], rows[1].Values[s][i]);
+                    bool uneven = rows[0].Days[i] != rows[1].Days[i] && rows[0].Days[i] > 0 && rows[1].Days[i] > 0;
+                    var difference = uneven ? null : ChartPage.Difference(rows[0].Values[s][i], rows[1].Values[s][i]);
                     var cell = figures[2, s];
                     cell.text = (difference > 0 ? "+" : "") + Number(difference);
                     cell.color = difference < 0 ? Paper.Rust : difference > 0 ? Paper.Sea : Paper.Ink;
                     exact[2, s].tooltipText = change + " · " + names[s] + "\n" +
-                        (difference?.ToString("G29", CultureInfo.InvariantCulture) ?? T("chartNoValue"));
+                        (difference?.ToString("G29", CultureInfo.InvariantCulture) ?? T(uneven ? "unequalShort" : "chartNoValue"));
                 }
             };
         }

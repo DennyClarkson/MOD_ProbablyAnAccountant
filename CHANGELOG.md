@@ -2,6 +2,19 @@
 
 版本号取自 [manifest.xml](manifest.xml)。这里记录可分发构建及影响玩家的变化。阶段性实验结果见[运行记录](docs/runtime.md)，按需求查进度见[文档索引](docs/README.md)。
 
+## 0.26.0 · 2026-12-13
+
+- 首周首月从建账日开始统计。中途装模组时显示已记天数，用已记日结计算均值和比率，保留估计、真实缺日和待核标记。
+- 周趋势保留截短的首周，时间轴和 CSV 略过建账前的空白。天数不同只列两期金额。DCF 仍要求完整周。存档格式不变。
+- The first week and month use recorded days. Charts keep a labelled short week, skip pre-installation dates and hide changes for unequal periods. Valuation still requires full weeks.
+
+本地试验包 `ProbablyAccountant-0.26.0.zip`，目标 Windows 1.0.1.5。未上传创意工坊。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| ZIP | `0A02088B7A52DE713F76F640C9AFEFBEC65A3C9BCD71A6BB2654BA3224B8A810` |
+| DLL | `5D08B059C45F2CDFE748E577DE5E5A6B999D4D6ABF368FE353257417FAE5BEAA` |
+
 ## 0.25.0 · 2026-12-13
 
 - 红本分开显示现有现金与房租的差额、今晚服务费后的预计余款。租约页展开多晚预算和已解锁的宽限提示。付租或获宽限后可直接点开原凭证。

@@ -33,6 +33,7 @@ namespace ProbablyAccountant
         internal readonly int? FirstUnclearSeal;
         internal Reconciliation(Book b, int from, int to)
         {
+            from = Math.Max(from, b.First);
             if (to < from) return;
             int next = from;
             int limit = to == int.MaxValue ? b.Journal.Count : b.FirstIndex(to + 1);

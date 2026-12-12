@@ -199,6 +199,18 @@ namespace ProbablyAccountant
                 Start(outing,"tDaily",1,balances:true);
                 Start(outing,"ratios",7);
                 Start(monday,"journal",1);
+                foreach(string page in new[]{"overview","statements","ratios","review","history","charts","premises"})
+                {
+                    var first=new View{Page=page,From=1,To=28,Span=28,Weekly=true,Expanded=-1};
+                    special.Add(first,monday);
+                    pages.Add((lang,first));
+                }
+                foreach(string page in new[]{"overview","statements","ratios","charts"})
+                {
+                    var second=new View{Page=page,From=8,To=14,Span=7,Weekly=true,Compare=true,Expanded=-1};
+                    special.Add(second,monday);
+                    pages.Add((lang,second));
+                }
                 Start(settled,"tDaily",1);
                 Start(loss,"tDaily",1);
                 Start(crate,"tDaily",1);
@@ -557,7 +569,7 @@ namespace ProbablyAccountant
                     }
                 }
                 Check();
-                var chart=new ChartPage(v.From,Math.Min(fixture.Day-1,v.To),v.Weekly,v.ChartDay);
+                var chart=new ChartPage(Math.Max(Book.First,v.From),Math.Min(Book.Day-1,v.To),v.Weekly,v.ChartDay);
                 bool bars=chart.Columns.Length==1;
                 var lines=page.GetComponentsInChildren<PlotLines>(false);
                 if(lines.Length!=1 || page.GetComponentsInChildren<RectTransform>(false).Any(r=>r.name=="CSA.Rule")==bars)
@@ -877,7 +889,20 @@ namespace ProbablyAccountant
                         }
                         else if(track) Emit(at+" live quote in historical period");
                     }
-                    if(fixture!=test && fixture!=grace && fixture!=settled && fixture!=loss && fixture!=crate && v.Page!="premises")
+                    if(fixture==monday && v.To<fixture.Day)
+                    {
+                        var copy=page.GetComponentsInChildren<TextMeshProUGUI>(false).Select(label=>label.text).ToArray();
+                        if(copy.Any(t=>t.Contains(T("coverageGap")) || t.Contains(T("partialWarning")) || t.Contains(T("chartMissing"))))
+                            Emit(at+" first partial period reported as a gap");
+                        if(v.Page=="history" && !copy.Contains(Range(2,28))) Emit(at+" archive missed observed dates");
+                        if(v.Page=="review" && !copy.Contains(T("reviewClear"))) Emit(at+" failed observed balance");
+                        if(v.Page=="ratios" && !copy.Any(t=>t.Contains(T("apNamenetMargin")))) Emit(at+" partial ratio missing");
+                        if(v.Page=="charts" && !copy.Contains(v.From==1?T("chartShort",T("chartFirstShort",6)):
+                            T("chartPriorShort",2))) Emit(at+" short first chart week not marked");
+                        if(v.Page=="statements" && v.From==8 && !copy.Contains(T("compareOpening")))
+                            Emit(at+" compared partial opening week");
+                    }
+                    else if(fixture!=test && fixture!=grace && fixture!=settled && fixture!=loss && fixture!=crate && v.Page!="premises")
                     {
                         var copy=page.GetComponentsInChildren<TextMeshProUGUI>(false).Select(label=>label.text).ToArray();
                         if(v.Page=="ratios")
@@ -908,7 +933,7 @@ namespace ProbablyAccountant
                         if(fixture==monday && v.Span>1)
                         {
                             var period=Navigation.PreviousPeriod(fixture,v.Span);
-                            if(!copy.Contains(Range(period.From,period.To)) || !copy.Contains(Signed(period.Profit)) ||
+                            if(!copy.Contains(Range(period.RecordedFrom,period.To)) || !copy.Contains(Signed(period.Profit)) ||
                                 !copy.Contains(Signed(period.Activity[A.Cash]))) Emit(at+" incorrect prior period");
                         }
                     }

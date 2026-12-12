@@ -32,7 +32,7 @@ namespace ProbablyAccountant
                 return;
             }
             string priorTitle=T(span==Period.Month?"openingMonth":"openingWeek");
-            string scope=Range(last.From,last.To);
+            string scope=Range(last.RecordedFrom,last.To);
             string coverage=PeriodCaption(last,span);
             if(last.Provisional || last.Missing || last.End[A.Suspense]!=0) coverage+=" · "+T("resultPending");
             else if(last.Estimated) coverage+=" · "+T("estShort");

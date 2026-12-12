@@ -46,6 +46,7 @@ namespace ProbablyAccountant
         {
             int cutoff = Math.Min(to, book.Day - 1);
             if (cutoff < from || cutoff < book.First) { Caption(b, T("noClose")); return; }
+            from = Math.Max(from, book.First);
             if (focus < from || focus > cutoff) focus = cutoff;
             Action redraw = null;
             void Focus(int day)
@@ -133,7 +134,7 @@ namespace ProbablyAccountant
             var metrics = Views[view].Items;
             var names = metrics.Select(m => T(m.Key)).ToArray();
             bool previous = compare && book.LastClose(page.Last - shift)?.Seal.Day >= page.First - shift;
-            string range = previous ? T("chartPair", Span(page.First,page.Last), Span(Math.Max(1,page.First-shift),page.Last-shift))
+            string range = previous ? T("chartPair", Span(page.First,page.Last), Span(Math.Max(book.First,page.First-shift),page.Last-shift))
                 : Span(page.First, page.Last) + (compare ? "   ·   " + T("chartNoPrior") : "");
             if (page.Total > 1)
             {
@@ -165,9 +166,16 @@ namespace ProbablyAccountant
                 for (int i = 0; i < page.Columns.Length; i++)
                 {
                     var period = page.Columns[i].Earlier(p * shift);
-                    row.Dates[i] = period.To < 1 ? "—" : Span(Math.Max(1, period.From), period.To);
-                    if (period.To > 0 && (i == 0 && page.FirstShortDays != 0 ||
-                        i == page.Columns.Length - 1 && page.LastShortDays != 0)) row.Dates[i] += " *";
+                    if (period.To < book.First)
+                    {
+                        row.Dates[i] = "—";
+                        row.Notes[i] = T("startsLate", book.First);
+                        continue;
+                    }
+                    int start = Math.Max(book.First, period.From);
+                    row.Dates[i] = Span(start, period.To);
+                    if (start != period.From || i == 0 && page.FirstShortDays != 0 ||
+                        i == page.Columns.Length - 1 && page.LastShortDays != 0) row.Dates[i] += " *";
                     if (period.CanOpen(book))
                     {
                         // Returning from either date link should show the same
@@ -183,13 +191,17 @@ namespace ProbablyAccountant
                         continue;
                     }
                     legacyPower |= Views[view].Key == "chartInputs" && report.LegacyRecipePower;
-                    var seal = report.Complete ? book.LastClose(period.To)?.Seal : null;
+                    row.Days[i] = report.Days;
+                    var seal = report.Observed ? book.LastClose(period.To)?.Seal : null;
                     if (seal != null)
                         for (int s = 0; s < metrics.Length; s++)
                             row.Values[s][i] = metrics[s].Value(report, seal);
                     row.Notes[i] = Events(book, report, seal, Views[view].Key, i == 0, out row.Marks[i], out row.Unavailable);
                 }
             }
+            if (previous && page.First-shift < book.First && page.Columns.Any(c =>
+                c.From-shift < book.First && c.To-shift >= book.First))
+                Caption(b, T("chartPriorShort",book.First));
             if (legacyPower) Caption(b, T("legacyPower"));
             Plot.Draw(b, names, rows, false, Views[view].Key == "chartMargins", page.Selected);
             if (page.Columns.Length > 1) { Caption(b, T("chartHint")); return; }

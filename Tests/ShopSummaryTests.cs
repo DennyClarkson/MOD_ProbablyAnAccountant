@@ -130,8 +130,8 @@ namespace ProbablyAccountant
                 "do not call an older close yesterday or last week");
             var lastWeek=Navigation.PreviousPeriod(b,7);
             var lastMonth=Navigation.PreviousPeriod(b,28);
-            Check(lastWeek.From==22 && lastWeek.To==28 && lastWeek.Days==2 && lastWeek.Gap &&
-                lastMonth.From==1 && lastMonth.To==28 && lastMonth.Days==2 && lastMonth.Gap &&
+            Check(lastWeek.From==22 && lastWeek.To==28 && lastWeek.Days==2 && !lastWeek.Gap && lastWeek.StartsLate &&
+                lastMonth.From==1 && lastMonth.To==28 && lastMonth.Days==2 && !lastMonth.Gap && lastMonth.StartsLate &&
                 lastWeek.Profit==month.Profit && lastMonth.Profit==month.Profit &&
                 Navigation.PreviousPeriod(b,1).Profit==month.Profit-yesterday.Profit,
                 "partial prior week, prior month and yesterday have different dated scopes");

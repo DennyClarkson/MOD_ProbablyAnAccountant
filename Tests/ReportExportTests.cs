@@ -202,6 +202,35 @@ namespace ProbablyAccountant
             Check(daily.Length==31 && daily[1]["chartSales"]=="" && daily[2]["quality"]=="chartMissing" &&
                 daily[30]["chartSales"]=="0" && Rows("17-checks").Single()["xGapEnd"]=="3",
                 "all pages, gaps distinct from recorded zero");
+            var opened=new Book("started-late",2);
+            opened.Opening(A.Cash,100);
+            for(int day=2;day<=56;day++)
+            {
+                opened.Post(opened.Id("sale"),A.Cash,A.Sales,2,Flow.Operating);
+                opened.Close(day,opened.Cash);
+            }
+            files=Files(opened,1,28,28);
+            const string first="bookFrom 2 · verified";
+            var measured=Rows("17-checks").Single();
+            Check(measured["quality"]==first && measured["xGapEnd"]=="" && measured["xGapStart"]=="" &&
+                measured["xClosed"]=="27" && measured["xExpected"]=="28" &&
+                Rows("13-property").Single()["quality"]=="bookFrom 2 · csvClosed" &&
+                Rows("21-overview").All(x=>x["quality"]==first && x["xRecorded"]=="27"),
+                "calendar coverage is separate from missing seals in checks, lease and overview");
+            Check(Rows("06-periods").Count(x=>x["quality"]==first)==2 &&
+                Rows("07-ratios").Single(x=>x["metric"]=="apNamenetMargin")["xResult"]=="100" &&
+                Rows("08-daily-means").Count==81 && Rows("09-valuation").Single(x=>x["metric"]=="xSampleStart")["xResult"]=="8",
+                "use recorded days for averages, only full weeks for valuation");
+            var points=Rows("12-charts");
+            var openingWeek=points.First(x=>x["xInterval"]=="tPerWeek");
+            Check(points.Count==31 && points.All(x=>x["xFrom"]!="1" && x["quality"]!="chartMissing") &&
+                openingWeek["xFrom"]=="2" && openingWeek["xTo"]=="7" && openingWeek["chartSales"]=="12" &&
+                openingWeek["quality"]=="shortWeek · verified","clip first chart day and retain partial week");
+            files=Files(opened,29,56,28);
+            Check(Rows("05-statements").All(x=>x["diff"]=="" && x["xComparison"]=="compareOpening") &&
+                Rows("05-statements").Single(x=>x["metric"]=="net")["prior"]=="54" &&
+                Rows("12-charts").Single(x=>x["xInterval"]=="tPerWeek" && x["xTo"]=="7")["chartSales"]=="12",
+                "display observed prior amounts but never subtract an incomplete month");
             var review=new Book("pending",1);
             review.Opening(A.Cash,100);
             review.Close(1,100);
