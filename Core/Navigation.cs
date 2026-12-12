@@ -33,6 +33,25 @@ namespace ProbablyAccountant
             return Comparison.Ready;
         }
 
+        // Describe a change in plain language. An increase from -143 to -66
+        // is a smaller loss, not a profit. Zero is a distinct break-even case.
+        internal static (string Key,decimal? Amount) ProfitChange(decimal current,decimal prior)
+        {
+            if(current==prior) return ("profitUnchanged",null);
+            decimal amount=Math.Abs(current-prior);
+            if(current==0) return (prior<0?"lossToEven":"profitToEven",amount);
+            if(current<0)
+                return (prior>0?"profitToLoss":current>prior?"lossShrank":"lossGrew",amount);
+            return (prior<0?"lossToProfit":current>prior?"profitRose":"profitFell",amount);
+        }
+
+        internal static string GapDescription(Report current,Report prior,bool brief=false)
+        {
+            if(current.Complete) return brief?"gapPrior":"comparePriorGap";
+            if(prior.Complete) return brief?"gapCurrent":"compareThisGap";
+            return brief?"gapBoth":"compareGap";
+        }
+
         internal static int Adjacent(int from, int span, int direction, int first, int last, int matched)
         {
             if (span != 1 && span != Period.Week && span != Period.Month) return -1;

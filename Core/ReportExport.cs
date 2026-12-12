@@ -39,7 +39,7 @@ namespace ProbablyAccountant
             current=new Report(book,from,cutoff);
             shift=Math.Max(span,Math.Max(1,current.Expected));
             int start=from-shift, end=full?from-1:cutoff-shift;
-            if(start>=1 && end>=book.First && start<=end)
+            if(current.Days>0 && start>=1 && end>=book.First && start<=end)
             {
                 var earlier=new Report(book,start,end);
                 if(earlier.Days>0) prior=earlier;
@@ -60,9 +60,10 @@ namespace ProbablyAccountant
             p.Provisional?"provisional":"verified");
         bool PositionOnly=>current.Expected==0 && book.IsClosed(cutoff);
         string PositionStatus()=>T("closedPositionAt")+" "+cutoff.ToString(Invariant);
-        string CompareStatus()=>T(comparison==Comparison.Ready?"verified":comparison==Comparison.Absent?"chartNoPrior":
+        string CompareStatus()=>T(current.Days==0?"noPeriodComparison":
+            comparison==Comparison.Ready?"verified":comparison==Comparison.Absent?"chartNoPrior":
             comparison==Comparison.Unequal?"compareLength":comparison==Comparison.Unverified?"compareCheck":
-            current.Complete?"comparePriorGap":prior.Complete?"compareThisGap":"compareGap");
+            Navigation.GapDescription(current,prior));
         static string Voucher(int index)=>"V"+(index+1).ToString("D5",Invariant);
         IEnumerable<int> Entries()
         {

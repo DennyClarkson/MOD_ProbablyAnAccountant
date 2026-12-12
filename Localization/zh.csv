@@ -200,8 +200,6 @@ off,关
 auto,跟随游戏
 noEntry,此筛选下没有分录
 trialNote,余额借正贷负。点科目查分账，点总 T 账查每笔借贷。
-previousFull,对比上期全期  ›
-previousSame,对比同期  ›
 diff,变动
 partialWarning,记录缺失，以下只汇总已有事项。
 compareItems,上期同条件
@@ -958,8 +956,6 @@ shopReceived,收到现金
 shopPaid,付出现金
 shopCashNow,手头现金
 shopTentative,账面赚亏 · 暂计
-shopLive,赚亏 · 未结
-shopEstimate,赚亏 · 含估计
 shopProfit,本期赚亏
 receivedHint,查看收到的款项。建账导入、重建余额和来源不明的差额另列。
 paidHint,查看买货、服务、还款等实际付出的现金。
@@ -979,9 +975,6 @@ shopSoldCost,已售商品成本
 shopGross,卖货毛利
 shopServices,日常开销（含水电等服务）
 shopRentCost,本期分摊的房租
-priorProfit,{0}  ·  赚亏 {1}
-profitDelta,赚亏比上期变化  {0}
-profitTentativeDelta,赚亏变动  {0}  ·  暂计
 shopDifference,现金净变动 {0}     ·     账面赚亏 {1}
 noDifference,本期没有需要加减的差额。
 whyGuide,把下列带正负号的金额和净利润相加，就能算出现金变动。点一行看相关交易。
@@ -1076,3 +1069,37 @@ cashListHint,查看这段时间所有现金收付的凭证。
 exportLive,导出今日简报与明细
 todayExportBalance,只选今天时，资产负债表显示第 {0} 天结账时的余额。
 startsLate,这本账从第 {0} 天开始。更早的日子不计入合计。
+planLeft,剩 {0}
+planShort,差 {0}
+planReminder,{0} 交租 {1}    ·    若每晚仍付 {2}，交租时预计{3}
+planNights,交租前 {0} 晚 × {1} ＝ {2}    ·    交租时预计{3}，再过一晚{4}
+planTonight,今晚服务费若仍为 {0}，交租和付费后预计{1}。
+planInvoices,昨晚账单
+servicePayments,夜间服务费
+planAssume,按昨晚实付服务费估算，不含后续买卖或其他收支。实际扣款时才记账。
+resultLoss,亏损
+resultGain,盈利
+resultPending,暂计
+resultOpen,未结
+gapPrior,上期缺记录，暂不比较
+gapCurrent,本期缺记录，暂不比较
+gapBoth,两期都缺记录，暂不比较
+noPeriodComparison,本期没有已结日，暂无比较
+unequalShort,天数不同，暂不比较
+profitUnchanged,和上期一样
+lossToEven,刚好持平，少亏 {0}
+profitToEven,刚好持平，少赚 {0}
+lossToProfit,扭亏为盈，改善 {0}
+profitToLoss,由盈转亏，减少 {0}
+lossShrank,比上期少亏 {0}
+lossGrew,比上期多亏 {0}
+profitRose,比上期多赚 {0}
+profitFell,比上期少赚 {0}
+priorGain,{0} · 赚 {1}
+priorLoss,{0} · 亏 {1}
+priorEven,{0} · 持平
+includeToday,算上今天
+sealedSummary,只看已结账
+explainChange,看现金变化
+useLikeDays,改比相同天数
+useFullPeriod,对比完整上期

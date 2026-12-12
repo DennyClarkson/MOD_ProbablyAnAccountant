@@ -173,6 +173,14 @@ namespace ProbablyAccountant
                 Rows("17-checks").Single()["csvEstimate"]=="" && Rows("17-checks").Single()["csvMissing"]=="",
                 "no invented closed interval or inherited flags in a live-only export");
 
+            Check(Rows("05-statements").All(x=>x["xComparison"]=="noPeriodComparison") &&
+                Rows("00-index").All(x=>x["xComparison"]=="" || x["xComparison"]=="noPeriodComparison"),
+                "an open day does not imply missing prior history");
+            files=Files(b,15,15,7,true);
+            Check(Rows("05-statements").All(x=>x["prior"]=="" && x["diff"]=="") &&
+                Rows("00-index").All(x=>x["xPriorStart"]=="" && x["xPriorEnd"]==""),
+                "full prior toggle cannot invent an activity period on an unclosed Monday");
+
             files=Files(b,8,10,7,true);
             Check(Rows("05-statements").Single(x=>x["metric"]=="net")["diff"]=="","unequal periods");
             seal.Model=100;

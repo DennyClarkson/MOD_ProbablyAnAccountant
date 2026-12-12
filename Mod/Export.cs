@@ -86,10 +86,16 @@ namespace ProbablyAccountant
 
         static string TodayTerms()
         {
-            if(!ReferenceEquals(Main.Current,Book) || Main.Blocked || !PlayerStore.HasInstance) return null;
+            if(!CurrentTerms) return null;
             var store=PlayerStore.Instance;
             string lease=store.IsPayingRent()?T("rentStatus",store.rentValue,store.temporaryRent,store.GetRentDayCounter()):
                 store.isPayingMortgage?T("mortgageStatus",store.mortgageWeekLeft,store.mortgageWeeklyPayment):T("ownedStatus");
+            var plan=TodayRent();
+            if(plan!=null)
+            {
+                lease+="  "+RentSummary(plan);
+                if(plan.LastBill.HasValue) lease+="  "+BudgetDetail(plan)+"  "+T("planAssume");
+            }
             return lease+"  "+T("apNext",T(Main.Impair?"apEnabled":"apDisabled"),Main.Rate);
         }
 

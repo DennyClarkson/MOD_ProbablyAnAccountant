@@ -27,7 +27,7 @@ namespace ProbablyAccountant
             public bool Dates,Bookmarks,Filters,Advanced,Explain,Raw,Adjustment;
             public int Quality, Matched, Until;
             public LotOrder LotSort;
-            public bool SealedOnly, Exact, Individual, SingleAccount;
+            public bool SealedOnly, Exact, Individual, SingleAccount, Services;
             public string Evidence;
             public bool Full,Weekly,Compare;
             public int Sheet,Chart,ChartDay,HistoryUnit,Expanded=-1;
@@ -204,10 +204,10 @@ namespace ProbablyAccountant
             bool needsReport=(Dated(v.Page) || v.Page=="notes") && v.Page!="journal" &&
                 v.Page!="premises" && !(Live(v.Page) && v.To==Book.Day);
             r=needsReport?new Report(Book,v.From,to):null;
-            prior=needsReport && v.Page!="tDaily" && v.Page!="notes" && v.Page!="review" && v.Page!="valuation" && v.Page!="charts"
+            prior=needsReport && r.Days>0 && v.Page!="tDaily" && v.Page!="notes" && v.Page!="review" && v.Page!="valuation" && v.Page!="charts"
                 && pFrom>=1 && pTo>=Book.First && pFrom<=pTo?new Report(Book,pFrom,pTo):null;
             if(prior!=null && prior.Days==0) prior=null;
-            bool daily=v.Page=="tDaily" || v.Page=="journal" || v.Page=="voucher" || v.Page=="memoGroup" || v.Page=="lots" || v.Page=="lotCard" || v.Page=="preview";
+            bool daily=v.Page=="tDaily" || v.Page=="journal" || v.Page=="voucher" || v.Page=="memoGroup" || v.Page=="lots" || v.Page=="lotCard";
             string title="C S A     /     "+T(daily?"daily":"reports")+"     ·     "+T("day",Book.Day);
             // Creating a second window with this ID closes the first. Its old
             // frame survives until the end of the Unity frame and can flash
@@ -589,6 +589,7 @@ namespace ProbablyAccountant
         static bool Has(string text,string term) => text!=null && text.IndexOf(term,StringComparison.OrdinalIgnoreCase)>=0;
         static bool Match(Entry e,int i)
         {
+            if(v.Services && !e.Id.StartsWith("service/",StringComparison.Ordinal)) return false;
             if(!CashMovements.Matches(Book,e,v.Activity,v.CashFlow)) return false;
             if(v.Adjustment && ShopSummary.Contribution(e,v.Focus)==0) return false;
             if(v.Focus!=null && !v.Adjustment && !e.Lines.Any(l=>v.Focus.Contains(l.Debit) || v.Focus.Contains(l.Credit))) return false;

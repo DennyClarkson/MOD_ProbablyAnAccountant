@@ -127,6 +127,9 @@ namespace ProbablyAccountant
             test.Close(60,test.Cash);
             test.Post("mortgage.principal/3",A.Debt,A.Cash,100,Flow.Financing);
             test.Post("mortgage.interest/3",A.Interest,A.Cash,5,Flow.Operating);
+            test.Power("service/61/POWER_SERVICE",null,6);
+            test.Post("service/61/INSURANCE_SERVICE",A.Expense,A.Cash,5,Flow.Operating);
+            test.Post("service/61/JANITORIAL_SERVICE",A.Expense,A.Cash,4,Flow.Operating);
             test.Close(61,test.Cash);
             foreach(string lang in new[]{"English","简体中文"})
             {
@@ -151,6 +154,10 @@ namespace ProbablyAccountant
                 Add("journal",29,56,x=>{x.Activity=ActivityFilter.Activity;x.Focus=new[]{A.Cost};x.Metric="shopSoldCost";x.Filters=true;});
                 Add("voucher",29,56,x=>{x.Selected=tap;x.Raw=true;});
                 Add("journal",29,56,x=>{x.Activity=ActivityFilter.Activity;x.Focus=StockAccounts;x.Metric="whyStock";x.Adjustment=true;});
+                Add("overview",36,37,x=>{x.Span=7;x.Full=true;});
+                Add("overview",57,61,x=>x.Span=7);
+                Add("overview",57,57,x=>x.Span=7);
+                Add("overview",61,61);
                 Add("overview",8,14,x=>{x.Explain=true;x.Dates=true;});
                 Add("overview",57,56,x=>x.Span=7);
                 Add("overview",58,59);
@@ -206,6 +213,11 @@ namespace ProbablyAccountant
                 Add("premises",1,28,x=>x.Offset=2);
                 Add("premises",57,61);
                 Add("premises",62,62);
+                Add("premises",57,62,x=>{x.Span=7;x.Advanced=true;});
+                Add("premises",62,62,x=>x.Dates=true);
+                Add("journal",61,61,x=>{x.Activity=ActivityFilter.Paid;x.Services=true;x.SealedOnly=true;});
+                Add("tDaily",62,62,x=>x.Advanced=true);
+                Add("tDaily",62,62,x=>x.Dates=true);
                 Add("premises",60,61);
                 Add("voucher",60,60,x=>x.Selected=redeem);
                 Add("voucher",60,60,x=>x.Selected=purchase);

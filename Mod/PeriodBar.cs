@@ -107,8 +107,8 @@ namespace ProbablyAccountant
                     },227);
                 else if(v.Page!="review" && v.Page!="valuation")
                 {
-                    if((unit==Period.Week || unit==Period.Month) && v.From>unit)
-                        Button(T(v.Full?"previousFull":"previousSame"),()=>{Remember();v.Full=!v.Full;Render();},196);
+                    if((unit==Period.Week || unit==Period.Month) && v.From>unit && r.Expected<unit)
+                        Button(T(v.Full?"useLikeDays":"useFullPeriod"),()=>{Remember();v.Full=!v.Full;Render();},196);
                     if(prior!=null)
                     {
                         Button(T("prior")+"  "+Range(prior.From,prior.To),()=>ReviewSpan(prior.From,prior.To,unit),247);

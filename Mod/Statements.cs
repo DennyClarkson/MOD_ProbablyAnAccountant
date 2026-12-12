@@ -127,7 +127,7 @@ namespace ProbablyAccountant
             row=0;
             comparison=Navigation.Compare(r,prior);
             if(comparison==Comparison.Incomplete)
-                Text(T(r.Complete?"comparePriorGap":prior.Complete?"compareThisGap":"compareGap"),897,true);
+                Text(T(Navigation.GapDescription(r,prior)),897,true);
             else if(comparison==Comparison.Unequal || comparison==Comparison.Unverified)
                 Text(T(comparison==Comparison.Unequal?"compareLength":"compareCheck"),897,true);
             Row(); Text(T(key),prior==null?698:370,true); RightLabel(T("current"),160,true);

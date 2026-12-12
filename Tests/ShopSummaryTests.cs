@@ -56,6 +56,24 @@ namespace ProbablyAccountant
 
         internal static void Run()
         {
+            void Change(decimal value,decimal prior,string key,decimal? amount)
+            {
+                var change=Navigation.ProfitChange(value,prior);
+                Check(change.Key==key && change.Amount==amount,"change "+value+" vs "+prior);
+            }
+            Change(-66.66m,-143.57m,"lossShrank",76.91m);
+            Change(-17,-14,"lossGrew",3);
+            Change(-17,14,"profitToLoss",31);
+            Change(4,-14,"lossToProfit",18);
+            Change(4,3,"profitRose",1);
+            Change(4,7,"profitFell",3);
+            Change(4,4,"profitUnchanged",null);
+            Change(-2,-2,"profitUnchanged",null);
+            Change(0,0,"profitUnchanged",null);
+            Change(0,5,"profitToEven",5);
+            Change(0,-8,"lossToEven",8);
+            Change(-2,0,"lossGrew",2);
+            Change(2,0,"profitRose",2);
             Check(Navigation.PeriodAt(1,1,1,false)==(1,0),"no fictitious close on day one");
             Check(Navigation.PeriodAt(29,1,29,false,29)==(29,28),"first session in a late save has no yesterday");
             Check(Navigation.PeriodAt(29,7,29,false)==(29,28) && Navigation.PeriodAt(29,28,29,false)==(29,28),
@@ -115,6 +133,15 @@ namespace ProbablyAccountant
             b.Close(34,b.Cash);
             Check(Verify(b,27,34).Profit==74,"same result after restart close");
             Check(Verify(b,35,35).Cash==690 && Verify(b,35,35).Profit==0,"quiet new day");
+
+            var clean=new Report(b,27,28);
+            var gap=new Report(b,33,34);
+            Check(Navigation.GapDescription(gap,clean,true)=="gapCurrent" &&
+                Navigation.GapDescription(clean,gap,true)=="gapPrior" &&
+                Navigation.GapDescription(gap,gap,true)=="gapBoth" &&
+                Navigation.GapDescription(gap,clean)=="compareThisGap" &&
+                Navigation.GapDescription(clean,gap)=="comparePriorGap" &&
+                Navigation.GapDescription(gap,gap)=="compareGap","distinguish one gap from two");
 
             var mixed=new Entry {Day=35,Kind=Kind.Post};
             mixed.Lines.Add(new Line {Debit=A.Cash,Credit=A.Sales,Amount=90,Flow=Flow.Operating});

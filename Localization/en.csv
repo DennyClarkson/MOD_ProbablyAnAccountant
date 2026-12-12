@@ -200,8 +200,6 @@ off,Off
 auto,Follow game
 noEntry,No matching entries
 trialNote,Debit balances are positive. Select an account or view all pairs.
-previousFull,Full prior period  ›
-previousSame,Like days  ›
 diff,Change
 partialWarning,Missing history. Totals only cover recorded events.
 compareItems,Prior matches
@@ -958,8 +956,6 @@ shopReceived,Cash in
 shopPaid,Cash out
 shopCashNow,Cash on hand
 shopTentative,Provisional profit
-shopLive,Profit so far
-shopEstimate,Estimated profit
 shopProfit,Net profit
 receivedHint,View receipts. Opening cash, restarts and unexplained differences are excluded.
 paidHint,See cash paid for goods, services, repayments and other purchases.
@@ -979,9 +975,6 @@ shopSoldCost,Cost of goods sold
 shopGross,Gross profit on sales
 shopServices,Running costs and services
 shopRentCost,Rent for this period
-priorProfit,{0}  ·  Profit {1}
-profitDelta,Change in profit   {0}
-profitTentativeDelta,Profit change   {0}  ·  Provisional
 shopDifference,Cash change {0}     ·     Net profit {1}
 noDifference,No adjustments are needed this period.
 whyGuide,Add the signed amounts below to profit to get the change in cash. Select a row to see the transactions.
@@ -1076,3 +1069,37 @@ cashListHint,Show the vouchers behind this account.
 exportLive,Export today’s results
 todayExportBalance,For today alone, the balance sheet shows balances at the close of day {0}.
 startsLate,This book starts on day {0}. Totals exclude earlier days.
+planLeft,{0} left
+planShort,{0} short
+planReminder,Rent {1} due {0}   ·   At {2} per night, expect {3} at payment
+planNights,{0} × {1} = {2} before rent. Estimate {3} after rent and {4} after that night.
+planTonight,If tonight costs {0}, expect {1} after rent and services.
+planInvoices,Last bill
+servicePayments,Night services
+planAssume,Based on last night’s bill. Excludes other cash movements. Only actual payments are posted.
+resultLoss,Loss
+resultGain,Profit
+resultPending,Provisional
+resultOpen,So far
+gapPrior,Prior records incomplete
+gapCurrent,Current records incomplete
+gapBoth,Both periods incomplete
+noPeriodComparison,No closed days in this period to compare
+unequalShort,Different lengths, no change shown
+profitUnchanged,Same as last period
+lossToEven,Broke even, loss down {0}
+profitToEven,Broke even, profit down {0}
+lossToProfit,Turned a profit, up {0}
+profitToLoss,Turned a loss, down {0}
+lossShrank,Loss narrowed by {0}
+lossGrew,Loss grew by {0}
+profitRose,Profit rose by {0}
+profitFell,Profit fell by {0}
+priorGain,{0} · Profit {1}
+priorLoss,{0} · Loss {1}
+priorEven,{0} · Broke even
+includeToday,Include today
+sealedSummary,Closed days only
+explainChange,See cash details
+useLikeDays,Match day count
+useFullPeriod,Use full prior period

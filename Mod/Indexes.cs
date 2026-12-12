@@ -45,7 +45,7 @@ namespace ProbablyAccountant
         static void ClearFilters()
         {
             v.Filter=""; v.Account=v.Type=v.Quality=v.Offset=v.Until=0; v.CashFlow=null;v.Exact=false;
-            v.Focus=null;v.Metric=null;v.Adjustment=false;v.Activity=ActivityFilter.All;v.Filters=false;
+            v.Focus=null;v.Metric=null;v.Services=v.Adjustment=false;v.Activity=ActivityFilter.All;v.Filters=false;
             Refresh();
         }
 
@@ -81,7 +81,7 @@ namespace ProbablyAccountant
                 v.Filter=query;
             }
             void Filter() { ApplyQuery();v.Offset=0;Refresh(); }
-            bool filtered=v.Exact || v.Filter!="" || v.CashFlow.HasValue || v.Account!=0 || v.Type!=0 ||
+            bool filtered=v.Services || v.Exact || v.Filter!="" || v.CashFlow.HasValue || v.Account!=0 || v.Type!=0 ||
                 v.Quality!=0 || v.Activity!=ActivityFilter.All || v.Focus!=null;
             int lo=Book.FirstIndex(v.From),hi=v.Until>0?v.Until:
                 v.To==int.MaxValue?Book.Journal.Count:Book.FirstIndex(v.To+1);
@@ -119,6 +119,7 @@ namespace ProbablyAccountant
             if(filtered || v.Until>0)
             {
                 var names=new List<string>();
+                if(v.Services) names.Add(T("servicePayments"));
                 if(v.Activity==ActivityFilter.Received || v.Activity==ActivityFilter.Paid)
                     names.Add(T(v.Activity==ActivityFilter.Received?"shopReceived":"shopPaid"));
                 if(v.Activity==ActivityFilter.Activity && !ComponentDetail) names.Add(T("activityOnly"));

@@ -53,7 +53,7 @@ namespace ProbablyAccountant
         {
             string current=v.Page=="lotCard"?"lots":v.Page=="voucher" || v.Page=="memoGroup"?"journal":
                 v.Page=="account"?"trial":v.Page=="review"?"statements":v.Page=="evidence"?"ratios":
-                v.Page=="preview"?"tDaily":v.Page;
+                v.Page=="preview"?"overview":v.Page;
             if(!indexLeaf)
             {
                 sections=new Button[Menu.Length];

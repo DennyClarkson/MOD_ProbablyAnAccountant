@@ -2,6 +2,20 @@
 
 版本号取自 [manifest.xml](manifest.xml)。这里记录可分发构建及影响玩家的变化。阶段性实验结果见[运行记录](docs/runtime.md)，按需求查进度见[文档索引](docs/README.md)。
 
+## 0.17.0 · 2026-12-13
+
+- 青本本周和本月简报可选择算上今天，点现金变化查看原因。同期直接区分赚得更多、亏得更少、转盈、转亏和持平。缺日和天数不同时说明哪一期不能比较。
+- 交租前按最近一晚实付的服务费做现金估算。区分白天交租和当晚费用，可打开昨晚账单。估算只用于提示和导出说明，不记账。
+- 只导出未结日期时保留带日期的最近一期资产负债表，不再把本期尚未结账说成缺少上期记录。
+- Live and closed summaries, clearer profit comparisons and rent timing, with a link to the last night's paid services. Budget estimates never change the books.
+
+本地试验包 `ProbablyAccountant-0.17.0.zip`，目标 Windows 1.0.1.5。未上传创意工坊。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| ZIP | `D17C943BE34BA988FC28E06D9084C00B4276DC61D343AA4C74A87960F9C1021A` |
+| DLL | `085F537FD9D9491DC531E185A8E0971F6AAFB98D30A29EDDE7B1EC1840ACBDF5` |
+
 ## 0.16.0 · 2026-12-13
 
 - 日常 T 账一笔销售的收款和成本尽量同页，只有一张凭证本身超过五行时才会拆页。主行给科目，副行给凭证和物品。同一张凭证的底色相同。点击借贷任意一侧都能查到原单。

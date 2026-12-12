@@ -53,8 +53,9 @@ namespace ProbablyAccountant
             Slot(T("shopPaid"),visible?s.Moves.Paid:(decimal?)null,"paidHint",()=>ActivityJournal(ActivityFilter.Paid));
             bool cashPage=v.Page=="tDaily" && v.SingleAccount && Accounts[v.Account]==A.Cash;
             Slot(T(s.Open?"shopCashNow":"cashEnd"),s.Cash,cashPage?"cashListHint":"cashNowHint",CashT);
-            string profit=T(s.Provisional || s.Gap?"shopTentative":s.Open?"shopLive":
-                s.Estimated?"shopEstimate":"shopProfit");
+            string profit=T(s.Profit<0?"resultLoss":s.Profit>0?"resultGain":"shopProfit");
+            string mark=s.Provisional || s.Gap?"resultPending":s.Open?"resultOpen":s.Estimated?"estShort":null;
+            if(mark!=null) profit+=" · "+T(mark);
             Slot(profit,visible?s.Profit:(decimal?)null,s.Open?"liveHint":"resultHint",Profit,true);
             End();
             if(s.Moves.HasUnknown)
@@ -68,6 +69,19 @@ namespace ProbablyAccountant
 
         static string Signed(decimal value)=>(value>0?"+":"")+N(value);
 
+        static void IncludeToday()
+        {
+            int span=v.Span,from=v.From;
+            bool explain=v.Explain;
+            Navigate("preview",x=>{
+                x.From=from; x.To=Book.Day; x.Span=span; x.Matched=0;
+                x.Explain=explain; x.Anchor=Book.Day;
+            });
+        }
+
+        static bool CanIncludeToday=>v.To==Book.Day-1 && (v.Span==Period.Week || v.Span==Period.Month) &&
+            v.From==Period.Start(Book.Day,v.Span);
+
         static void Overview()
         {
             if(v.To<v.From || r!=null && r.Days==0)
@@ -77,7 +91,8 @@ namespace ProbablyAccountant
                 if(v.To<v.From && Book.IsClosed(v.To)) Text(T("lastBalance",v.To,N(r.Cash)),895);
                 Text(T("closeGuide"),900);
                 Row();
-                Button(T("tToday"),()=>Jump(Book.Day,1,"tDaily"),214,true);
+                if(CanIncludeToday) Button(T("includeToday"),IncludeToday,214,true);
+                else Button(T("tToday"),()=>Jump(Book.Day,1,"tDaily"),214,true);
                 if(Sibling(-1)>0)
                     Button(T(v.Span==Period.Month?"lastMonth":v.Span==Period.Week?"lastWeek":"prev"),
                         ()=>Browse(-1),234);
@@ -89,8 +104,8 @@ namespace ProbablyAccountant
             var s=new ShopSummary(Book,v.From,v.To,r);
             MoneyStrip(s);
             Row();
-            Button(T("howProfit"),()=>{v.Explain=false;Refresh();},236,!v.Explain,height:37);
-            Button(T("howCash"),()=>{v.Explain=true;Refresh();},261,v.Explain,height:37);
+            Button(T("howProfit"),()=>{if(v.Explain){v.Explain=false;Refresh();}},236,!v.Explain,height:37);
+            Button(T("howCash"),ExplainCash,261,v.Explain,height:37);
             if(s.Open) Compact(T("previewNote"),394,true);
             else
             {
@@ -105,18 +120,50 @@ namespace ProbablyAccountant
             if(s.Open) RentReminder();
             Rule(TWidth,1);
             Row();
-            Button(T("navJournal"),()=>Section("journal"),207);
-            Button(T("navRent"),()=>Section("premises"),207);
             if(s.Open)
             {
-                Button(T("overview"),()=>Navigate("overview"),222);
-                Button(T("tDaily"),()=>Section("tDaily"),222);
+                bool explain=v.Explain;
+                Button(T("sealedSummary"),()=>Navigate("overview",x=>x.Explain=explain),271);
+                Button(T("tDaily"),()=>Section("tDaily"),262);
             }
             else
             {
-                Button(T("statements"),()=>Navigate("statements"),222);
-                Button(T("ratios"),()=>Navigate("ratios"),222);
+                if(CanIncludeToday) Button(T("includeToday"),IncludeToday,254,true);
+                Button(T("statements"),()=>Navigate("statements"),238);
+                Button(T("ratios"),()=>Navigate("ratios"),238);
             }
+            End();
+        }
+
+        static void ExplainCash()
+        {
+            if(v.Explain) return;
+            v.Explain=true;
+            Refresh();
+        }
+
+        static void CompareProfit(ShopSummary s)
+        {
+            var state=Navigation.Compare(r,prior);
+            string diff;
+            if(state==Comparison.Ready || state==Comparison.Unverified)
+            {
+                var movement=Navigation.ProfitChange(s.Profit,prior.Profit);
+                diff=movement.Amount.HasValue?T(movement.Key,N(movement.Amount.Value)):T(movement.Key);
+                if(state==Comparison.Unverified) diff+=" · "+T("resultPending");
+                else if(s.Estimated || prior.Estimated) diff+=" · "+T("estShort");
+            }
+            else diff=T(state==Comparison.Unequal?"unequalShort":Navigation.GapDescription(r,prior,true));
+            string days=Range(prior.From,prior.To);
+            string caption=prior.Profit==0?T("priorEven",days):
+                T(prior.Profit<0?"priorLoss":"priorGain",days,N(Math.Abs(prior.Profit)));
+            bool toggle=(v.Span==Period.Week || v.Span==Period.Month) && r.Expected<v.Span;
+            Row();
+            var line=OpenRow(toggle?679:906,37,JumpPrior,caption+"\n"+diff,false);
+            line.Cell(caption+"  ›",316,gap:0);
+            line.Cell(diff,toggle?363:590,ink:Paper.Sea,gap:0,bold:true);
+            line.Show();
+            if(toggle) Button(T(v.Full?"useLikeDays":"useFullPeriod"),()=>{v.Full=!v.Full;Refresh();},219);
             End();
         }
 
@@ -144,26 +191,18 @@ namespace ProbablyAccountant
             Component("aDepreciation",-a[A.Depreciation],new[]{A.Depreciation});
             Component("aOther",-a[A.Other],new[]{A.Other});
             Component(s.Provisional?"shopTentative":"net",s.Profit,ProbablyAccountant.Book.Income,true);
-            if(!s.Open && prior!=null)
-            {
-                var state=Navigation.Compare(r,prior);
-                string diff=state==Comparison.Ready || state==Comparison.Unverified?
-                    T(state==Comparison.Ready?"profitDelta":"profitTentativeDelta",Signed(s.Profit-prior.Profit)):
-                    T(state==Comparison.Unequal?"compareLength":"compareGap");
-                Row();
-                Link(T("priorProfit",Range(prior.From,prior.To),N(prior.Profit)),
-                    ()=>JumpPrior(),318);
-                Compact(diff,350,true);
-                if(v.Span>1) Button(T(v.Full?"previousFull":"previousSame"),()=>{v.Full=!v.Full;Refresh();},219);
-                End();
-            }
+            if(!s.Open && prior!=null) CompareProfit(s);
             Rule(TWidth,1);
-            Text(T("shopDifference",Signed(s.CashChange),Signed(s.Profit)),903,true);
+            string difference=T("shopDifference",Signed(s.CashChange),Signed(s.Profit));
             var effects=s.Differences().Where(x=>x.Effect!=0).OrderByDescending(x=>Math.Abs(x.Effect)).ToArray();
-            if(effects.Length>0)
-                Text(string.Join("     ·     ",effects.Take(2).Select(x=>T(x.Key+(x.Effect>0?"Up":"Down"))+
-                    " "+N(Math.Abs(x.Effect)))),901);
-            else Text(T("noDifference"),901);
+            string why=effects.Length==0?T("noDifference"):
+                string.Join("   ·   ",effects.Take(2).Select(x=>T(x.Key+(x.Effect>0?"Up":"Down"))+
+                    " "+N(Math.Abs(x.Effect))));
+            var change=OpenRow(TWidth,39,ExplainCash,difference+"\n"+why,false);
+            change.Cell(difference,684,ink:Paper.Ink,gap:0,bold:true);
+            change.Cell(T("explainChange")+"  ›",222,true,Paper.Sea,gap:0,bold:true);
+            change.Show();
+            Compact(why,TWidth);
         }
 
         static void JumpPrior()
