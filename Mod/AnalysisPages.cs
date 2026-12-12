@@ -166,6 +166,7 @@ namespace ProbablyAccountant
             Text(b, "apInvestment");
             if(seal.Model>=2) Text(b,"reclassModel");
             if(seal.Model>=3) Text(b,"rewardModel");
+            if(seal.Model>=4) Text(b,"investmentModel");
             Text(b, "apTerminal", Period.Week, Period.Month);
         }
 
@@ -187,6 +188,7 @@ namespace ProbablyAccountant
             Text(b, "apCosts");
             Text(b, "apImpair");
             Text(b, "apProduction");
+            Text(b, "growthPolicy");
             Text(b, "basePolicy");
             Text(b, "leasePolicy");
             Text(b, "apMortgage");

@@ -62,6 +62,11 @@ namespace ProbablyAccountant
             if(key.StartsWith("power/",StringComparison.Ordinal)) return T("lotEnergy",Lot(key.Substring(6),depth+1));
             if(key.StartsWith("print/",StringComparison.Ordinal)) return T("lotPrint",Lot(key.Substring(6),depth+1));
             if(key.StartsWith("recycle/progress/",StringComparison.Ordinal)) return T("lotRecycle",Lot(key.Substring(17),depth+1));
+            if(key.StartsWith("grow/",StringComparison.Ordinal))
+            {
+                var ids=key.Split('/');
+                if(ids.Length==3) return T("lotGrowth",ids[1],ids[2]);
+            }
             if(key.StartsWith("pool/",StringComparison.Ordinal)) return Name(key.Substring(5))??key;
             if(!key.StartsWith("item/",StringComparison.Ordinal)) return key;
             int split=key.IndexOf('/',5);
@@ -75,12 +80,49 @@ namespace ProbablyAccountant
 
         internal static string Short(string text,int max=21)
         {
+            if(max<3) return text.Length<=max?text:"…";
             if(text.Length<=max) return text;
             int retain=Math.Min(max/2,14);
             int left=max-retain-1,right=text.Length-retain;
             if(char.IsHighSurrogate(text[left-1])) left--;
             if(char.IsLowSurrogate(text[right])) right++;
             return text.Substring(0,left)+"…"+text.Substring(right);
+        }
+
+        // Compact only the index. The voucher, search and tooltip retain the
+        // full names. A middle crop can hide the direction of a transfer or
+        // the only identifying digits of a multi-item receipt.
+        internal static string Brief(string details,int width=29)
+        {
+            int Units(string s) => s.Sum(c => c>255 ? 2 : 1);
+            if(Units(details)<=width) return details;
+            string Side(string value,int budget)
+            {
+                var list=value.Split(new[]{" · "},StringSplitOptions.None);
+                string label=list[0];
+                if(label.EndsWith(" ×1",StringComparison.Ordinal)) label=label.Substring(0,label.Length-3);
+                int n=label.LastIndexOf("  #",StringComparison.Ordinal);
+                string suffix=n>0?label.Substring(n+1):"";
+                if(n>0) label=label.Substring(0,n);
+                if(list.Length>1) suffix+=" +"+(list.Length-1);
+                if(Units(label)+Units(suffix)<=budget) return label+suffix;
+                int remain=budget-Units(suffix)-2,i=0;
+                while(i<label.Length && (remain-=label[i]>255?2:1)>=0) i++;
+                if(i>0 && char.IsHighSurrogate(label[i-1])) i--;
+                if(i==0 && suffix.Length>0) return suffix.Trim();
+                if(suffix.Length==0) return Short(label,Math.Max(3,budget/2));
+                return label.Substring(0,i)+"…"+suffix;
+            }
+            foreach(var op in new[]{" -> "," <- "," · "})
+            {
+                int at=details.IndexOf(op,StringComparison.Ordinal);
+                if(at<=0) continue;
+                int available=width-Units(op);
+                string a=details.Substring(0,at),b=details.Substring(at+op.Length);
+                int left=Math.Max(available-Math.Min(available,Units(b)),Math.Min(Units(a),available/2));
+                return Side(a,left)+op+Side(b,available-left);
+            }
+            return Side(details,width);
         }
 
         internal static string Details(string raw)

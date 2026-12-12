@@ -152,6 +152,7 @@ namespace ProbablyAccountant
 
         static void Production()
         {
+            GrowingReplay();
             Recycling();
             Deconstruction(true);
             Deconstruction(false);

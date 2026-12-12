@@ -300,6 +300,158 @@ namespace ProbablyAccountant
             Check(!Mod.Blocked && B.Balance(A.Sales) == -57, "owner switch damaged original history");
         }
 
+        static bool SameData(Data left, Data right) => left.Count == right.Count &&
+            left.All(pair => right.TryGetValue(pair.Key, out var value) && pair.Value == value);
+
+        static void ReadFailures(Data later)
+        {
+            const string primary = "ledger_limit", backup = "ledger_limit_backup";
+            // Older saves have an unchecked digest.day marker and may lack a runID.
+            var oldLimit = Storage.RecoveryMark(later["ledger"], 5).Substring(3, 66);
+            Load(6, new Data(later) { [primary] = oldLimit });
+            Check(Mod.Blocked && !B.HasPosting("sale"), "legacy limit did not isolate a future branch");
+            Load(5, new Data(), run: "", slot: 2);
+            B.Post("legacy", A.Receivable, A.Sales, 10);
+            var legacy = Save();
+            Load(5, legacy, run: "", slot: 3);
+            Check(Mod.Blocked && !B.HasPosting("legacy") && Save()["ledger"] == legacy["ledger"],
+                "legacy slot identity leaked across slots");
+            Load(5, legacy, run: "", slot: 2);
+            B.Post("legacy", A.Receivable, A.Sales, 10);
+            Check(!Mod.Blocked && B.Balance(A.Sales) == -10, "legacy reload duplicated a sale");
+
+            foreach (var key in new[] { primary, backup })
+            {
+                ModHelper.ThrowGet = key;
+                Load(5, later);
+                Check(Mod.Blocked && Active["ledger"] == later["ledger"] &&
+                    Active[key == primary ? backup : primary] == Storage.RecoveryMark(later["ledger"], 5),
+                    "one unreadable limit prevented the other from guarding the token");
+                ModHelper.ThrowGet = null;
+                var guarded = Night();
+                Load(6, guarded);
+                Check(Mod.Blocked && !B.HasPosting("sale"), "temporary read failure revived a future sale");
+
+                ModHelper.ThrowGet = key;
+                ModHelper.DropKeys.UnionWith(new[] { primary, backup });
+                Load(5, later);
+                var failed = Night();
+                Check(SameData(failed, later) && Mod.Blocked, "simultaneous read/write failure lost the pointer");
+                ModHelper.ThrowGet = null;
+                ModHelper.DropKeys.Clear();
+                var retry = Save();
+                Check(retry[primary] == Storage.RecoveryMark(later["ledger"], 5),
+                    "retry used the catch-up date instead of the first failed read");
+                Load(6, retry);
+                Check(Mod.Blocked && !B.HasPosting("sale"), "retry after a failed read revived a future sale");
+
+                foreach (var value in new string[] { null, "", "broken" })
+                {
+                    var invalid = new Data(later) { [key] = value };
+                    Load(6, invalid);
+                    Check(Mod.Blocked && !B.HasPosting("sale") && SameData(Save(), invalid),
+                        "damaged recovery key was ignored or overwritten");
+                }
+            }
+            ModHelper.ThrowGet = "ledger";
+            ModHelper.ThrowGetOnce = true;
+            Load(5, later);
+            Check(Mod.Blocked && !Active.ContainsKey("ledger"), "transient token read did not retry on load");
+            Load(6, Night());
+            Check(!B.HasPosting("sale"), "future sale returned after the token read recovered");
+
+            ModHelper.ThrowGet = "ledger";
+            Load(5, later);
+            var inaccessible=Night();
+            Check(Mod.Blocked && !B.HasPosting("sale") && inaccessible["ledger"]==later["ledger"] &&
+                inaccessible[primary]==Storage.RecoveryMark(later["ledger"],5),
+                "pin the first date without using an unreadable ledger for transactions");
+            ModHelper.ThrowGet = null;
+            Load(6,inaccessible);
+            Check(Mod.Blocked && !B.HasPosting("sale"),"recovered token returned its future sale");
+
+            ModHelper.ThrowGet="ledger";
+            Load(5,later);
+            var alternate=new Data(later) { ["ledger"]="pa1i.changed" };
+            PlayerStore.Instance.modData=new Data(alternate);
+            Check(SameData(Save(),alternate) && B==null,"recovery-only identity modified a replaced token");
+
+            ModHelper.Version="unknown";
+            Load(5,later);
+            ModHelper.ThrowGet=null;
+            ModHelper.Version="1.0.1.5";
+            Check(Mod.Blocked && !B.HasPosting("sale") && SameData(Save(), later),
+                "unidentified token was used or altered on save");
+
+            foreach (var blank in new[] { new Data(), new Data { ["ledger"] = "" } })
+            {
+                Load(5, blank);
+                var start = Save();
+                Load(5, start);
+                Check(!Mod.Blocked && B.Journal.Count(e => e.Kind == Kind.Opening) == 1,
+                    "missing or blank token did not start exactly one opening");
+            }
+        }
+
+        static void ConcurrentReplacement(Data later)
+        {
+            // Simulate a different save taking over the same live dictionary.
+            // These are deterministic interleavings, not a Steam integration test.
+            void Replace(Data target)
+            {
+                Active.Clear();
+                foreach (var pair in target) Active.Add(pair.Key, pair.Value);
+            }
+            void Untouched(Data target, string message)
+            {
+                Check(SameData(Save(), target) && B == null && Mod.Blocked && SameData(Save(), target), message);
+            }
+            var guarded = new Data(later) { ["ledger_limit"] = Storage.RecoveryMark(later["ledger"], 5) };
+            Load(6, new Data());
+            B.Post("alternative", A.Receivable, A.Sales, 23);
+            var other = Save();
+            Load(6, later);
+            Replace(other);
+            Untouched(other, "same-day branch replacement overwritten");
+
+            Load(6, later);
+            Replace(guarded);
+            Untouched(guarded, "concurrently tightened cutoff removed");
+            Load(5, new Data { ["ledger"] = "pa2i.unknown" });
+            Replace(guarded);
+            Untouched(guarded, "read-only retry replaced another token's limit");
+            Load(6, Active);
+            Check(Mod.Blocked && !B.HasPosting("sale"), "foreign retry revived a future sale");
+
+            ModHelper.DropKeys.Add("ledger");
+            ModHelper.DropRemovals = true;
+            Load(5, later);
+            ModHelper.DropKeys.Clear();
+            ModHelper.DropRemovals = false;
+            Replace(other);
+            Untouched(other, "pending detach removed a replacement");
+
+            Load(6, later);
+            B.Post("local", A.Receivable, A.Sales, 4);
+            ModHelper.OnSet = () => { ModHelper.OnSet = null; Replace(other); };
+            Untouched(other, "failed verification rolled back over another writer");
+
+            Load(6, other);
+            Fill();
+            ModHelper.OnWrite = () => { ModHelper.OnWrite = null; Replace(later); };
+            Untouched(later, "file encoding crossed a same-owner branch replacement");
+            Load(6, other);
+            for (int i = 0; i < 1100; i++) B.Post("different/" + i, A.Expense, A.Payable, 1);
+            ModHelper.OnWrite = () => {
+                ModHelper.OnWrite = null;
+                PlayerStore.Instance = new PlayerStore { runID = "run", saveSlotId = 2, modData = new Data(later) };
+            };
+            Untouched(later, "file encoding crossed a store switch");
+            Load(6, other);
+            Check(B.HasPosting("alternative") && !B.HasPosting("sale") && !Mod.Blocked,
+                "independent branch unavailable after conflict");
+        }
+
         static void NewGame(Data later)
         {
             Load(6, later, "another");
@@ -330,6 +482,8 @@ namespace ProbablyAccountant
             GuardedRetry(later);
             BackupLimit(later);
             OwnerSwitch(later);
+            ReadFailures(later);
+            ConcurrentReplacement(later);
             NewGame(later);
             mod.OnDisable();
             Check(B == null, "disable retained a book");

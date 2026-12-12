@@ -16,12 +16,12 @@
 |---|---|---|---|
 | 1 | 买入商品／原料 | 已支持柜台 `PlayerStore.OnItemBought → OnItemBought(item,cost,client)` 和 `ForceBuyGamblingItem` 的指定票券。**实机**见第 5 项 | 成交总价分入存货、储能或设备，贷现金。采购时不计销售成本。票券按实增数量和现金变化核对，允许零价。内层已记现金时跳过。 |
 | 2 | 售出商品 | 已支持柜台 `PlayerStore.SellItem → OnItemSold(item,cost,boughtFor,client)`，自动售货 `OnVendingSale`、`OnFountainSale` | 柜台取第二个参数的实收额，按账内成本出库。**实机**第 9 日两次收款 32 和 18，成本 25 和 14，拒收第二件同类商品无分录。机器先记应收及销售，`TransferCashToPlayer` 取回时冲应收。`VendingMachineHelper.HandleNight` 核对整件移出，饮水机按容量实减分摊，见[售出与取款](vending.md#售出与取款)。 |
-| 3 | 议价、折扣、退款、取消 | 部分支持。按成交价计量，**实机**见第 5 项。[顾客反馈退款](#顾客退款和个人消费)已接入，其他退货或撤销待支持 | 拒绝报价不入账。反馈退款核对实际扣款，冲减主商品和关联商品的退款额，额外赔偿列费用，不恢复库存。 |
-| 4 | 以物易物 | 已支持 `PlayerStore.AcceptBarter` 前后自有物品的双向增减 | 交出资产的账面净额经临时在制批次转入取得资产，不产生现金流。已识别的单边免费奖励按零成本入账，其余单边变化待核。原对象仅有数量变化、补价或特殊估值待支持。 |
+| 3 | 议价、折扣、退款、取消 | 部分支持。按成交价计量，**实机**见第 5 项。[顾客反馈退款](#顾客退款和个人消费)已接入，其他退货或撤销待支持 | **实机**第 10 日取消报价时无凭证，确认 0 实收后只结转商品成本 25。反馈退款核对实际扣款，冲减主商品和关联商品的退款额，额外赔偿列费用，不恢复库存。 |
+| 4 | 以物易物 | 已支持 `PlayerStore.AcceptBarter` 前后自有物品的双向增减 | 交出资产的账面净额经临时在制批次转入取得资产，不产生现金流。已识别的单边免费奖励按零成本入账，其余单边变化待核。可对照换入合堆和同一堆的数量变化。补价或特殊估值待核。 |
 | 5 | 容器、配件、混合批量交易 | 已支持 `FindAllChildItems`、`OnWholesaleClick` 和 `GetWholesalePrice`。**实机**整批购入两件，合计 36，分配 24 和 12 | 按总价和各部件独立基础价值分配，母子件去重，末项承接舍入差额。批发在购入回调内冻结母子件数量，合堆前去重，以实付总额入账。价格矛盾留待核对。容器与配件组合仍待实测。 |
-| 6 | 移动、堆叠、拆分 | 已支持同一实例移位、同类可堆叠库存及 `AddLooseTo`、`TryAbsorb`、`TakeOneOut` | 普通堆叠按单价乘数量，压缩包保留总价。原料和可堆叠同类物品用成本池。不可堆叠的黑灯沿用已有成本池至耗尽，之后按独立编号核对。散件与包内同种材料一端实减一件、另一端唯一实增一件时转移原成本。未匹配的压缩或拆包留待盘点。 |
+| 6 | 移动、堆叠、拆分 | 已支持同一实例移位、同类可堆叠库存及 `OnToolTarget`、`AddLooseTo`、`TryAbsorb`、`TakeOneOut` | 普通堆叠按单价乘数量，压缩包保留总价。原料和可堆叠同类物品用成本池。不可堆叠的黑灯沿用已有成本池至耗尽，之后按独立编号核对。散件与包内同种材料一端实减一件、另一端唯一实增一件时转移原成本。未匹配的压缩或拆包留待盘点。 |
 | 7 | 顾客摆上柜台，尚未成交 | 已支持 `GetAllOwnedItems(false,true)` 和 `IsItemEffectivelyOwned` | 覆盖店内隐藏栏和夜间存放处，另读场外及播放器，去重并验证自身和容器所有权，顾客库存以及等待翻页的货物不计入。 |
-| 8 | 生产投料、加工、完工 | 部分支持 `ConsumeRequiredAdditionalItems`、`StampPrintMaterials`、`CraftingRecipe.Craft` 及[熔炉加工](production.md#熔炉分割水培和材料压缩) | 打印按机器建在制，普通配方和打印分别在 `TryCraftInside` 与 `FinishPrinting` 核对有效自有交付。**实机**配给水成本 24 归瓶后开工转入在制。支持按次领料、压缩包和[跨夜发酵](production.md#装瓶与发酵)。熔炉核对本机输入、输出和助熔剂，产量不匹配时留待盘点。 |
+| 8 | 生产投料、加工、完工 | 部分支持 `ConsumeRequiredAdditionalItems`、`StampPrintMaterials`、`CraftingRecipe.Craft` 及[熔炉加工](production.md#熔炉分割水培和材料压缩) | 打印按机器建在制，普通配方和打印分别在 `TryCraftInside` 与 `FinishPrinting` 核对有效自有交付。**实机**配给水成本 24 归瓶后开工转入在制，第 10 晚按 24 完工。配方和打印可核对 `SlotMarker.StackItemUnchecked` 合堆，水培按设备与种子跟踪耗水、用电和收获。支持按次领料、压缩包和[跨夜发酵](production.md#装瓶与发酵)。熔炉核对本机输入、输出和助熔剂，产量不匹配时留待盘点。 |
 | 9 | 多产品、副产品、拆解、回收 | 部分支持多产物分摊、手工与自动分割、`RecyclerHelper.RunNight` 和 `DeconstructorHelper.RunNight`，详见[生产核对](production.md) | 已知成本通常按产物相对基础价值分配。回收按完工实物相对 BASE 和剩余进度的等价单位分配，保留在制。拆解仅结转完整批次，原样转移部件不重计。分步拆解、直接混料或溢出待核。 |
 | 10 | 取消、中断、失败、部分完成 | 部分支持 `MachinePrinter.CancelPrinting` 和回收跨夜进度。其他中断路径待支持 | 打印取消时原版解锁机器和芯片，未退回已耗材料，剩余在制转损失。暂停保留在制。打印和配方发生耗用但交付失败时保留待核记录。部分拆解仍有缺口。 |
 | 11 | 购买能源、充电、实际耗电 | 部分支持。**实机**夜间 `OnServicePaid("POWER_SERVICE",cost)`。另接 `CurrentConverterHelper.Supply`、`PowerHelper` 储能读数 | 固定电费按实扣列经营费用。夜间转换器仅分配已确认账单的可归属份额，同费率部分抵扣或换机待核，详见[用电分摊](production.md)。可归属的打印、回收、拆解及配方耗电进入批次。整块电池入料扣除已计量电量，续作打印保留未观察到的前期成本缺口。同炉同帧、独立取电且能匹配实物的熔炉批次可归集实际动力支出。 |
@@ -31,9 +31,9 @@
 | 15 | 租金、服务、许可及人脉支出 | 部分支持。**实机** `OnRentPaid`、`OnServicePaid`。另接 `OnRentMissed`、`OnPermitBought`、`OnWildUpgradeBought`、`OnInspectorBribe` 及部分[剧情费用](story-hooks.md) | 店铺按周续租，逐日计提，付款冲应付。获宽限当天购店在当周释放未付租金。Wild 设备见第 13 项，其他已匹配项目按现金实扣列费用，消耗人情不等于花费现金。许可实物按账面净额列支。鉴定实收计收入，情报服务完成且扣款相符才列支。长期许可权和租赁使用权未计量。 |
 | 16 | 店铺买断、抵押、借款、提前清偿 | 部分支持 `OnStoreBoughtWithCash`、`OnMortgageTaken`、`OnMortgagePayment` | 买断列长期资产。首付列投资流出，融资部分确认负债。旧按揭缺省值参照原版贷款面板。提前清偿循环触发逐期扣款，不另记一次总额。普通 `GetLoan` 和 `PaidLoan` 在此构建方法体为空，不能由 `loanValue` 认定存在另一笔借款。 |
 | 17 | 应收应付、预收预付 | 部分支持。**实机**[应付租金](../Core/Lease.cs)计提与清偿。另接 `OnGeorgioLoan`、`OnGeorgioPayback` 和机内待收款 | 借出列应收，分次收回按剩余本金为限，超额计其他损益，均列投资现金流。[贷款回放](../Tests/Adapters/LoanTests.cs)核对分次归还和累计通知排重。机内款项领取时冲应收。宽限按实际结转欠款校准应付。其他赊购、预收和预付待支持。 |
-| 18 | 奖励、赠品、拾取、免费取得 | 部分支持拾荒、通缉及 Lou 奖励、单张和批量兑奖、委托交付及[部分剧情奖励](story-hooks.md) | **实机**退休酿酒师套装 11 件。首次开隐藏箱、14 项 Wild 升级、[导师、供应商、Lou 答谢、Li 回访和分红](story.md)等按实收登记零成本。现金奖励计其他损益，兑奖核对销毁票券与实收，票成本冲收益。`StoreRequest.FillRequest` 须核对请求移除、交货对象数及 `creditReward` 后计销售。其他赠品待核。 |
+| 18 | 奖励、赠品、拾取、免费取得 | 部分支持拾荒、通缉及 Lou 奖励、单张和批量兑奖、委托交付及[部分剧情奖励](story-hooks.md) | **实机**退休酿酒师套装 11 件。首次开隐藏箱、14 项 Wild 升级、[导师、供应商、Lou 答谢、Li 回访和分红](story.md)等按实收登记零成本。现金奖励计其他损益，兑奖核对销毁票券与实收，票成本冲收益。`StoreRequest.FillRequest` 须核对请求移除、交货对象数及 `creditReward` 后计销售。另核对开门教学、福利、奖券与多种专门赠品。其他赠品待核。 |
 | 19 | 失窃、没收、丢弃、损毁 | 部分支持 `StealItem`、`DisposeContraband`、`ClearTrash`、`PlayerStore.Repo` 和部分剧情实物交接 | 失窃按入参物件、没收按 `GetSeizedItems` 清单、清理按垃圾桶移出对象（**实机**过夜清运成本 25）、追缴按自有库存移出对象结转损失。含 Lun 突查、Lou 代管与实物抵偿、Eleanor 物资箱剧情追缴，原物仍在时不转销。独立腐烂、其他销毁及未经确认的结局清算待核。 |
-| 20 | 店主食用、用药等 | 部分支持 `StartingPerkContent.HandleNightEating`、`HealthData.ConsumeImmunivax(GameItem)`、`ConsumeNarcotic(GameItem)`、`TakeZeroChew` 和指定 `ActivateSlotItem` 动作 | 饮酒留瓶按前后 BASE 分摊。Eleanor 零价食物援助按自有实物转提款。夜间进食和补充剂按实减数量，注射与用药按回调中可确认自有的物件列业主提款。其他消耗的判定条件见[个人消费](#顾客退款和个人消费)。未确认日间通用进食结算。 |
+| 20 | 店主食用、用药等 | 部分支持 `StartingPerkContent.HandleNightEating`、`HealthData.ConsumeImmunivax(GameItem)`、`ConsumeNarcotic(GameItem)`、`TakeZeroChew` 和指定 `ActivateSlotItem` 动作 | 饮酒留瓶按前后 BASE 分摊。Li 的自愿物资援助和 Eleanor 零价食物援助按自有实物转提款。夜间进食和补充剂按实减数量，注射与用药按回调中可确认自有的物件列业主提款。其他消耗的判定条件见[个人消费](#顾客退款和个人消费)。未确认日间通用进食结算。 |
 | 21 | 农业、养殖和活体 | 部分支持 `HydroponicHelper.ContinueGrowing`、`PlantHarvest.Deliver` 及动物和鱼类的手工、自动分割 | 仅在一次性种子销毁且收获物交付可核实时结转种子成本。多年生植株不逐次重扣。分割须确认原料消失和产物全部归属。营养、水、跨日生长成本、繁育和活体重估待支持。 |
 | 22 | 临时市场事件与价格变动 | 已支持按成交金额结算及可选的日结存货减值 | 商品、原料按独立基础价值估计可变现净值，剔除临时报价、零售加成和子件重复价值。开启减值时才调整准备，真实灭失独立于该开关。 |
 | 23 | 第三方模组或未知来源变动 | 部分支持现金、库存和储能差额核对，来源可能无法读取 | 已接入的路径沿用同一规则。未解释的库存增加按可读 BASE 估计，减少按账面净额转待核。现金差额列待核现金流。两次观察间互抵的变化无法复原。 |
@@ -67,7 +67,7 @@
 | [Acceptance.cs](../Tests/Acceptance.cs) 与 [DailyTests.cs](../Tests/DailyTests.cs) | 离线验证购销、在制、生产用电、固定电费、减值、升级与处置、出水成本及读档排重。 | 直接操作合成账簿，未触发游戏补丁。 |
 | [LeaseAndBaseTests.cs](../Tests/LeaseAndBaseTests.cs) | 离线验证周租计提、宽限、跨周付款、旧档期初、已知投入按 BASE 权重分配，以及全缺、部分缺失、已知零成本。 | 不含房东对话、机器身份与物品交付。 |
 | [VerifyAdapters.ps1](../tools/VerifyAdapters.ps1) | 离线回放库存、交易、剧情、制作、售货、设备租购、个人消费及隐藏箱。 | 合成游戏接口，不能核实游戏调用时序。 |
-| [VerifyHooks.ps1](../tools/VerifyHooks.ps1) | 本构建有 111 个静态指定目标和 46 个动态解析的剧情目标，共 157 个，含生命周期补丁。检查唯一性、方法体与观察器签名。 | 不执行补丁，不证明原版触发次数、条件或金额。 |
+| [VerifyHooks.ps1](../tools/VerifyHooks.ps1) | 本构建有 117 个静态指定目标和 55 个动态解析的剧情目标，共 172 个，含生命周期补丁。检查唯一性、方法体与观察器签名。 | 不执行补丁，不证明原版触发次数、条件或金额。 |
 
 `PlayerStore.EndNight` 每扣除一项启用服务的费用后调用一次 `OnServicePaid`。正常过夜由 [Main.cs](../Mod/Main.cs) 在 `BeginDay` 入口结清上一营业日，`SaveGame` 入口暂存检查点。读档时 `OnGameLoadedInit` 清空旧账套，`OnGameLoadedLate` 恢复当前账套。[保存时序](timing.md)记录了触发顺序及例外。
 

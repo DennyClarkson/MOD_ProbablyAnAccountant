@@ -23,6 +23,26 @@
 
 **借款排重。** 两条动作都先扣款，再调用 `RunStats.OnGeorgioLoan`，最后尝试交付纪念章和借条。只有 [Economy.Advance](../Mod/Economy.cs) 记录现金和应收本金。外层逐项比对现金实减、账面现金减少和应收增加。三者不符时标待核，同额的其他支出也无法替代借款。零价重要文档如借条及鉴定证书按备忘资料排除。晋级赠书各有 50 的基础价值，因此会进入库存，但取得成本仍为零。
 
+## 开门教学和来访赠品
+
+第 11 天开门时，[供应站教学](https://probablystolen.wiki.gg/wiki/Commissary)把 `stamp_guide` 放到柜台，另用 `GraphUtils.TryAcceptAll` 尝试把 `logo_checker` 放入主库存。两者的基础价值各为 50。若只放下鉴定器，账上就只增加一件零成本鉴定器，现金和损益不变。实机复测时可分别留空柜台和主库存，再核对日结没有重复盘盈。
+
+以下九个无参回调均按 1.0.1.5 核对。开门动作会触发多种奖励，适配器按下表分别检查。日期、标志或数量上限本身不产生分录。
+
+| 来源 | 观察点 | 交付条件及复测要点 |
+| --- | --- | --- |
+| 开门教学 | `StoreShutterButton.OnShutterDoorOpenMorning` | 跳过教学时不记。第 4 天查 `labeler`，第 11 天查手册和鉴定器，第 25 天查 `injector_guide`。已购鉴伪专长时跳过后两次，禁止进入供应站时跳过第 11 天。 |
+| [福利计划](https://probablystolen.wiki.gg/wiki/Starting_perks) | `StartingPerkContent.HandleWelfareProgram` | 启用特性时每周一检查 `food_stamp`，包括第 15、22 天。原版按财富决定是否发放及面值。收到时不把面值计入现金，本条只处理领券。 |
+| [暗恋者](https://probablystolen.wiki.gg/wiki/Starting_perks) | `StartingPerkContent.HandleSecretAdmirerOnOpenShutter` | 仅在启用特性时检查原版随机赠品，如食品、日用品、矿石或破旧磁带。零价重要便条按备忘排除。 |
+| 刮奖纪念币 | `LotteryHelper.CheckGamblersCoinReward` | 开始刮奖的累计次数达到 10，且本次发放标记由假变真，才检查 `gamblers_coin`。标记已变但未放下时不记。 |
+| [Dr. Jackson 教学](https://probablystolen.wiki.gg/wiki/Dr._Jackson) | `<CreateInventorIntro>b__42_5` | 教学第 6 天接受提议后，检查附带 50 单位电量的 `energy_credit`。原版判断已拥有熔炉时，还会尝试放下 `ingot_book` 和两份 `flux_agent`。电量按读数单列。 |
+| 退休拾荒者 | `<CreateRetiredJunkerIntro>b__39_0` | 人脉升级只安排来访。实际见面交付时检查 `module_extractor` 和 `welder`。 |
+| 周期委托首赠 | `<CreateCartelIntro>b__1_0` | 开场交付三至六份 `dream_cap` 和一份 `common_chemical`。后续按周领取的津贴及物资由[周期性委托](story-hooks.md)另记。 |
+| [上层居民慈善捐赠](https://probablystolen.wiki.gg/wiki/Upper_Level_Charity) | `<CreateUpperLevelCharity>b__93_0` | 原版按市场情况选择物资，柜台仍空时另有补充。只登记本次收到的指定物品和可读储能。 |
+| Cheng 交付分支 | `<WildGrandpaCheng>b__95_0` | 仅在此对话动作执行时检查 `scav_token`。本构建未查到直接安排该来访的原版调用，能否自然触发仍待确认。 |
+
+这些赠品要求游戏现金和账面现金均不变。内层已登记相同数量时跳过外层，数量冲突或意外收付款时记待核。[新增回放](../Tests/Adapters/ExtraStoryGifts.cs)用合成库存核对上述条件、部分交付、合堆、重复通知、账套切换及日结重载，未在游戏中执行原版对话或随机抽取。
+
 ## Lou 的清晨答谢
 
 [Lou 的剧情说明](https://probablystolen.wiki.gg/wiki/Lou)列出一份破旧的储物舱扩容套件。它与[托管箱、交接箱及自选奖励](story-hooks.md#lun-突查与-lou-的实物交接)分别核对。正常排期下，交接箱或索取结算后通常等两个营业日，另一条成功分支等一天。实际交付发生在早晨开门的 `StoreShutterButton.OnShutterDoorOpenMorning` 内，先处理股东分红，再调用 `LouOperativeHelper.OnMorning`。
@@ -32,6 +52,8 @@
 实机复测可在开门前保留一件有购价的套件。开门后核对新增套件的数量、零取得成本及现金不变。另在无法放置时复测，确认没有多报库存。已有套件若有独立编号，应保留其原有成本。
 
 ## Li Bei Wen 的最终回访
+
+`wanted6_supply` 在 `OnItemSold` 前已去掉物品上的交付标记。以顾客的 `bribeDonation`、实收为零和指定的 `common_chemical` 或 `restricted_chemical` 共同确认自愿援助。比照 Eleanor 食品援助，以账面净额记业主提款，编号件和同池物品分别去重。收费交易、其他顾客或其他品类沿用原有销售规则。这一分类属于会计假设。
 
 [Li Bei Wen 的首访](https://probablystolen.wiki.gg/wiki/Li_Bei_Wen)会摆出八件 `pink_alt_injector` 供选购。仅摆上柜台时仍属顾客，成交按实付入账。未举报时，原版安排三天后的物资请求。未交物资时可在七天后重访。交付后，[最终回访时间](https://probablystolen.wiki.gg/wiki/Li_Bei_Wen/Guide)取决于这次交货数量，最早也要两天。排期、交货和对话选项均不提前确认赠品。
 

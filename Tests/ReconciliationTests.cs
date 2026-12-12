@@ -83,6 +83,26 @@ namespace ProbablyAccountant
                 Navigation.End(8,7,10,3)==10 && Navigation.End(8,7,11,0)==11, "three days one week apart");
             Check(Navigation.End(1,28,33,0)==28 && Navigation.Adjacent(29,28,-1,8,33,5)<0 &&
                 Navigation.Adjacent(29,28,-1,8,33,0)==1, "month respecting available matched days");
+            var periods=new Book("comparison",2);
+            periods.Opening(A.Cash,100);
+            for(int day=2;day<=16;day++)
+            {
+                if(day==9) periods.Post("only.sale",A.Cash,A.Sales,50,Flow.Operating);
+                if(day==16) periods.Issue("bad.input","item/1");
+                periods.Close(day,periods.Cash);
+            }
+            Report Range(int start,int end)=>new Report(periods,start,end);
+            Check(Navigation.Compare(Range(8,9),Range(1,2))==Comparison.Incomplete &&
+                Navigation.Compare(Range(1,2),Range(8,9))==Comparison.Incomplete,
+                "no delta across partial installation week on either side");
+            Check(Navigation.Compare(Range(15,15),Range(8,9))==Comparison.Unequal &&
+                Navigation.Compare(Range(8,9),Range(2,3))==Comparison.Ready &&
+                Navigation.Compare(Range(16,16),Range(15,15))==Comparison.Unverified &&
+                Navigation.Compare(Range(8,9),null)==Comparison.Absent &&
+                Navigation.Compare(Range(8,9),Range(1,0))==Comparison.Absent,
+                "deltas require matched confirmed days, including zero sales days");
+            Check(Navigation.Compare(new Report(b,7,7),new Report(b,2,2))==Comparison.Incomplete,
+                "an opening after an observation gap never stands in for a full day");
         }
     }
 }

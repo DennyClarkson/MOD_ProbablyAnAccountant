@@ -91,7 +91,9 @@ namespace ProbablyAccountant
             v=new View { Page=page,From=v.From,To=v.To,Span=v.Span,Full=v.Full };
             if(Live(page) && !Live(previous.Page))
             {
-                v.From=v.To=Book.Day; v.Span=1;
+                int day=previous.Page=="voucher" && previous.Selected>=0 && previous.Selected<Book.Journal.Count?
+                    Book.Journal[previous.Selected].Day:Book.Day;
+                v.From=v.To=day; v.Span=1;
             }
             else if(Live(page))
             {
@@ -229,7 +231,7 @@ namespace ProbablyAccountant
             End();
             Paper.Apply(ui.Handle,daily);
             ui.Show();
-            if(pos.HasValue) ui.Handle.SetPosition(pos.Value);
+            Paper.Fit(ui.Handle,Main.LargePrint,pos);
             if(scroll)
             {
                 CustomUIBuilder.RebuildLayout(ui.Handle.ContentRoot);
@@ -304,6 +306,15 @@ namespace ProbablyAccountant
                 case "story.mentor.grant": return T("txnMentor");
                 case "story.shareholder.grant": return T("txnDividend");
                 case "story.supplier.grant": return T("txnSupplier");
+                case "story.tutorial.mismatch":
+                case "story.welfare.mismatch":
+                case "story.admirer.mismatch":
+                case "story.lottery.mismatch":
+                case "story.inventor.mismatch":
+                case "story.junker.mismatch":
+                case "story.cartel.intro.mismatch":
+                case "story.cheng.mismatch":
+                case "story.charity.mismatch":
                 case "story.lou.custody.mismatch":
                 case "story.lou.custody.return.mismatch":
                 case "story.lun.seizure.mismatch":
@@ -335,6 +346,21 @@ namespace ProbablyAccountant
                 case "story.lou.goods": return T("txnLouGoods");
                 case "story.lou.thanks.grant": return T("txnLouThanks");
                 case "story.li.finale.grant": return T("txnLiThanks");
+                case "harvest.start": return T("txnGrow");
+                case "harvest.finish": return T("txnHarvest");
+                case "harvest.clear": return T("txnGrowLoss");
+                case "harvest.pending":
+                case "harvest.review": return T("txnGrowCheck");
+                case "story.li.supply": return T("txnLiAid");
+                case "story.tutorial.grant": return T("txnTutorial");
+                case "story.welfare.grant": return T("txnWelfare");
+                case "story.admirer.grant": return T("txnAdmirer");
+                case "story.lottery.grant": return T("txnLottery");
+                case "story.inventor.grant": return T("txnInventor");
+                case "story.junker.grant": return T("txnJunker");
+                case "story.cartel.intro.grant": return T("txnCartelKit");
+                case "story.cheng.grant": return T("txnCheng");
+                case "story.charity.grant": return T("txnCharity");
                 case "power.batch": return T("txnBatchPower");
                 case "barter.reward": return T("txnRewardChoice");
                 case "story.eleanor.food": return T("txnMeals");
@@ -426,6 +452,7 @@ namespace ProbablyAccountant
             string basis=EstimateBasis(e);
             if(basis!=null) Text(basis,895);
             if(e.Kind==Kind.Gift && e.Lines.Count==0) Text(T("giftNote"),895,true);
+            if(e.Kind==Kind.Sell && !e.Lines.Any(l=>l.Debit==A.Cash)) Text(T("noProceeds"),895,true);
             if(e.Kind==Kind.Gap) Text(T("gapNote"),895);
             if(e.Id.StartsWith("stock.correction/",StringComparison.Ordinal))
             {

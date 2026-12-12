@@ -20,7 +20,7 @@ namespace ProbablyAccountant
             internal readonly HashSet<GameItem> Seen = new HashSet<GameItem>();
         }
         static WholesaleReceipt wholesale;
-        internal static void Reset() { wholesale = null; ResetPower(); }
+        internal static void Reset() { wholesale = null; ResetPower(); ResetGrowing(); }
 
         internal static void Observe(string source, Action<Book> record)
         {
@@ -289,6 +289,7 @@ namespace ProbablyAccountant
             var debt = store.isPayingMortgage ? Principal(store, store.mortgageWeekLeft) : 0;
             if (debt != -b.Balance(A.Debt)) b.Issue(b.Id("mortgage.balance"));
             var groups = Stock().GroupBy(Key).ToDictionary(g => g.Key, g => g.ToList());
+            ReviewGrowing(b, groups.Values.SelectMany(items => items));
             var counts = new Dictionary<string,decimal>();
             b.Nrv.Clear();
             foreach (var pair in groups)
@@ -435,6 +436,7 @@ namespace ProbablyAccountant
                 AfterPower(__0, __state);
                 if (!__result || !__state.Applied || __state.Slot != __0.parentInventory) return;
                 var night = paidPower != null && __state.Owner.Journal.Count == __state.Position ? NightDraw(__0, __1) : null;
+                GrowingPower(__0, __state.Position, beforeMeter, night);
                 MoreProduction.FurnacePowered(__0, __state.Position, beforeMeter, night);
             }
         }
@@ -539,38 +541,83 @@ namespace ProbablyAccountant
         [HarmonyPatch(typeof(PlayerStore), nameof(PlayerStore.AcceptBarter))]
         static class Barter
         {
+            [ThreadStatic] static Exchange current;
             sealed class Exchange
             {
                 internal Book Owner;
                 internal StoreClient Client;
                 internal bool Free;
-                internal int Before;
-                internal List<GameItem> Items;
+                internal int Before, Position;
+                internal Dictionary<GameItem, Part[]> Items;
+                internal readonly List<Merge> Merges = new List<Merge>();
             }
 
-            static void Prefix(out Exchange __state) => __state = Capture("barter.start", () =>
+            internal static List<Merge> For(GameItem source) =>
+                source != null && current != null && current.Owner == Main.Current
+                && !current.Items.ContainsKey(source) ? current.Merges : null;
+
+            static void Prefix(out Exchange __state) => __state = current = Capture("barter.start", () =>
             {
                 var client = PlayerStore.Instance.currentClientInstance?.GetClientBlueprint();
                 if (client == null || client.isBusinessComplete) return null;
                 return new Exchange {
                     Owner = Main.Current, Client = client, Free = client.barterOffer?.isFreeReward == true,
-                    Before = Cash, Items = Stock()
+                    Before = Cash, Position = Main.Current.Journal.Count,
+                    Items = Stock().ToDictionary(i => i, i => Components(i).ToArray())
                 };
             });
+            static void Finalizer(Exchange __state)
+            {
+                if (current == __state) current = null;
+            }
             static void Postfix(Exchange __state) => Observe("barter", b =>
             {
-                if (__state == null || __state.Owner != b || !__state.Client.isBusinessComplete) return;
-                var after = Stock();
-                var given = __state.Items.Except(after).SelectMany(Components).ToArray();
-                var received = after.Except(__state.Items).SelectMany(Components).ToArray();
+                if (__state == null || __state.Owner != b || current != __state) return;
+                current = null;
+                if (!__state.Client.isBusinessComplete) return;
+                var after = new HashSet<GameItem>(Stock());
+                var merges = __state.Merges;
+                if (__state.Position != b.Journal.Count || !Merge.Valid(merges)
+                    || merges.Any(m => !after.Contains(m.Target)))
+                {
+                    b.Issue(b.Id("barter.partial"));
+                    return;
+                }
+                var given = __state.Items.Where(p => !after.Contains(p.Key)).SelectMany(p => p.Value).ToList();
+                // Use incoming BASE for merged units. A different price on
+                // the existing stack must not reweight a multi-item exchange.
+                var received = merges.Select(m => m.Part).ToList();
+                foreach (var item in after)
+                {
+                    bool existed = __state.Items.TryGetValue(item, out var previous);
+                    if (existed && !Stackable(item)) continue;
+                    decimal merged = merges.Where(m => m.Target == item).Sum(m => m.Part.Qty);
+                    if (!existed && merged == 0)
+                    {
+                        received.AddRange(Components(item));
+                        continue;
+                    }
+                    decimal delta = Quantity(item) - merged - (existed ? previous[0].Qty : 0);
+                    if (delta == 0) continue;
+                    if (!Stackable(item) || Charge(item) != 0 || item.IsTag(MaterialCompactorHelper.COMPACTED_TAG)
+                        || existed && (previous.Length != 1 || previous[0].Key != Key(item))
+                        || !existed && delta < 0)
+                    {
+                        b.Issue(b.Id("barter.partial"));
+                        return;
+                    }
+                    var part = Describe(item);
+                    part.Qty = Math.Abs(delta);
+                    (delta > 0 ? received : given).Add(part);
+                }
                 // Eleanor, Lou and Serpico use the barter screen to let the player
                 // choose a free reward. Browsing an offer never transfers ownership.
-                if (__state.Free && given.Length == 0 && received.Length > 0 && Cash == __state.Before)
+                if (__state.Free && given.Count == 0 && received.Count > 0 && Cash == __state.Before)
                 {
                     foreach (var part in received) b.Gift(b.Id("barter.reward"), part);
                     return;
                 }
-                if (__state.Free || given.Length == 0 || received.Length == 0 || Cash != __state.Before)
+                if (__state.Free || given.Count == 0 || received.Count == 0 || Cash != __state.Before)
                 {
                     b.Issue(b.Id("barter.partial"));
                     return;
@@ -578,8 +625,8 @@ namespace ProbablyAccountant
                 // Carrying-value exchange, no cash legs. The temporary clearing
                 // lot is opened and fully consumed in this same callback.
                 string job = b.Id("exchange");
-                b.Start(b.Id("barter.out"), job, given);
-                b.Finish(b.Id("barter.in"), job, received);
+                b.Start(b.Id("barter.out"), job, given.ToArray());
+                b.Finish(b.Id("barter.in"), job, received.ToArray());
             });
         }
 
@@ -675,7 +722,7 @@ namespace ProbablyAccountant
             {
                 // SellItem passes the budget-capped receipt before releasing the
                 // item. Some story payments deliver stock without a cash sale.
-                if (Story.TryLouHandOver(b, __0, __1, __3)) return;
+                if (Story.TryHandOver(b, __0, __1, __3)) return;
                 if (__3?.identifier == "eleanor4" && __1 == 0)
                 {
                     if (__0 == null || !GeneralHelper.IsItemEffectivelyOwned(__0)) return;

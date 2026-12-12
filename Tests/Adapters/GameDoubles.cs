@@ -229,8 +229,10 @@ namespace ProbablyAccountant
     class MaterialCompactorHelper
     {
         internal const string COMPACTED_TAG = "pack";
-        internal string materialId => null;
-        internal static MaterialCompactorHelper KindOfCompacted(GameItem item) => null;
+        internal string materialId { get; private set; }
+        internal static MaterialCompactorHelper KindOfCompacted(GameItem item) =>
+            item?.identifier == "wood_pack" && item.IsTag(COMPACTED_TAG)
+                ? new MaterialCompactorHelper { materialId = "wood" } : null;
         internal static int GetCount(GameItem item) => Math.Max(1, item.tags.TryGetValue("packed", out int n) ? n : item.unitCount);
         internal static GameInventory GetGrid(GameItem item) => item.children;
         public void AddLooseTo() { }
@@ -259,7 +261,7 @@ namespace ProbablyAccountant
         public void HandleNightEating() { }
         internal static int GetNightEatingKcal(GameItem item) => 0;
     }
-    static class StartingPerk { internal static bool IsNightEating() => false; }
+    static partial class StartingPerk { internal static bool IsNightEating() => false; }
     class MachinePrinter { public void StampPrintMaterials() { } public void FinishPrinting() { } public void CancelPrinting() { } }
     class CraftingRecipe { public void Craft() { } public void TryCraftInside() { } }
     partial class NegociationUIManager { public void OnWholesaleClick() { } }
@@ -268,13 +270,37 @@ namespace ProbablyAccountant
     partial class HusbandryHelper { public void CreateButcherCuts() { } public void OnButcher() { } }
     class MachineAutoButcher { }
     class AquacultureHelper { public void CreateFilletPieces() { } public void OnFillet() { } }
-    class HydroponicHelper { public void ContinueGrowing() { } }
+    partial class GameItem
+    {
+        internal GameSlotInventory seedSlot, waterSlot;
+        internal GameGridInventory outputSlot;
+    }
+    class MachineHydroponic
+    {
+        internal static GameSlotInventory GetInputSlot(GameItem machine) => machine.seedSlot;
+        internal static GameItem GetWaterSlotItem(GameItem machine) => machine.waterSlot?.childItem;
+        internal static GameGridInventory GetOutputSlot(GameItem machine) => machine.outputSlot;
+        public void HandleWaterConsumption() { }
+    }
+    class HydroponicHelper
+    {
+        internal const string GROWING_PROGRESS_INT = "growing", ASSOCIATED_HYDROPONIC_ID = "host";
+        internal static bool IsGrowingSeed(GameItem item) => item.IsTag(GROWING_PROGRESS_INT);
+        public void ContinueGrowing() { }
+        public void StartNextFruitingCycle() { }
+        public void RemovePlantFromHydroponic() { }
+    }
     class PlantHarvest { }
-    class PlantHarvestContext { public GameItem seed { get; set; } }
+    class PlantHarvestContext
+    {
+        public GameItem seed, hydroponic;
+        public GameGridInventory output;
+    }
     class DeconstructorHelper { public void RunNight() { } }
     class RuinedMachineHelper { public void StripNextPart() { } }
     class MachineHelper
     {
+        public void TryDrawCyclePower() { }
         public void OnMachineActioned() { }
         internal static GameSlotInventory GetBatterySlot(GameItem item) => item.batterySlot;
     }

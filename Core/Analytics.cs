@@ -14,7 +14,7 @@ namespace ProbablyAccountant
     // while cash and debt are measured at the supplied, possibly mid-week cutoff.
     internal sealed class Dcf
     {
-        internal const int CurrentModel = 3;
+        internal const int CurrentModel = 4;
         public string Reason = "";
         public decimal? Equity;
         public int From, To;
@@ -43,6 +43,28 @@ namespace ProbablyAccountant
 
         static decimal Weekly(decimal monthlyRate) =>
             (decimal)(Math.Pow(1 + (double)monthlyRate, (double)Period.Week / Period.Month) - 1);
+
+        // Actual cash flow includes every refund. In the forecast a refund
+        // can cancel only its own purchase, anywhere in the complete sample.
+        static decimal OutsidePurchaseRefunds(Book book, int from, int to)
+        {
+            var purchases = new HashSet<(string Source, A Account, decimal Amount)>();
+            decimal refunds = 0;
+            foreach (var e in book.Entries(from, to))
+            {
+                if (e.Kind != Kind.Post && e.Kind != Kind.Reversal) continue;
+                foreach (var l in e.Lines)
+                {
+                    if (l.Flow != Flow.Investing) continue;
+                    if (e.Kind == Kind.Post && l.Credit == A.Cash && (l.Debit == A.Shop || l.Debit == A.Equipment))
+                        purchases.Add((e.Id, l.Debit, l.Amount));
+                    if (e.Kind == Kind.Reversal && l.Debit == A.Cash && (l.Credit == A.Shop || l.Credit == A.Equipment)
+                        && !purchases.Remove((e.Item, l.Credit, l.Amount)))
+                        refunds += l.Amount;
+                }
+            }
+            return refunds;
+        }
 
         void Calculate(Book book, int cutoff, decimal monthlyRate, int model)
         {
@@ -83,6 +105,7 @@ namespace ProbablyAccountant
             // Only paid capex. Never manufacture a replacement schedule or
             // extrapolate temporary liquidations into perpetual inflows.
             decimal capex = weeks.Sum(w => w.Capex);
+            if (model >= 4) capex += OutsidePurchaseRefunds(book, From, To);
             decimal investment = (capex + Math.Max(0, weeks.Sum(w => w.WorkingChange))
                 - weeks.Sum(w => w.NonCash)) / sales;
             if (margin <= investment) { Reason = "dcfUnstable"; return; }

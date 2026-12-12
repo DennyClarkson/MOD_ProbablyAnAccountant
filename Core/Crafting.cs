@@ -43,11 +43,11 @@ namespace ProbablyAccountant
                 Math.Min(amount, Round(amount * share.Used / share.Available));
             decimal cost = Share(lot.Cost);
             decimal reserve = Math.Max(cost - lot.Net, Math.Min(cost, Share(lot.Reserve)));
+            d.E.Estimated |= lot.EstimatedBasis(reserve);
             lot.Qty -= share.Exhausted;
             lot.Cost -= cost;
             lot.Reserve -= reserve;
             d.E.Missing |= lot.Missing;
-            d.E.Estimated |= lot.Estimated;
             d.Pair(A.Wip, p.Account, cost - reserve, Flow.None, p.Key);
             return cost - reserve;
         }

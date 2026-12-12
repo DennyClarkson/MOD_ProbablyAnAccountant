@@ -49,7 +49,7 @@ namespace ProbablyAccountant
             {
                 if (string.IsNullOrWhiteSpace(p.Key) || p.Qty<=0) throw new ArgumentException("Bad unit");
             }
-            public Lot Add(Part p,decimal cost,decimal reserve=0)
+            public Lot Add(Part p,decimal cost,decimal reserve=0,bool? basisEstimated=null)
             {
                 Check(p);
                 var lot=Get(p.Key);
@@ -57,7 +57,7 @@ namespace ProbablyAccountant
                     changed[p.Key]=lot=new Lot{Type=p.Type??"",Account=p.Account};
                 if(lot.Account!=p.Account || cost<reserve || reserve<0) throw new ArgumentException("Lot conflict");
                 lot.Qty+=p.Qty; lot.Cost+=cost; lot.Reserve+=reserve;
-                lot.Estimated|=E.Estimated; lot.Missing|=E.Missing;
+                lot.Estimated|=basisEstimated??E.Estimated; lot.Missing|=E.Missing;
                 return lot;
             }
             public decimal Take(Part p,A dest,out decimal allowance)
@@ -72,8 +72,8 @@ namespace ProbablyAccountant
                 // Bound both amounts so the remaining net cost is nonnegative.
                 allowance=n==lot.Qty?lot.Reserve:Math.Max(cost-lot.Net,
                     Math.Min(Math.Min(lot.Reserve,cost),Round(lot.Reserve*n/lot.Qty)));
+                E.Missing|=lot.Missing; E.Estimated|=lot.EstimatedBasis(allowance);
                 lot.Qty-=n; lot.Cost-=cost; lot.Reserve-=allowance;
-                E.Missing|=lot.Missing; E.Estimated|=lot.Estimated;
                 if (lot.Account==A.Equipment)
                     Pair(A.Accum,A.Equipment,allowance,Flow.None,p.Key);
                 Pair(dest,lot.Account,cost-allowance,Flow.None,p.Key);
@@ -255,7 +255,9 @@ namespace ProbablyAccountant
                 // Physical splits carry the original cost ceiling. Consumption into
                 // production or an asset starts the new basis at net carrying value.
                 if(source?.Account!=to.Account || to.Account==A.Equipment) reserve=0;
-                d.Add(to,net+reserve,reserve);
+                // A same-account split carries the allowance separately. If
+                // it reverses, the transferred original cost is still exact.
+                d.Add(to,net+reserve,reserve,reserve>0?source.Estimated:(bool?)null);
             });
         }
         public void Post(string id,A debit,A credit,decimal amount,Flow flow=Flow.None,string item="") =>
@@ -318,7 +320,7 @@ namespace ProbablyAccountant
             Record("seal/"+day,Kind.Seal,"",d=>{
                 d.E.Impairment=Impairment; d.E.Rate=Rate; d.E.Model=Dcf.CurrentModel;
                 d.E.Missing=Lots.Values.Any(l=>l.Missing) || Balance(A.Suspense)!=0;
-                d.E.Estimated=Lots.Values.Any(l=>l.Estimated);
+                d.E.Estimated=Lots.Values.Any(l=>l.HasEstimatedCost);
             });
             Day++;
             Nrv.Clear(); MachineJob.Clear();

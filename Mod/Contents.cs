@@ -55,10 +55,12 @@ namespace ProbablyAccountant
         {
             bool period=v.Page!="history" && v.Page!="lots" && v.Page!="voucher" && v.Page!="notes";
             Row();
-            Text(T(v.Page),413,true);
+            Compact(T(v.Page),308,true);
             var heading=ui.Last.text;
-            heading.fontSize=27;
+            heading.fontSizeMax=heading.fontSize=27;
             heading.fontStyle=FontStyles.Bold;
+            Button(T(Main.LargePrint?"zoomOut":"zoomIn"),()=>{Remember();Main.TogglePrint();Render();},99);
+            ui.WithTooltip(T("zoomTip"));
             Button("‹ "+T("back"),()=>{v=Back.Pop();Render();},100,enabled:Back.Count!=0);
             Button(T("bookmark"),()=>{Remember();mark=v.Copy();notice=T("savedMark",T(v.Page));Render();},121);
             Button(T("recall"),()=>{Push();v=mark.Copy();Render();},114,enabled:mark!=null);
@@ -116,7 +118,13 @@ namespace ProbablyAccountant
                 if(v.Page!="review") AuditLink(r,v.Span,250);
                 Text(PeriodCaption(r,v.Span),v.Page=="review"?880:310,true);
                 if(prior!=null && v.Page!="charts" && v.Page!="valuation" && v.Page!="review")
-                    Text(T("prior")+"  "+Range(prior.From,prior.To)+(prior.Gap?" · "+T("coverageGap"):""),344);
+                {
+                    string status=prior.Gap?T("coverageGap"):!prior.Verified || prior.BridgeCheck!=0?
+                        T("missingShort"):prior.Estimated?T("estShort"):"";
+                    string label=T("prior")+"  "+Range(prior.From,prior.To)+(status==""?"":" · "+status);
+                    Button(label,()=>ReviewSpan(prior.From,prior.To,v.Span),344,height:33);
+                    ui.WithTooltip(T("openPrior"));
+                }
                 End();
             }
             if((r.Gap && r.Expected>0) || v.From<Book.First)

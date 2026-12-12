@@ -99,6 +99,58 @@ namespace ProbablyAccountant
             }
         }
 
+        static void LoanHistory()
+        {
+            var b = new Book("principal", 1);
+            b.Opening(A.Cash, 500);
+            b.Opening(A.Receivable, 30);
+            for (int day = 1; day <= 14; day++)
+            {
+                b.Post(b.Id("vending.sale"), A.Receivable, A.Sales, 2);
+                b.Post(b.Id("sale"), A.Cash, A.Sales, 10, Flow.Operating);
+                b.Close(day, b.Cash);
+            }
+            Check(b.GeorgioPrincipal(14, true) == 0 && b.Balance(A.Receivable) == 58,
+                "modern till imports and unpaid vending sales cannot settle a loan");
+            var before = b.LastClose(14).Seal.Valuation;
+            b.AdvanceGeorgioLoan(40, 40);
+            b.AdvanceGeorgioLoan(40, 40);
+            b.CollectGeorgioLoan(12, 40, 12);
+            b.AdvanceGeorgioLoan(15, 55);
+            b.Close(15, b.Cash);
+            var fork = RoundTrip(b);
+            fork.RestoreIndex();
+            fork.CollectGeorgioLoan(12, 55, 12);
+            Check(fork.GeorgioPrincipal(15) == 43 && fork.GeorgioPrincipal(14) == 0 &&
+                before.HasValue && Dcf.AtClose(fork, fork.LastClose(15).Seal)?.Equity == before,
+                "duplicate notifications and repeated index rebuilds preserve the historical valuation");
+            b.CollectGeorgioLoan(50, 55, 62);
+            b.CollectGeorgioLoan(50, 55, 62);
+            fork.CollectGeorgioLoan(5, 55, 17);
+            Check(b.GeorgioPrincipal(16) == 0 && b.Balance(A.Other) == -7 && b.Balance(A.Receivable) == 58 &&
+                fork.GeorgioPrincipal(16) == 38, "excess repayment is income only on the paid-off branch");
+            fork.ResumeAfterGap(20);
+            fork.Opening(A.Receivable, 8);
+            fork.OpenGeorgioLoan(11);
+            fork = RoundTrip(fork);
+            Check(fork.GeorgioPrincipal(20, true) == 11 && fork.GeorgioPrincipal(16) == 38 &&
+                fork.GeorgioPrincipal(15) == 43 && RoundTrip(b).GeorgioPrincipal(20) == 0,
+                "gap resets principal without crossing branches or changing the open tail");
+
+            var legacy = new Book("unmarked", 1);
+            legacy.Opening(A.Receivable, 20);
+            legacy.Close(1, 0);
+            legacy.LastClose(1).Seal.Model = 2;
+            legacy = RoundTrip(legacy);
+            legacy.CollectGeorgioLoan(5, 20, 5);
+            legacy.Post("Georgio.loan#5", A.Receivable, A.Cash, 9, Flow.Investing);
+            legacy.Post("Georgio.principal#6", A.Cash, A.Receivable, 2, Flow.Investing);
+            legacy = RoundTrip(legacy);
+            Check(legacy.GeorgioPrincipal(1) == 0 && legacy.GeorgioPrincipal(1, true) == 20 &&
+                legacy.GeorgioPrincipal(2) == 7 && legacy.GeorgioPrincipal(2, true) == 22 &&
+                legacy.Balance(A.Suspense) == 0, "old opening settles a payment without reducing a later advance");
+        }
+
         static void Upgrades()
         {
             var b = new Book("upgrade", 1) { AssetLife = 2 };
@@ -166,12 +218,13 @@ namespace ProbablyAccountant
             b.Close(2, 0);
             Row(b, new TAccount(b, A.Depreciation, 1, 1).Left.Single(), 2, "dep/1/press", 1, A.Accum, 20);
             Totals(new TAccount(b, A.Accum, 2, 2), -20, 0, 0, -20, "keep old reserve without new charges");
-            Check(b.Lots["press"].Net == 180 && new Report(b, 2, 2).Profit == 0 &&
+            Check(b.Lots["press"].Net == 180 && !b.Lots["press"].HasEstimatedCost &&
+                !b.LastClose(2).Seal.Estimated && new Report(b, 2, 2).Profit == 0 &&
                 b.Journal.Count(e => e.Kind == Kind.Depreciation) == 1, "legacy history preserved");
             b.Sell("sale", 190, new Part("press", "machine", 1, 1, A.Equipment));
             b.Close(3, 190);
             var disposal = new Report(RoundTrip(b), 3, 3);
-            Check(disposal.Verified && disposal.Profit == 10 && disposal.Investing == 190 &&
+            Check(disposal.Verified && !disposal.Estimated && disposal.Profit == 10 && disposal.Investing == 190 &&
                 disposal.End[A.Equipment] == 0 && disposal.End[A.Accum] == 0 && disposal.Depreciation == 0,
                 "legacy sale clears only the historical reserve and releases net cost");
         }
@@ -213,6 +266,7 @@ namespace ProbablyAccountant
         public static void Run()
         {
             Dates();
+            LoanHistory();
             Upgrades();
             LegacyEquipment();
             Portions();

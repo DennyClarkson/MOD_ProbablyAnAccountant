@@ -125,35 +125,25 @@ namespace ProbablyAccountant
             static void Finalizer(Yield __state) => End(__state);
         }
 
-        // FinishGrowing can run for a perennial. Only its caller removes an
-        // exhausted plant. Deliver observes the actual seed copies after traits.
-        [HarmonyPatch(typeof(HydroponicHelper), nameof(HydroponicHelper.ContinueGrowing))]
-        static class Grow
+        internal static Entry MeteredPower(Book b, GameItem battery, int position, int beforeMeter)
         {
-            // Most growth ticks deliver nothing. Defer all inventory reads
-            // and valuation until a harvest actually emits its first item.
-            static void Prefix(GameItem __0, out Yield __state)
+            // The meter runs inside this specific draw. Free supply, an
+            // unrelated posting, or several postings cannot identify a cost.
+            Entry power = null;
+            if (position >= 0 && b.Journal.Count == position + 1)
             {
-                __state = null;
-                if (active == null && Main.Current != null && __0 != null)
-                    active = __state = new Yield { Input = __0, Source = "harvest" };
+                var entry = b.Journal[position];
+                // Supply settles inside DrawPowerSource. A stored-energy
+                // draw is booked only by the subsequent meter read.
+                bool converter = CurrentConverterHelper.IsCurrentConverter(battery);
+                if (converter && beforeMeter == position + 1 && entry.Kind == Kind.Power
+                        && entry.Id.StartsWith("converter#", StringComparison.Ordinal)
+                    || !converter && beforeMeter == position && entry.Kind == Kind.Use
+                        && entry.Id.StartsWith("power.draw#", StringComparison.Ordinal)
+                        && entry.Lines.All(line => line.Item == "power/" + Economy.Key(battery)))
+                    power = entry;
             }
-            static void Postfix(Yield __state) => Commit(__state);
-            static void Finalizer(Yield __state) => End(__state);
-        }
-
-        [HarmonyPatch(typeof(PlantHarvest), "Deliver")]
-        static class Deliver
-        {
-            static void Prefix(PlantHarvestContext __0, GameItem __1)
-            {
-                var s = active;
-                if (s == null || s.Input != __0?.seed) return;
-                if (s.Items.Count == 0)
-                    s.Part = Economy.Capture("harvest.input", () => Owned(s.Input) &&
-                        s.Input.FindAllChildItems().Count == 0 ? Economy.Describe(s.Input) : null);
-                s.Items.Add(__1);
-            }
+            return power;
         }
 
         // Successful power draw and OnMachineActioned bracket one furnace
@@ -178,22 +168,7 @@ namespace ProbablyAccountant
                 if (machine?.identifier != "furnace") return;
                 melts.Remove(machine);
                 if (!Owned(machine)) return;
-                // The meter runs inside this specific draw. Free supply, an
-                // unrelated posting, or several postings cannot identify a cost.
-                Entry power = null;
-                if (position >= 0 && b.Journal.Count == position + 1)
-                {
-                    var entry = b.Journal[position];
-                    // Supply settles inside DrawPowerSource. A stored-energy
-                    // draw is booked only by the subsequent meter read.
-                    bool converter = CurrentConverterHelper.IsCurrentConverter(battery);
-                    if (converter && beforeMeter == position + 1 && entry.Kind == Kind.Power
-                            && entry.Id.StartsWith("converter#", StringComparison.Ordinal)
-                        || !converter && beforeMeter == position && entry.Kind == Kind.Use
-                            && entry.Id.StartsWith("power.draw#", StringComparison.Ordinal)
-                            && entry.Lines.All(line => line.Item == "power/" + Economy.Key(battery)))
-                        power = entry;
-                }
+                var power = MeteredPower(b, battery, position, beforeMeter);
                 melts.Add(machine, new Melt { Frame = UnityEngine.Time.frameCount,
                     Power = power, Night = night,
                     Before = machine.FindAllChildItems().Distinct().ToDictionary(x => x, Economy.Describe) });
@@ -294,18 +269,32 @@ namespace ProbablyAccountant
             static void Postfix(Transfer __state) => Move(__state);
         }
 
+        static Transfer IntoTool(GameItem tool, GameItem input) =>
+            Economy.Capture("material.absorb", () =>
+            {
+                if (tool == null || input == null) return null;
+                var grid = MaterialCompactorHelper.GetGrid(tool);
+                if (grid == null) return null;
+                string id = input.identifier;
+                return Prepare(input, () => grid.childItems.Where(x =>
+                    MaterialCompactorHelper.KindOfCompacted(x)?.materialId == id));
+            });
+
+        // Targeting a loose unit destroys it and calls TryPackUnit directly.
+        // Failed insertion restores loose stock and has no matching pack gain.
+        [HarmonyPatch(typeof(MaterialCompactorHelper), "OnToolTarget")]
+        static class ToolPack
+        {
+            static void Prefix(GameItem __0, GameItem __1, out Transfer __state) =>
+                __state = IntoTool(__0, __1);
+            static void Postfix(Transfer __state) => Move(__state);
+        }
+
         [HarmonyPatch(typeof(MaterialCompactorHelper), nameof(MaterialCompactorHelper.TryAbsorb))]
         static class Absorb
         {
             static void Prefix(GameItem __0, GameItem __1, out Transfer __state) =>
-                __state = Economy.Capture("material.absorb", () =>
-                {
-                    var grid = MaterialCompactorHelper.GetGrid(__0);
-                    if (grid == null || __1 == null) return null;
-                    string id = __1.identifier;
-                    return Prepare(__1, () => grid.childItems.Where(x =>
-                        MaterialCompactorHelper.KindOfCompacted(x)?.materialId == id));
-                });
+                __state = IntoTool(__0, __1);
             static void Postfix(bool __result, Transfer __state) { if (__result) Move(__state); }
         }
 

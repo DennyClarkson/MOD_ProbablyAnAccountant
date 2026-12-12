@@ -12,6 +12,7 @@ namespace ProbablyAccountant
             if (e.Kind==Kind.Rent || e.Id.StartsWith("opening.rent#",StringComparison.Ordinal)) return T("basisRent");
             if (e.Id.StartsWith("power.batch/service/",StringComparison.Ordinal)) return T("basisPower");
             if (e.Id.StartsWith("personal.drink#",StringComparison.Ordinal)) return T("basisBottle");
+            if (e.Id.StartsWith("harvest.start#",StringComparison.Ordinal)) return T("basisGrow");
             switch (e.Kind)
             {
                 case Kind.Opening: return T("basisOpen");
@@ -60,8 +61,9 @@ namespace ProbablyAccountant
                 Button(VoucherId(n),Open,110);
                 Compact(T("day",source.Day),96);
                 Link(Summary(source),Open,226);
-                Compact(ItemNames.Short(ItemNames.Details(source.Item),32),312);
-                ui.WithTooltip(ItemNames.Details(source.Item).Replace("<","(").Replace(">",")"));
+                var names=ItemNames.Details(source.Item);
+                Compact(ItemNames.Brief(names,37),312);
+                ui.WithTooltip(names.Replace("<","(").Replace(">",")"));
                 Compact(source.Missing?T("missingShort"):source.Estimated?T("estShort"):
                     source.Kind==Kind.Gift?T("freeShort"):"",112,source.Missing);
                 End();

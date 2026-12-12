@@ -72,6 +72,7 @@ namespace ProbablyAccountant
             }),225);
         }
         static int row;
+        static Comparison comparison;
         static void Shade(bool total)
         {
             var bg=ui.CurrentContainer.gameObject.AddComponent<UnityEngine.UI.Image>();
@@ -81,6 +82,10 @@ namespace ProbablyAccountant
         static void Heading(string key)
         {
             row=0;
+            comparison=Navigation.Compare(r,prior);
+            if(comparison==Comparison.Incomplete || comparison==Comparison.Unequal || comparison==Comparison.Unverified)
+                Text(T(comparison==Comparison.Incomplete?"compareGap":comparison==Comparison.Unequal?
+                    "compareLength":"compareCheck"),897,true);
             Row(); Text(T(key),prior==null?698:370,true); RightLabel(T("current"),160,true);
             if(prior!=null) { RightLabel(T("prior"),160,true);RightLabel(T("diff"),160,true); }
             End();
@@ -101,7 +106,7 @@ namespace ProbablyAccountant
             if(prior!=null)
             {
                 Amount(get(prior),()=>Detail(prior),160);
-                Figure(N(get(r)-get(prior)),160);
+                Figure(comparison==Comparison.Ready?N(get(r)-get(prior)):"—",160);
             }
             End();
         }
@@ -175,7 +180,7 @@ namespace ProbablyAccountant
             Value("equityCheck",p=>p.EquityCheck,Rights);
             Value("ebit",p=>p.EBIT,Operations);
             Value("operatingOther",p=>p.OperatingOther,new[]{A.Other});
-            Value("noncash",p=>p.NonCash,new[]{A.Depreciation,A.Loss});
+            Value("noncash",p=>p.NonCash,new[]{A.Depreciation,A.Loss,A.Cost,A.Expense,A.Equipment});
             Value("working",p=>-p.WorkingChange,StockAccounts.Concat(new[]{A.Receivable,A.Prepaid,A.Payable,A.RentDue}).ToArray());
             Value("paidInterest",p=>-p.Interest,new[]{A.Interest});
             Value("fOperating",p=>p.Operating,cash,Flow.Operating);

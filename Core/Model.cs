@@ -42,6 +42,11 @@ namespace ProbablyAccountant
         public bool Missing, Estimated;
         public int Life, Used;
         public decimal Net => Cost-Reserve;
+        // Keep the original cost flag independent of a reversible write-down.
+        // Legacy equipment also uses Reserve, for accumulated depreciation.
+        internal bool EstimatedBasis(decimal allowance) =>
+            Estimated || (Account==A.Raw || Account==A.Goods) && allowance>0;
+        internal bool HasEstimatedCost => EstimatedBasis(Reserve);
         public Lot Copy() => (Lot)MemberwiseClone();
     }
     internal sealed class Line
@@ -110,6 +115,7 @@ namespace ProbablyAccountant
         bool openingEstimate;
         void IndexEntry(Entry e,int next)
         {
+            IndexGeorgio(e);
             if(e.Kind==Kind.Gap) openingEstimate=false;
             if(e.Kind==Kind.Opening) openingEstimate|=e.Estimated;
             // Since model 3 the seal records whether the remaining lots
@@ -161,6 +167,7 @@ namespace ProbablyAccountant
         {
             ids.Clear();
             closes.Clear();
+            georgioEntries.Clear();
             openingEstimate=false;
             Array.Clear(balances,0,balances.Length);
             int last=First,next=0,sealedDay=0;

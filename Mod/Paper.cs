@@ -293,6 +293,29 @@ namespace ProbablyAccountant
             }
         }
 
+        // Work in the game's canvas units. An operating-system pixel count
+        // does not reflect the HUD scale on windowed or ultrawide displays.
+        internal static void Fit(CustomUIWindow window,bool enlarged,Vector2? position)
+        {
+            var rect=(RectTransform)window.root.transform;
+            var parent=rect.parent as RectTransform;
+            Vector2 where=position??rect.anchoredPosition;
+            if(parent && parent.rect.width>0 && parent.rect.height>0)
+            {
+                float maxWidth=parent.rect.width*.975f, maxHeight=parent.rect.height*.953f;
+                float scale=Mathf.Min(enlarged?1.18f:1f,Mathf.Min(maxWidth/Width,maxHeight/Height));
+                rect.localScale=new Vector3(scale,scale,1);
+                if(rect.anchorMin==rect.anchorMax && rect.anchorMin==new Vector2(.5f,.5f))
+                {
+                    where.x=Mathf.Clamp(where.x,Width*scale*rect.pivot.x-maxWidth/2,
+                        maxWidth/2-Width*scale*(1-rect.pivot.x));
+                    where.y=Mathf.Clamp(where.y,Height*scale*rect.pivot.y-maxHeight/2,
+                        maxHeight/2-Height*scale*(1-rect.pivot.y));
+                }
+            }
+            window.SetPosition(where);
+        }
+
         internal static void Apply(CustomUIWindow window,bool daily)
         {
             var root=window.root;

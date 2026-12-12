@@ -2,11 +2,25 @@ using System;
 
 namespace ProbablyAccountant
 {
+    internal enum Comparison { Absent, Incomplete, Unequal, Unverified, Ready }
+
     // The unit by which we step (a week or a month) is independent from the
     // number of days actually displayed. Reversing the step restores the same
     // cut-off even when browsing a partial week from a closed statement.
     internal static class Navigation
     {
+        // A calendar-aligned range can straddle the installation date or a
+        // disabled period. Keep both drilldowns, but never subtract partial sums.
+        internal static Comparison Compare(Report current, Report prior)
+        {
+            if (prior==null || current==null || current.Days==0 || prior.Days==0) return Comparison.Absent;
+            if (!current.Complete || !prior.Complete) return Comparison.Incomplete;
+            if (current.Expected!=prior.Expected) return Comparison.Unequal;
+            if (!current.Verified || !prior.Verified || current.BridgeCheck!=0 || prior.BridgeCheck!=0)
+                return Comparison.Unverified;
+            return Comparison.Ready;
+        }
+
         internal static int Adjacent(int from, int span, int direction, int first, int last, int matched)
         {
             if (span != 1 && span != Period.Week && span != Period.Month) return -1;

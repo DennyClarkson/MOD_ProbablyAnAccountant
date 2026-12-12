@@ -6,10 +6,11 @@
 
 ## 结算观察点
 
-[Story.cs](../Mod/Story.cs) 仅在 `ModHelper.GetGameVersion()` 返回 `1.0.1.5` 时启用。通过 [ModReflect](https://github.com/dragonpan2/probably-stolen-modding/blob/main/ModdingGuide.zh-CN.md#反射) 按类型、方法、参数表查找 46 个目标。找不到的目标记录 `CSA skipped` 后跳过。适配器只观察具体结算回调，没有全局拦截 `ModCash`、`PayMoney` 或直接写入 `playerCash` 的操作。部分对话回调名由编译器生成，换版后需重新核对。柜台和易物界面的补丁另在 [Economy.cs](../Mod/Economy.cs)，不计入上述目标数。
+[Story.cs](../Mod/Story.cs) 仅在 `ModHelper.GetGameVersion()` 返回 `1.0.1.5` 时启用。通过 [ModReflect](https://github.com/dragonpan2/probably-stolen-modding/blob/main/ModdingGuide.zh-CN.md#反射) 按类型、方法、参数表查找 55 个目标。找不到的目标记录 `CSA skipped` 后跳过。适配器只观察具体结算回调，没有全局拦截 `ModCash`、`PayMoney` 或直接写入 `playerCash` 的操作。部分对话回调名由编译器生成，换版后需重新核对。柜台和易物界面的补丁另在 [Economy.cs](../Mod/Economy.cs)，不计入上述目标数。
 
 | 路线 | 结算方法或对话回调所属函数 | 会计处理 |
 | --- | --- | --- |
+| Li Bei Wen | `CreateWanted6Supply`，由 `OnItemSold` 确认 | 指定客人零价收取本次请求的自有物资列店主提款，后续答谢按实际收到物品单列。详见[交付条件](story.md)。 |
 | Eleanor | `Eleanor4`、`CreateEleanorBailOfficer`、`Eleanor8` | 实际支付的 50 援助和 500 保释支出暂作店主个人提款。交付线索取得的 300 奖励计其他损益。未付时不产生分录。 |
 | Eleanor 实物 | `OnItemSold`、`CreateEleanorUncle`、`AddEleanorCrateTrap`、`Eleanor9` | 零价食物援助按账面成本列提款。收走物资箱列损失。告别时实际收到的自动补充香水按零成本登记。 |
 | 免费自选奖励 | `EleanorWarned`、`CreateLouGift`、`SerpicoStoryline.CreateConclusion` → `PlayerStore.AcceptBarter` | 只在确认领取并实际取得物品后登记零成本赠品。翻页、预览和拒绝不记。 |

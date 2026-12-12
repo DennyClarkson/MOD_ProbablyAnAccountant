@@ -50,7 +50,7 @@ namespace ProbablyAccountant
         internal string itemId => "";
         internal int feedbackLevel => 0;
     }
-    class StoreStation
+    partial class StoreStation
     {
         internal static StoreStation Instance => null;
         internal int dayCounter => 1;

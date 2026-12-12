@@ -32,7 +32,7 @@ namespace ProbablyAccountant
             var test=new Book("synthetic-reader-check",1);
             test.Opening(A.Cash,100000m);
             test.Import(new Part("test/coffee","beans",5),100m);
-            int fill=-1, sale=-1, missing=-1, rental=-1;
+            int fill=-1, sale=-1, missing=-1, rental=-1, giftSale=-1;
             for(int d=1;d<=57;d++)
             {
                 var p=new Part("printed.sample.item.0000000000000000000000000000000000000","probe");
@@ -59,6 +59,14 @@ namespace ProbablyAccountant
                 }
                 test.Close(d,test.Cash);
             }
+            test.ResumeAfterGap(60);
+            test.Opening(A.Cash,300);
+            var zero=new Part("item/14/processed_meat","processed_meat");
+            test.Import(zero,25,true);
+            giftSale=test.Journal.Count;
+            test.Sell(test.Id("zero"),0,zero);
+            test.Close(60,300);
+            test.Close(61,300);
             foreach(string lang in new[]{"English","简体中文"})
             {
                 foreach(var key in Menu.Concat(new[]{"voucher","account","review"}))
@@ -78,6 +86,12 @@ namespace ProbablyAccountant
                 Add("journal",1,56,x=>{x.Account=1;x.CashFlow=Flow.Operating;x.SealedOnly=true;});
                 Add("journal",1,57,x=>x.Quality=Reconciliation.Unresolved);
                 Add("review",57,57,x=>x.Span=7);
+                Add("statements",57,57,x=>x.Span=7);
+                Add("statements",57,60,x=>x.Span=7);
+                Add("statements",36,37,x=>{x.Span=7;x.Full=true;});
+                Add("statements",61,61);
+                Add("journal",57,61,x=>x.Quality=2);
+                Add("voucher",60,60,x=>x.Selected=giftSale);
                 Add("valuation",57,57,x=>x.Span=7);
                 Add("charts",1,57,x=>x.ChartDay=22);
                 Add("charts",1,57,x=>x.ChartDay=57);
@@ -146,6 +160,8 @@ namespace ProbablyAccountant
                             if(scroll && scroll.content.rect.height>scroll.viewport.rect.height+3 && scroll.verticalNormalizedPosition<.99f)
                                 Emit(at+" top="+scroll.verticalNormalizedPosition);
                             var root=(RectTransform)ui.Handle.root.transform;
+                            if(root.parent is RectTransform parent && (root.rect.width*root.localScale.x>parent.rect.width+1 ||
+                                root.rect.height*root.localScale.y>parent.rect.height+1)) Emit(at+" window outside parent");
                             foreach(var txt in page.GetComponentsInChildren<TextMeshProUGUI>(false))
                             {
                                 if(!txt.isActiveAndEnabled || string.IsNullOrWhiteSpace(txt.text)) continue;

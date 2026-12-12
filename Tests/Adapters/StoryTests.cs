@@ -152,8 +152,10 @@ namespace ProbablyAccountant
             LunInspection();
             LouCustody();
             LouGoods();
+            LiSupplies();
             LouThanks();
             LiFinale();
+            ExtraStoryGifts();
             var b = Start();
             const string farewell = "<Eleanor9>b__1", perfume = "self_refilling_neuroactive_perfume";
             Settle(farewell, () => Stock.Add(perfume));
@@ -374,6 +376,50 @@ namespace ProbablyAccountant
                 Sale(item, paid);
                 Check(b.Journal.Last().Kind == Kind.Sell && b.Balance(A.Loss) == 0 && b.Balance(A.Cost) == 10 &&
                     b.Cash == 90 + paid, "ordinary sale outside a zero-price Lou demand, " + visit);
+            }
+        }
+
+        static void LiSupplies()
+        {
+            var b = Start();
+            Client.identifier = "wanted6_supply";
+            Client.clientItemFeatureBuying.Add("bribeDonation");
+            var donated = Stock.Add("common_chemical");
+            Buy(donated, 8);
+            Buy(Stock.Add("common_chemical"), 12);
+            Sale(donated, 0);
+            Sale(donated, 0);
+            donated.Destroy();
+            Economy.Audit(b);
+            Check(b.Lots["pool/common_chemical"].Net == 10 && b.Balance(A.Draw) == 10 &&
+                b.Balance(A.Cost) == 0 && b.Balance(A.Sales) == 0 && b.Cash == 80,
+                "Li aid consumes the weighted cost of one pooled unit once");
+            var unique = Stock.Add("restricted_chemical", uniqueId: 218);
+            Buy(unique, 16);
+            Sale(unique, 0);
+            b = Reload(b);
+            Sale(unique, 0);
+            unique.Destroy();
+            Economy.Audit(b);
+            Check(b.Journal.Count(e => e.Id.StartsWith("story.li.supply")) == 2 &&
+                b.Balance(A.Draw) == 26 && b.Balance(A.Suspense) == 0 && b.Cash == 64,
+                "Li aid replay does not charge the same numbered item or anticipate gifts");
+            b.Close(1, b.Cash);
+            var period=new Report(b,1,1);
+            Check(period.Verified && period.Profit == 0 && period.Operating == -36 && period.BridgeCheck == 0,
+                "Li voluntary supplies stay outside sales, profit and operating cash reconciliation");
+            foreach (var other in new[]{"client","feature","item","paid"})
+            {
+                b=Start();
+                Client.identifier=other=="client"?"wanted6":"wanted6_supply";
+                if(other!="feature") Client.clientItemFeatureBuying.Add("bribeDonation");
+                var item=Stock.Add(other=="item"?"parcel":"common_chemical");
+                Buy(item,7);
+                int price=other=="paid"?9:0;
+                Store.playerCash+=price;
+                Sale(item,price);
+                Check(b.Balance(A.Draw)==0 && b.Balance(A.Cost)==7 && b.Balance(A.Sales)==-price &&
+                    b.Journal.Last().Kind==Kind.Sell,"ordinary sale outside Li supply terms " + other);
             }
         }
 

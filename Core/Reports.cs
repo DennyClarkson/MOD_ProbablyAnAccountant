@@ -61,6 +61,19 @@ namespace ProbablyAccountant
         // Opening lines on the first observed day can be intermixed with
         // import warnings. Never include activity later on that same day.
         internal int OpeningLimit(Book book) => Math.Min(FirstPosting,book.Journal.Count);
+        // Gap clears the entire previous book. Its replacement opening may
+        // contain import warnings between assets, just like the first day.
+        internal static Totals RestartOpening(Book book,int gap,int limit)
+        {
+            var opening=new Totals();
+            for(int i=gap+1;i<limit;i++)
+            {
+                var e=book.Journal[i];
+                if(e.Day!=book.Journal[gap].Day || (e.Kind!=Kind.Opening && e.Kind!=Kind.Issue)) break;
+                foreach(var line in e.Lines) opening.Apply(line);
+            }
+            return opening;
+        }
         static bool WorkingAccount(A a) => a==A.Raw || a==A.Goods || a==A.Energy || a==A.Wip ||
             a==A.Prepaid || a==A.Receivable || a==A.Payable || a==A.RentDue;
         public static Report WeekToDate(Book b) => new Report(b,Period.Start(b.Day,Period.Week),b.Day-1);
@@ -103,7 +116,12 @@ namespace ProbablyAccountant
                 if(current!=e.Day) { current=e.Day; closed=b.IsClosed(current); }
                 Missing|=e.Missing || e.Kind==Kind.Issue || e.Kind==Kind.Adjust;
                 Estimated|=e.Estimated;
-                if(e.Kind==Kind.Gap) Gap=true;
+                if(e.Kind==Kind.Gap)
+                {
+                    Gap=true;
+                    var restart=RestartOpening(b,i,limit);
+                    inv=restart.Inventory; assets=restart.Assets; equity=restart.Equity;
+                }
                 if(e.Kind==Kind.Seal)
                 {
                     if(previous+1!=e.Day) Gap=true;
@@ -159,6 +177,9 @@ namespace ProbablyAccountant
                         // stock) do not release operating cash. A destroyed machine
                         // reduces EBIT through a non-cash loss.
                         NonCash+=l.Delta(A.Loss);
+                        // Equipment surrendered as payment can be expensed
+                        // directly. A disposal through Other stays investing.
+                        if(model>=4) NonCash+=l.Delta(A.Cost)+l.Delta(A.Expense);
                         if(l.Debit==A.Raw || l.Debit==A.Goods || l.Debit==A.Energy || l.Debit==A.Wip ||
                             l.Credit==A.Raw || l.Credit==A.Goods || l.Credit==A.Energy || l.Credit==A.Wip) continue;
                     }

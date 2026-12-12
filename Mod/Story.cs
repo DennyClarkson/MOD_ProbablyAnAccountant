@@ -87,6 +87,29 @@ namespace ProbablyAccountant
             Add("ShareholderHelper", "HandleDividends", "shareholder", A.Other, null,
                 "beerCase", "red_beer", "common_ore", "dream_dust", "pink_injector");
 
+            // The shutter itself delivers tutorial tools. Its other grants have
+            // narrower settlement methods, including perks on non-tutorial runs.
+            Add("StoreShutterButton", "OnShutterDoorOpenMorning", "tutorial", A.Other);
+            Add("StartingPerkContent", "HandleWelfareProgram", "welfare", A.Other, null, "food_stamp");
+            Add("StartingPerkContent", "HandleSecretAdmirerOnOpenShutter", "admirer", A.Other, null,
+                "galaxy_blend", "large_purple_injector", "black_injector", "topical_bandage_item",
+                "cat_bar", "li_eat_snackbar", "scratcher", "pipe_weapon", "shampoo", "pack_condom",
+                "red_beer", "soda_red", "toilet_paper", "common_ore", "toothpaste", "small_raw_meat",
+                "caffeine_pill", "blood_bag", "tazer", "blue_blood_bag", "salve", "system_capped_neural_core",
+                "nutrifruit", "cassette1d", "cassette2d", "cassette3d", "cassette4d", "cassette5d",
+                "cassette6d", "cassette7d", "cassette8d", "cassette9d", "cassette10d", "cassette11d",
+                "cassette12d", "cassette13d", "cassette14d");
+            Add("LotteryHelper", "CheckGamblersCoinReward", "lottery", A.Other, null, "gamblers_coin");
+            Add("StoreClientListStory+<>c", "<CreateInventorIntro>b__42_5", "inventor", A.Other, null,
+                "energy_credit", "ingot_book", "flux_agent");
+            Add("StoreClientListSpec+<>c", "<CreateRetiredJunkerIntro>b__39_0", "junker", A.Other, null,
+                "module_extractor", "welder");
+            Add("StoreClientListCartel+<>c", "<CreateCartelIntro>b__1_0", "cartel.intro", A.Other, null,
+                "dream_cap", "common_chemical");
+            Add("StoreClientUniqueList+<>c", "<WildGrandpaCheng>b__95_0", "cheng", A.Other, null, "scav_token");
+            Add("StoreClientList+<>c", "<CreateUpperLevelCharity>b__93_0", "charity", A.Other, null,
+                "galaxy_blend", "energy_credit", "tazer", "bottled_water", "phagimycin_pill", "hemostatic_bandage_item");
+
             // The introductory phone calls only queue these couriers. A paid order
             // can offer identical goods, but uses separate callbacks and trade stats.
             Add("StoreClientListSupplier+<>c", "<CreateCourrierBeerFree>b__1_0", "supplier", A.Other, null,
@@ -156,21 +179,26 @@ namespace ProbablyAccountant
         };
         static readonly ConditionalWeakTable<GameItem, Book> Unnumbered = new ConditionalWeakTable<GameItem, Book>();
 
-        internal static bool TryLouHandOver(Book b, GameItem item, int cash, StoreClient client)
+        internal static bool TryHandOver(Book b, GameItem item, int cash, StoreClient client)
         {
-            if (cash != 0 || client == null || !LouVisits.Contains(client.identifier) ||
+            if (cash != 0 || client == null ||
                 client.clientItemFeatureBuying?.Contains("bribeDonation") != true ||
                 ModHelper.GetGameVersion() != "1.0.1.5") return false;
+            // The supply visit is voluntary aid, like Eleanor's food. Keep
+            // any reward received on a future visit separate from this gift.
+            bool aid = client.identifier == "wanted6_supply" &&
+                (item?.identifier == "common_chemical" || item?.identifier == "restricted_chemical");
+            if (!aid && !LouVisits.Contains(client.identifier)) return false;
             if (item == null || !GeneralHelper.IsItemEffectivelyOwned(item)) return true;
             if (item.uniqueId <= 0 && Unnumbered.TryGetValue(item, out var owner) && owner == b) return true;
             var owned = new[] { item }.Concat(item.FindAllChildItems()).Distinct()
                 .Where(i => i != null && GeneralHelper.IsItemEffectivelyOwned(i));
+            string source = aid ? "story.li.supply" : "story.lou.goods";
             int index = 0;
             foreach (var part in owned.SelectMany(Economy.Components))
             {
-                string id = item.uniqueId > 0 ? "story.lou.goods/" + b.Day + "/" + item.uniqueId + "/" + index++
-                    : b.Id("story.lou.goods");
-                b.Use(id, part, A.Loss);
+                string id = item.uniqueId > 0 ? source + "/" + b.Day + "/" + item.uniqueId + "/" + index++ : b.Id(source);
+                b.Use(id, part, aid ? A.Draw : A.Loss);
             }
             if (item.uniqueId <= 0)
             {
@@ -262,7 +290,41 @@ namespace ProbablyAccountant
             rule.Source == "story.mentor" || rule.Source == "story.georgio.luck" ||
             rule.Source == "story.supplier" || rule.Source == "story.shareholder" ||
             rule.Source == "story.eleanor.farewell" || rule.Source == "story.lou.thanks" ||
+            rule.Source == "story.tutorial" || rule.Source == "story.welfare" || rule.Source == "story.admirer" ||
+            rule.Source == "story.lottery" || rule.Source == "story.inventor" || rule.Source == "story.junker" ||
+            rule.Source == "story.cartel.intro" || rule.Source == "story.cheng" || rule.Source == "story.charity" ||
             rule.Source == "story.li.finale";
+
+        // Restrict the broad morning callback to its own eligible items. Never
+        // mutate the registered rule: subsequent days can take a different branch.
+        static Rule DeliveryRule(Rule rule)
+        {
+            switch (rule.Source)
+            {
+                case "story.tutorial":
+                    if (PlayerStore.Instance.skipIntro) return null;
+                    int day = StoreStation.GetDayCounter();
+                    if (day == 4) return Only(rule, "labeler");
+                    if (day == 11 && !StartingPerk.IsBannedCommissary() && !SpecialistHelper.IsInspectionBought())
+                        return Only(rule, "stamp_guide", "logo_checker");
+                    if (day == 25 && !SpecialistHelper.IsInspectionBought()) return Only(rule, "injector_guide");
+                    return null;
+                case "story.welfare":
+                    return StartingPerk.IsWelfareProgram() && StoreStation.GetDayCounter() % 7 == 1 ? rule : null;
+                case "story.admirer":
+                    return StartingPerk.IsSecretAdmirer() ? rule : null;
+                case "story.lottery":
+                    var store = PlayerStore.Instance;
+                    return !store.isGamblersCoinRewardGiven && store.scratchersStartedTotal >= 10 ? rule : null;
+                case "story.inventor":
+                    return PlayerStore.Instance.IsPlayerOwnThisItem("furnace") ? rule : Only(rule, "energy_credit");
+                default:
+                    return rule;
+            }
+        }
+
+        static Rule Only(Rule rule, params string[] items) =>
+            new Rule { Source = rule.Source, Account = rule.Account, Items = items };
 
         // OnMorning also runs before Lou's first visit. Skip a full inventory
         // scan until a branch can have an outstanding thank-you delivery.
@@ -320,9 +382,11 @@ namespace ProbablyAccountant
         static void Prefix(MethodBase __originalMethod, out Snapshot __state)
         {
             __state = null;
-            if (!Rules.TryGetValue(__originalMethod, out var rule)) return;
-            __state = Economy.Capture(rule.Source, () =>
+            if (!Rules.TryGetValue(__originalMethod, out var registered)) return;
+            __state = Economy.Capture(registered.Source, () =>
             {
+                var rule = DeliveryRule(registered);
+                if (rule == null) return null;
                 if (rule.Source == "story.lou.thanks" && !WaitingForThanks()) return null;
                 var b = Main.Current;
                 return new Snapshot {
@@ -343,6 +407,7 @@ namespace ProbablyAccountant
             {
                 if (!ReferenceEquals(b, __state.Owner)) return;
                 if (rule.Source == "story.lou.thanks" && !PlayerStore.Instance.storeClientData.isLouThankYouGiven) return;
+                if (rule.Source == "story.lottery" && !PlayerStore.Instance.isGamblersCoinRewardGiven) return;
                 if (__state.Transfer != null) { AfterTransfer(__state, b); return; }
                 decimal change = (decimal)Economy.Cash - __state.Cash;
                 decimal booked = b.Cash - __state.Posted;

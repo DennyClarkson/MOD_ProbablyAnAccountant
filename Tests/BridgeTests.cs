@@ -100,7 +100,7 @@ namespace ProbablyAccountant
             var baseline = Dcf.AtClose(clean, clean.LastClose(14).Seal);
             var close = b.LastClose(14).Seal;
             var actual = Dcf.AtClose(b, close);
-            Check(close.Model == 3 && close.Valuation.HasValue && actual.Equity == baseline.Equity + 100
+            Check(close.Model == Dcf.CurrentModel && close.Valuation.HasValue && actual.Equity == baseline.Equity + 100
                 && actual.Cases[1].Forecast.SequenceEqual(baseline.Cases[1].Forecast),
                 "nonrecurring receipts change excess cash alone");
             var old = new Entry { Day = 14, Kind = Kind.Seal, Rate = close.Rate, Model = 2 };

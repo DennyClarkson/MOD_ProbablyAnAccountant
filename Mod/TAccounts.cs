@@ -47,13 +47,16 @@ namespace ProbablyAccountant
             Action<string> date=s=>chosen=int.TryParse(s,out int d)?d:-1;
             ui.AddInput(T("date"),v.From.ToString(),date,onTyping:date);
             ui.Last.SetPreferredSize(80,36).SetFixedWidth(80);
+            void Select(int step)
+            {
+                if(chosen<1 || chosen>Book.Day){notice=T("tDayError",Book.Day);Render();return;}
+                v.Span=step; v.From=Period.Start(chosen,step);
+                v.Matched=0; v.SealedOnly=false;
+                v.To=Math.Min(Book.Day,v.From+step-1); v.Offset=0; Refresh();
+            }
+            OnReturn(()=>Select(v.Span==Period.Week || v.Span==Period.Month?v.Span:1));
             foreach(int step in new[]{1,Period.Week,Period.Month})
-                Button(T(step==1?"tPerDay":step==Period.Week?"tPerWeek":"tPerMonth"),()=>{
-                    if(chosen<1 || chosen>Book.Day){notice=T("tDayError",Book.Day);Render();return;}
-                    v.Span=step; v.From=Period.Start(chosen,step);
-                    v.Matched=0; v.SealedOnly=false;
-                    v.To=Math.Min(Book.Day,v.From+step-1); v.Offset=0; Refresh();
-                },95,v.Span==step);
+                Button(T(step==1?"tPerDay":step==Period.Week?"tPerWeek":"tPerMonth"),()=>Select(step),95,v.Span==step);
             Button(T("journal"),()=>{
                 var state=v;
                 Navigate("journal",x=>{x.From=state.From;x.To=state.To;x.Span=state.Span;x.Account=state.Account+1;});
@@ -120,7 +123,7 @@ namespace ProbablyAccountant
             Amounts(T("tPosted"),t.Dr,false);Spine(28);Amounts(T("tPosted"),t.Cr,false);
             End();
             Pair("end",t.Closing);
-            if(v.From-v.Span>=Book.First)
+            if(v.From-v.Span>=Book.First && Book.IsClosed(v.To-v.Span))
                 Pair("tPrevious",new TAccount(Book,a,v.From-v.Span,v.To-v.Span).Closing);
             int pages=Math.Max(1,(n+pageSize-1)/pageSize);
             Row();

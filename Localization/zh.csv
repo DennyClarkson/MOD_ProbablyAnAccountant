@@ -596,3 +596,33 @@ txnMortgageUnknown,购店合同待核
 txnOpeningRent,期初应付房租
 explainMortgage,合同期限、未偿本金或本期扣款无法核对。请对照店铺贷款面板。
 explainPower,转换器已经付费，这批用电占比无法确认。未分配金额暂留在经营费用。
+txnGrow,生长投入
+txnHarvest,收获入库
+txnGrowLoss,清除种植批次
+txnGrowCheck,收获成本待核
+lotGrowth,水培机 #{0} · 种子 #{1}
+basisGrow,生长投入沿用种子成本。能对应到单瓶的耗水按用量比例估算。
+growthPolicy,水培按设备和种子分批。耗水能对应到单瓶时按用量分摊，留种继续结果时不重复扣种。
+investmentModel,模型 4 加回非现金交付设备所计的成本与费用。原购置款在样本期外的退款不抵减预测再投资。
+noProceeds,本次已交付，实收为 0。
+compareGap,期间内有缺日。仅列已记录金额，暂不计算变动。
+compareLength,两期天数不同。切换到同期比较可核对相同天数的变动。
+compareCheck,本期或上期仍有待核事项。点击期间标记可查看原因。
+openPrior,查看上期的日结与核对明细。
+largePrint,放大账本
+zoomIn,放大
+zoomOut,缩小
+zoomTip,在标准与大字版之间切换并记住选择。
+liveSummary,现金 {0}    ·    今日 {1} 张凭证
+weeklySummary,本周已结净利 {0}    ·    {1}
+weekWaiting,本周尚未日结
+txnLiAid,回访物资援助
+txnTutorial,教程赠品
+txnWelfare,福利券领取
+txnAdmirer,爱慕者赠品
+txnLottery,奖券纪念币
+txnInventor,发明家赠品
+txnJunker,回收工具赠品
+txnCartelKit,初次委托物资
+txnCheng,老人赠品
+txnCharity,善举回礼

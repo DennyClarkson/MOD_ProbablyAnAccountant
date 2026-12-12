@@ -203,12 +203,77 @@ namespace ProbablyAccountant
             });
         }
 
-        // Both gameside factories give us the products before placement.
-        // Check the same objects after transfer, including overflow and quality
-        // adjustments. Never allocate the whole batch to just the survivors.
+        // TryAcceptAll can empty the incoming object into one or more stacks.
+        // Scope evidence to the actual source and destination. A coincidental
+        // increase elsewhere in the store cannot prove this product arrived.
+        sealed class Merge
+        {
+            internal GameItem Source, Target;
+            internal int From, To;
+            internal Part Part;
+            internal bool Seen;
+
+            internal static bool Valid(List<Merge> batch)
+            {
+                if (batch.Count == 0) return true;
+                var counts = new Dictionary<GameItem, decimal>();
+                foreach (var row in batch)
+                {
+                    if (!row.Seen || !Held(row.Target) || Key(row.Target) != row.Part.Key
+                        || Key(row.Source) != row.Part.Key
+                        || counts.TryGetValue(row.Source, out var from) && from != row.From
+                        || counts.TryGetValue(row.Target, out var to) && to != row.To) return false;
+                    counts[row.Source] = row.From - row.Part.Qty;
+                    counts[row.Target] = row.To + row.Part.Qty;
+                }
+                return counts.All(p => p.Key.unitCount == p.Value
+                    && (p.Value == 0 ? p.Key.parentInventory == null : Held(p.Key)));
+            }
+        }
+
+        [HarmonyPatch(typeof(SlotMarker), nameof(SlotMarker.StackItemUnchecked))]
+        static class StackReceipt
+        {
+            static void Prefix(GameItem __0, GameItem __1, int __2, out Merge __state)
+            {
+                __state = null;
+                var batch = delivery?.Recipe?.Products?.For(__0)
+                    ?? printing?.Products?.For(__0) ?? Barter.For(__0);
+                if (batch == null) return;
+                __state = Capture("stack.receipt", () =>
+                {
+                    int n = __2 == -1 ? __0.unitCount : __2;
+                    if (__0 == __1 || n <= 0 || n > __0.unitCount || !Held(__1)
+                        || !Stackable(__0) || !Stackable(__1) || Key(__0) != Key(__1)
+                        || Charge(__0) != 0 || Charge(__1) != 0
+                        || __0.IsTag(MaterialCompactorHelper.COMPACTED_TAG)
+                        || __1.IsTag(MaterialCompactorHelper.COMPACTED_TAG)) return null;
+                    var part = Describe(__0);
+                    part.Qty = n;
+                    var row = new Merge { Source = __0, Target = __1, From = __0.unitCount,
+                        To = __1.unitCount, Part = part };
+                    batch.Add(row);
+                    return row;
+                });
+            }
+            static void Postfix(Merge __state)
+            {
+                if (__state == null) return;
+                Observe("stack.receipt", b => __state.Seen =
+                    __state.Source.unitCount == __state.From - __state.Part.Qty
+                    && __state.Target.unitCount == __state.To + __state.Part.Qty);
+            }
+        }
+
+        // Both factories expose the products before placement. Check all
+        // originals, including quantities absorbed by another product.
         sealed class Products
         {
             readonly Dictionary<GameItem, decimal> expected;
+            readonly List<Merge> merges = new List<Merge>();
+            readonly int position = Main.Current.Journal.Count;
+            internal List<Merge> For(GameItem source) =>
+                source != null && expected?.ContainsKey(source) == true ? merges : null;
             internal Products(List<GameItem> items, HashSet<GameItem> existing = null)
             {
                 if (items == null || items.Any(i => i == null)) return;
@@ -217,11 +282,30 @@ namespace ProbablyAccountant
             }
             internal Part[] Delivered(Book b)
             {
-                if (expected == null || expected.Count == 0 || expected.Any(p => !Held(p.Key) || p.Key.unitCount <= 0
-                    || Quantity(p.Key) != p.Value
-                    || Key(p.Key).StartsWith("item/", StringComparison.Ordinal) && b.Lots.ContainsKey(Key(p.Key))))
+                if (expected == null || expected.Count == 0 || !Merge.Valid(merges)
+                    || merges.Count != 0 && b.Journal.Count != position)
                     return null;
-                return expected.Keys.SelectMany(Components).ToArray();
+                var result = new List<Part>();
+                foreach (var pair in expected)
+                {
+                    var item = pair.Key;
+                    var key = Key(item);
+                    if (key.StartsWith("item/", StringComparison.Ordinal) && b.Lots.ContainsKey(key)) return null;
+                    var sent = merges.Where(m => m.Source == item).Sum(m => m.Part.Qty);
+                    var added = merges.Where(m => m.Target == item).Sum(m => m.Part.Qty);
+                    if (sent == 0 && added == 0)
+                    {
+                        if (!Held(item) || item.unitCount <= 0 || Quantity(item) != pair.Value) return null;
+                        result.AddRange(Components(item));
+                        continue;
+                    }
+                    if (item.unitCount + sent - added != pair.Value) return null;
+                    // An exhausted source can have a zeroed price after
+                    // Validate. Use its BASE from immediately before merging.
+                    var part = item.unitCount == 0 ? merges.First(m => m.Source == item).Part : Describe(item);
+                    result.Add(new Part(part.Key, part.Type, pair.Value, part.Weight, part.Account, part.UnitBase));
+                }
+                return result.ToArray();
             }
         }
 
@@ -293,6 +377,13 @@ namespace ProbablyAccountant
             internal Craft Parent;
             internal HashSet<GameItem> Existing;
             internal Dictionary<GameItem, Ingredient> Before;
+            internal List<Part> Materials;
+            internal List<Part> ReadMaterials()
+            {
+                var parts = new List<Part>();
+                foreach (var pair in Before) pair.Value.Collect(pair.Key, parts);
+                return parts;
+            }
             internal readonly List<Part> Spent = new List<Part>();
             internal Products Products;
             internal bool Settled;
@@ -303,8 +394,7 @@ namespace ProbablyAccountant
             if (s?.Owner != b || s.Settled) return;
             s.Settled = true;
             bool unchanged = s.Position == b.Journal.Count;
-            var materials = new List<Part>();
-            foreach (var pair in s.Before) pair.Value.Collect(pair.Key, materials);
+            var materials = s.Materials ?? s.ReadMaterials();
             var outputs = completed && unchanged ? s.Products?.Delivered(b) : null;
             if (outputs == null)
             {
@@ -376,6 +466,8 @@ namespace ProbablyAccountant
             static void Postfix(Craft __state, List<GameItem> __result) => Observe("recipe.output", b =>
             {
                 if (__state?.Owner != b || __state.Settled) return;
+                // Placement may replenish the very stack just consumed.
+                __state.Materials = __state.ReadMaterials();
                 __state.Products = new Products(__result, __state.Existing);
                 if (delivery?.Recipe != __state) SettleRecipe(__state, true);
             });

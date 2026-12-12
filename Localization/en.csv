@@ -596,3 +596,33 @@ txnMortgageUnknown,Check mortgage terms
 txnOpeningRent,Opening rent payable
 explainMortgage,The term, outstanding balance or instalment could not be reconciled. Check the loan panel.
 explainPower,The converter bill was paid. This batch’s unconfirmed share remains in operating expenses.
+txnGrow,Growing inputs
+txnHarvest,Harvest
+txnGrowLoss,Plant removal
+txnGrowCheck,Check harvest cost
+lotGrowth,Grower #{0} · Seed #{1}
+basisGrow,Growth carries the seed cost. Water from one identifiable bottle is estimated by the share used.
+growthPolicy,Hydroponic batches follow the machine and seed. Water is allocated by use when traced to one bottle. A retained seed is charged only once.
+investmentModel,Model 4 adds back equipment handed over as a noncash cost or expense. A refund for a purchase outside the sample does not reduce projected reinvestment.
+noProceeds,Delivered for zero proceeds.
+compareGap,Some days are missing. Recorded amounts are shown without a change.
+compareLength,Periods differ in length. Compare matching days to see the change.
+compareCheck,One period needs review. Select its status to check before comparing.
+openPrior,Review the prior period's daily closes and checks.
+largePrint,Large print
+zoomIn,Larger
+zoomOut,Smaller
+zoomTip,Switch between standard and large print. This setting is saved.
+liveSummary,Cash {0}    ·    Vouchers today {1}
+weeklySummary,Week net {0}    ·    {1}
+weekWaiting,No closes this week
+txnLiAid,Li Bei Wen aid
+txnTutorial,Tutorial supplies
+txnWelfare,Welfare stamp
+txnAdmirer,Admirer gift
+txnLottery,Lottery coin
+txnInventor,Inventor gift
+txnJunker,Salvage tools
+txnCartelKit,First contract kit
+txnCheng,Cheng gift
+txnCharity,Charity gift

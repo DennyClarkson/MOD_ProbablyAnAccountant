@@ -57,19 +57,30 @@ namespace ProbablyAccountant
         public void SaveGame() { }
         public void BeginDay() { }
         public Dictionary<string,string> modData = new Dictionary<string,string>();
+        // Fixtures use local keys while the native backing dictionary is namespaced.
+        public Dictionary<string,string> ModData()
+        {
+            var physical=new Dictionary<string,string>();
+            foreach(var pair in modData) physical[L.Id+":"+pair.Key]=pair.Value;
+            return physical;
+        }
     }
     public static class ModHelper
     {
-        public static string GetGameVersion() => "stub";
+        public static string Version = "1.0.1.5";
+        public static string GetGameVersion() => Version;
         public static ModConfig GetConfig(string id) => new ModConfig();
         public static readonly Dictionary<string,byte[]> Files = new Dictionary<string,byte[]>();
         public static readonly HashSet<string> DropKeys = new HashSet<string>();
         public static bool DropWrites, DropRemovals, ThrowAfterLedgerWrite;
-        public static string ThrowOnRemove;
+        public static string ThrowOnRemove, ThrowGet;
+        public static bool ThrowGetOnce;
+        public static Action OnWrite, OnSet;
         public static byte[] ReadModDataFileBytes(string id, string key) =>
             Files.TryGetValue(key, out var bytes) ? (byte[])bytes.Clone() : null;
         public static void WriteModDataFileBytes(string id, string key, byte[] bytes)
         {
+            OnWrite?.Invoke();
             if (!DropWrites) Files[key] = (byte[])bytes.Clone();
         }
         public static bool RemoveModData(string id, string key)
@@ -81,14 +92,22 @@ namespace ProbablyAccountant
         {
             if (DropKeys.Contains(key)) return;
             PlayerStore.Instance.modData[key] = value;
+            OnSet?.Invoke();
             if (key == "ledger" && ThrowAfterLedgerWrite)
             {
                 ThrowAfterLedgerWrite = false;
                 throw new InvalidOperationException("Interrupted ledger update");
             }
         }
-        public static string GetModData(string id, string key, string fallback) =>
-            PlayerStore.Instance.modData.TryGetValue(key, out var value) ? value : fallback;
+        public static string GetModData(string id, string key, string fallback)
+        {
+            if (key == ThrowGet)
+            {
+                if (ThrowGetOnce) { ThrowGet = null; ThrowGetOnce = false; }
+                throw new InvalidOperationException("Interrupted dictionary read");
+            }
+            return PlayerStore.Instance.modData.TryGetValue(key, out var value) ? value : fallback;
+        }
         public static void Delay(string id, float time, Action action) { }
     }
     public static class StoreStation

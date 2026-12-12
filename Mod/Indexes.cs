@@ -7,7 +7,7 @@ namespace ProbablyAccountant
 {
     internal static partial class Reader
     {
-        const int SummaryWidth=213, DetailWidth=218;
+        const int SummaryWidth=213, DetailWidth=238;
         static void Choice(string[] labels,int selected,int width,Action<int> apply)
         {
             ui.AddDropdown(labels,selected,i=>{
@@ -17,11 +17,28 @@ namespace ProbablyAccountant
             ui.Last.SetPreferredSize(width,34).SetFixedWidth(width);
         }
 
-        static void Search(string value, int width, Action<string> submit, string hint="search")
+        // TMP sends onEndEdit on a simple focus change as well. Only an
+        // explicit submit should rebuild the window under the pointer.
+        static void OnReturn(Action apply)
+        {
+            var source=Book;
+            var view=v;
+            var field=ui.Last.input;
+            if(!field) return;
+            field.onSubmit.AddListener(_=>{
+                if(!field || field.wasCanceled || !ReferenceEquals(v,view) || source==null ||
+                    !ReferenceEquals(source,Book)) return;
+                try { apply(); }
+                catch(Exception ex) { Main.Warn(ex.ToString()); }
+            });
+        }
+
+        static void Search(string value, int width, Action<string> submit,Action apply,string hint="search")
         {
             Action<string> change=s=>submit((s??"").Trim());
             ui.AddInput(T(hint),value,change,onTyping:change);
             ui.Last.SetPreferredSize(width,34).SetFixedWidth(width);
+            OnReturn(apply);
         }
 
         static void ClearFilters()
@@ -49,20 +66,23 @@ namespace ProbablyAccountant
                 v.Exact=v.Exact && v.Filter==query;
                 v.Filter=query;
             }
-            Row();
-            Compact(T("date"),46);
-            Action<string> date=s=>day=int.TryParse(s,out int d)?d:-1;
-            ui.AddInput(T("date"),day.ToString(),date,onTyping:date);
-            ui.Last.SetPreferredSize(73,34).SetFixedWidth(73);
-            Search(query,284,s=>query=s);
-            Button(T("query"),()=>{
+            void Filter()
+            {
                 if(day<1 || day>Book.Day){notice=T("invalidDay",Book.Day);Render();return;}
                 if(day!=v.From)
                 {
                     v.From=v.To=day;v.Span=1;v.Until=v.Matched=0;v.SealedOnly=false;
                 }
                 ApplyQuery();v.Offset=0;Refresh();
-            },90);
+            }
+            Row();
+            Compact(T("date"),46);
+            Action<string> date=s=>day=int.TryParse(s,out int d)?d:-1;
+            ui.AddInput(T("date"),day.ToString(),date,onTyping:date);
+            ui.Last.SetPreferredSize(73,34).SetFixedWidth(73);
+            OnReturn(Filter);
+            Search(query,284,s=>query=s,Filter);
+            Button(T("query"),Filter,90);
             Button(T("everyDate"),()=>{
                 ApplyQuery();v.Until=v.Matched=0;v.SealedOnly=false;
                 v.From=Book.First;v.To=Book.Day;v.Span=Book.Day-Book.First+1;
@@ -112,10 +132,10 @@ namespace ProbablyAccountant
                 Button(id,Open,104); ui.WithTooltip(tooltip);
                 Compact(T("day",e.Day),77);
                 Link(label,Open,SummaryWidth); ui.WithTooltip(tooltip);
-                if(details!=""){Link(ItemNames.Short(details,21),Open,DetailWidth);ui.WithTooltip(tooltip);}
+                if(details!=""){Link(ItemNames.Brief(details),Open,DetailWidth);ui.WithTooltip(tooltip);}
                 else Compact("—",DetailWidth);
                 decimal cash=e.Lines.Where(l=>!v.CashFlow.HasValue || l.Flow==v.CashFlow.Value).Sum(l=>l.Delta(A.Cash));
-                if(cash!=0) Amount(cash,Open,128); else Figure("—",128);
+                if(cash!=0 || e.Kind==Kind.Sell || e.Kind==Kind.Buy) Amount(cash,Open,128); else Figure("—",128);
                 string state=e.Missing?T(e.Estimated?"estBoth":"missingShort"):e.Estimated?T("estShort"):
                     e.Kind==Kind.Gift?T("freeShort"):e.Kind==Kind.Seal?T("closedShort"):"";
                 Compact("  "+state,118,e.Missing);
@@ -128,20 +148,21 @@ namespace ProbablyAccountant
         {
             Text(T("lotToday"));
             string query=v.Filter;
+            void Filter() { v.Filter=query;v.Offset=0;Refresh(); }
             Row();
-            Search(query,284,s=>query=s,"lotQuery");
+            Search(query,284,s=>query=s,Filter,"lotQuery");
             Choice(new[]{T("anyAccount")}.Concat(StockAccounts.Concat(new[]{A.Equipment})
                 .Select(a=>T("a"+a))).ToArray(),v.Account,225,i=>{v.Account=i;v.Filter=query;});
             Choice(new[]{T("anyQuality"),T("missingShort"),T("estShort"),T("freeShort")},v.Quality,164,
                 i=>{v.Quality=i;v.Filter=query;});
-            Button(T("query"),()=>{v.Filter=query;v.Offset=0;Refresh();},90);
+            Button(T("query"),Filter,90);
             Button(T("clearFilter"),ClearFilters,112);
             End();
             var accounts=StockAccounts.Concat(new[]{A.Equipment}).ToArray();
             var lots=Book.Lots.Where(x=>{
                 var l=x.Value;
                 if(v.Account>0 && l.Account!=accounts[v.Account-1]) return false;
-                if(v.Quality==1 && !l.Missing || v.Quality==2 && !l.Estimated ||
+                if(v.Quality==1 && !l.Missing || v.Quality==2 && !l.HasEstimatedCost ||
                     v.Quality==3 && (l.Missing || l.Cost!=0)) return false;
                 return v.Filter=="" || Has(x.Key,v.Filter) || Has(l.Type,v.Filter)
                     || Has(ItemNames.Lot(x.Key),v.Filter) || Has(T("a"+l.Account),v.Filter);
@@ -165,7 +186,7 @@ namespace ProbablyAccountant
                 bool unknown=lot.Missing && lot.Cost==0;
                 Figure(unknown?"—":N(lot.Cost),111);Figure(unknown?"—":N(lot.Reserve),111);
                 Figure(unknown?"—":N(lot.Net),111);
-                Compact("  "+(lot.Missing?T("missingShort"):lot.Estimated?T("estShort"):
+                Compact("  "+(lot.Missing?T("missingShort"):lot.HasEstimatedCost?T("estShort"):
                     lot.Cost==0?T("freeShort"):""),112,lot.Missing);
                 End();
             }

@@ -21,7 +21,7 @@ namespace ProbablyAccountant
     {
         internal AdvCalendarUIManager Calendar;
         internal Image Tab;
-        internal TextMeshProUGUI Cutoff;
+        internal TextMeshProUGUI Cutoff, Daily, Reports;
 
         internal void Select()
         {
@@ -30,6 +30,23 @@ namespace ProbablyAccountant
             var through=Main.ClosedDay;
             ScriptFontSwap.Apply(Cutoff,L.T("calendarDate",L.T("day",StoreStation.GetDayCounter()),
                 through>0?L.T("cutoff",through):L.T("noClose")));
+            var book=Main.Current;
+            string left="",right="";
+            if(book!=null)
+            {
+                int count=book.Journal.Count-book.FirstIndex(book.Day);
+                left=L.T("liveSummary",Reader.N(book.Cash),count);
+                var week=Report.WeekToDate(book);
+                if(week.Days==0) right=L.T("weekWaiting");
+                else
+                {
+                    string status=week.Gap?L.T("coverageGap"):!week.Verified || week.BridgeCheck!=0?L.T("missingShort"):
+                        week.Estimated?L.T("estShort"):L.T("verified");
+                    right=L.T("weeklySummary",Reader.N(week.Profit),status);
+                }
+            }
+            ScriptFontSwap.Apply(Daily,left);
+            ScriptFontSwap.Apply(Reports,right);
             gameObject.SetActive(true);
         }
 
@@ -165,8 +182,23 @@ namespace ProbablyAccountant
             button.onClick.AddListener(index.Select);
             Caption(page,L.T("calendarIntro"),0,272,34);
             index.Cutoff=Caption(page,"",0,226,23);
-            AddChapter(calendar, page, false);
-            AddChapter(calendar, page, true);
+            index.Daily=AddChapter(calendar, page, false);
+            index.Reports=AddChapter(calendar, page, true);
+            // Pixel rules are children of the extra page only. The three
+            // native calendar sections keep their own layout and raycasts.
+            void Rule(float x,float y,float width,float height,Color32 color)
+            {
+                var line=RectNode(page,"CSA.Folio",new Vector2(width,height),x,y).gameObject.AddComponent<Image>();
+                line.raycastTarget=false;line.color=color;
+            }
+            var ink=new Color32(121,73,49,150);
+            Rule(0,0,2,360,ink);
+            foreach(int side in new[]{-1,1})
+            {
+                Rule(0,side*182,10,6,ink);Rule(0,side*190,4,6,ink);
+                Rule(side*353,272,230,2,ink);Rule(side*238,272,8,8,ink);
+                Rule(side*245,-302,404,2,ink);
+            }
         }
 
         private static TextMeshProUGUI Caption(Transform page,string value,float x,float y,int size)
@@ -183,7 +215,7 @@ namespace ProbablyAccountant
             return text;
         }
 
-        private static void AddChapter(AdvCalendarUIManager calendar, Transform page, bool reports)
+        private static TextMeshProUGUI AddChapter(AdvCalendarUIManager calendar, Transform page, bool reports)
         {
             var rect = RectNode(page, reports ? "CSA.Reports" : "CSA.Daily", new Vector2(408, 60),
                 reports ? 245 : -245, -166);
@@ -195,12 +227,17 @@ namespace ProbablyAccountant
             shadow.sprite=sprite;
             shadow.color=new Color32(81,50,41,73);shadow.raycastTarget=false;
             cover.gameObject.AddComponent<Image>().sprite=sprite;
-            Caption(page,L.T(reports?"reportsTip":"dailyTip"),reports?245:-245,-230,22);
+            Caption(page,L.T(reports?"reportsTip":"dailyTip"),reports?245:-245,-222,22);
+            var summary=Caption(page,"",reports?245:-245,-269,24);
+            summary.color=reports?Paper.Sea:Paper.Rust;
+            summary.fontStyle=FontStyles.Bold;
+            summary.enableWordWrapping=false;
             button.onClick.AddListener(() =>
             {
                 calendar.CloseUI();
                 Main.Open(reports);
             });
+            return summary;
         }
 
         // Trace the counter's left edge and the phone towards the centre of
@@ -345,47 +382,71 @@ namespace ProbablyAccountant
         // The calendar index shows the front covers straight on.
         private static Sprite Cover(bool reports)
         {
-            const int w = 36, h = 44;
-            var pixels = new Color32[w * h];
-            void Fill(int x, int y, int width, int height, int rgb)
+            const int w=72,h=88;
+            var pixels=new Color32[w*h];
+            void Box(int x,int y,int dx,int dy,int color)
             {
-                var color = new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
-                for (int row = y; row < y + height; row++)
-                    for (int col = x; col < x + width; col++) pixels[row * w + col] = color;
+                var c=Paper.Rgb(color);
+                for(int i=x;i<x+dx;i++)
+                    for(int j=y;j<y+dy;j++) pixels[(h-1-j)*w+i]=c;
             }
-            const int ink = 0x231F29, gold = 0xE9BE6C, paper = 0xF1DBA2;
-            int leather = reports ? 0x296364 : 0x99493B, shade = reports ? 0x163A45 : 0x542738;
-            int light = reports ? 0x42817A : 0xC26949;
-            Fill(2, 3, 32, 40, ink);
-            Fill(1, 4, 34, 38, ink);
-            Fill(2, 4, 32, 37, shade);
-            Fill(5, 5, 28, 5, 0xAC7652);
-            Fill(6, 6, 27, 1, paper);
-            Fill(6, 8, 27, 1, paper);
-            Fill(24, 1, 4, 9, 0xAC342F);
-            Fill(25, 3, 1, 7, 0xEF7340);
-            Fill(2, 10, 32, 32, leather);
-            Fill(3, 41, 30, 1, light);
-            Fill(4, 10, 2, 31, light);
-            Fill(7, 10, 1, 32, shade);
-            Fill(2, 13, 5, 2, gold);
-            Fill(2, 36, 5, 2, gold);
-            Fill(10, 13, 21, 26, gold);
-            Fill(11, 14, 19, 24, shade);
-            Fill(12, 15, 17, 22, leather);
-            Fill(14, 32, 13, 2, gold);
-            Fill(14, 18, 13, 1, gold);
-            if (reports)
+            void Frame(int x,int y,int dx,int dy,int color)
             {
-                for (int bar = 0; bar < 3; bar++) Fill(15 + 4 * bar, 20, 3, 4 + 3 * bar, paper);
+                Box(x+2,y,dx-4,dy,color);
+                Box(x,y+2,dx,dy-4,color);
+                Box(x+1,y+1,dx-2,dy-2,color);
             }
-            else
+            const int ink=0x332a37, brass=0xc59456, gilt=0xe5ba73, foil=0xffdf9c;
+            int dark=reports?0x253742:0x4c2b37, fold=reports?0x314d51:0x6b3940;
+            int hide=reports?0x386762:0x924937, rim=reports?0x56847a:0xb36547;
+            int glint=reports?0x78a08c:0xcf8856;
+            // Square fore-edge, raised spine, split silk bookmark.
+            Frame(2,7,68,74,ink);Frame(4,9,64,70,dark);
+            Box(15,68,51,9,0x976045);Box(15,70,51,6,0xdab275);
+            Box(19,71,39,1,0xf2d59c);Box(22,74,44,1,0xf8d895);
+            Box(57,72,10,1,0xb68d57);Box(16,73,20,1,0xb78c57);
+            for(int i=0;i<9;i++)
             {
-                Fill(15, 28, 11, 2, paper);
-                Fill(15, 27, 1, 1, paper);
-                Fill(25, 27, 1, 1, paper);
-                Fill(19, 20, 3, 8, paper);
-                Fill(17, 20, 7, 1, paper);
+                int length=12+Math.Abs(i-4);
+                Box(46+i,71,1,length,i==0||i==8?ink:i==2?0xe57147:0xa33c37);
+            }
+            Frame(2,2,68,69,ink); Frame(4,4,64,65,fold);
+            Box(15,5,52,62,hide);
+            Box(16,4,49,1,glint);Box(17,5,48,1,rim);
+            Box(6,5,6,63,hide);Box(7,5,2,61,rim);Box(13,5,2,65,dark);
+            Box(15,6,1,60,rim);Box(6,70,7,7,fold);Box(8,71,4,5,hide);
+            for(int y=9;y<65;y+=4){Box(18,y,1,2,rim);Box(64,y,1,2,fold);}
+            foreach(int y in new[]{11,56})
+            {
+                Box(4,y,9,7,dark);Box(4,y+1,9,4,brass);Box(6,y+1,5,3,gilt);Box(7,y+1,2,2,foil);
+            }
+            Frame(21,10,41,52,dark);Frame(21,9,41,52,brass);Frame(22,10,39,50,fold);
+            Frame(24,12,35,46,hide);
+            foreach(int y in new[]{12,54})
+            {
+                Box(26,y,31,1,brass);
+                Box(24,y,3,3,gilt);Box(56,y,3,3,gilt);
+                Box(40,y,3,3,foil);
+            }
+            // The two gilt marks repeat the ones on the actual desk.
+            for(int pass=1;pass>=0;pass--)
+            {
+                int color=pass==1?dark:gilt,x=29+pass,y=24+pass;
+                if(reports)
+                {
+                    Box(x,y+21,25,2,color);
+                    for(int i=0;i<3;i++)
+                    {
+                        Box(x+2+8*i,y+13-6*i,5,7+6*i,color);
+                        if(pass==0) Box(x+2+8*i,y+13-6*i,5,2,foil);
+                    }
+                }
+                else
+                {
+                    Box(x,y,25,4,color);Box(x,y+4,3,3,color);Box(x+22,y+4,3,3,color);
+                    Box(x+10,y+4,5,18,color);Box(x+5,y+20,15,3,color);
+                    if(pass==0) {Box(x,y,25,1,foil);Box(x+10,y+4,1,16,foil);}
+                }
             }
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
             owned.Add(tex);

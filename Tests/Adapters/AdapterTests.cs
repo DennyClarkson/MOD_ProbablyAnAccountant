@@ -54,6 +54,7 @@ namespace ProbablyAccountant
             int story = checks;
             Production();
             CraftingReplay();
+            StackReceiptReplay();
             FermentationReplay();
             int production = checks - story;
             VendingAndLease();

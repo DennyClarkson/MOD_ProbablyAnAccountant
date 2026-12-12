@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace ProbablyAccountant
 {
@@ -47,13 +49,26 @@ namespace ProbablyAccountant
             if (amount > principal) Post(returnId, A.Cash, A.Other, amount - principal, Flow.Investing);
         }
 
+        // A vending balance alone can trigger a principal lookup at every close.
+        // Keep references in voucher order, including the reset at each gap.
+        readonly List<Entry> georgioEntries = new List<Entry>();
+        void IndexGeorgio(Entry e)
+        {
+            if (e.Kind == Kind.Gap ||
+                e.Kind == Kind.Opening && e.Lines.Any(l => l.Debit == A.Receivable && l.Credit == A.Capital) ||
+                e.Kind == Kind.Post && e.Id.StartsWith("Georgio.", StringComparison.Ordinal) &&
+                e.Lines.Any(l => l.Flow == Flow.Investing && (l.Debit == A.Receivable || l.Credit == A.Receivable)))
+                georgioEntries.Add(e);
+        }
+
         // Older loans used "#<voucher>" instead of "/<counter>". Generic
         // opening balances are ambiguous and never increase a valuation.
         internal decimal GeorgioPrincipal(int through, bool settleOpening = false)
         {
             decimal principal = 0;
-            foreach (var e in Entries(First, through))
+            foreach (var e in georgioEntries)
             {
+                if (e.Day > through) break;
                 if (e.Kind == Kind.Gap) { principal = 0; continue; }
                 if (e.Kind == Kind.Opening)
                 {
@@ -67,7 +82,6 @@ namespace ProbablyAccountant
                         if (l.Debit == A.Receivable && l.Credit == A.Capital) principal += l.Amount;
                     continue;
                 }
-                if (e.Kind != Kind.Post || !e.Id.StartsWith("Georgio.", StringComparison.Ordinal)) continue;
                 foreach (var l in e.Lines)
                 {
                     if (l.Flow != Flow.Investing) continue;

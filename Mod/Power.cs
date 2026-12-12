@@ -182,9 +182,9 @@ namespace ProbablyAccountant
             var row = q.Rows.FirstOrDefault(r => r.Eligible && r.Source == source && r.Host == machine && r.Units == units);
             if (row?.Share == 0) return null;
             var charge = new NightCharge { Invoice = q.Invoice, Row = row?.Row ?? -1, Amount = row?.Share, Split = q.Split };
-            // Furnaces prove successful production only at the later physical
-            // match. Other tracked machines already have a live batch here.
-            if (machine.identifier == "furnace") return charge;
+            // These machines prove production after the draw. Other tracked
+            // machines already have a live batch here.
+            if (machine.identifier == "furnace" || machine.identifier == "hydroponic") return charge;
             string job = PowerDestination(b, source);
             if (job != null) charge.Assign(b, job);
             return null;
