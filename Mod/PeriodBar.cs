@@ -119,7 +119,8 @@ namespace ProbablyAccountant
                 End();
             }
             if(v.From<Book.First || (r==null?Book.HasCloseGap(v.From,to):r.Gap && r.Expected>0))
-                Text(T("partialWarning"),920,true);
+                Text(v.From<Book.First && cut>=Book.First && !Book.HasCloseGap(Book.First,to)?
+                    T("startsLate",Book.First):T("partialWarning"),920,true);
             Rule(940,1);
         }
     }

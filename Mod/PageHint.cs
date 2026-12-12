@@ -34,7 +34,7 @@ namespace ProbablyAccountant
 
         void IPointerExitHandler.OnPointerExit(PointerEventData data)=>Dismiss();
         void OnDisable()=>Dismiss();
-        void Dismiss()
+        internal void Dismiss()
         {
             if(pending!=null) StopCoroutine(pending);
             pending=null;

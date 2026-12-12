@@ -65,7 +65,7 @@ namespace ProbablyAccountant
                 Rejected(()=>ExportWriter.Save("ok",files,Write,Get)),"complete, verified and not overwritten");
         }
 
-        static string Key(string key)=>key;
+        static string Key(string key)=>key=="closedPositionAt"?"as of":key;
         static string Summary(Entry e)=>e.Id;
         static string Number(decimal value)=>value.ToString("0.############################",CultureInfo.InvariantCulture);
         static Dictionary<string,byte[]> Files(Book book,int from,int to,int span=Period.Week,bool full=false)
@@ -160,6 +160,18 @@ namespace ProbablyAccountant
                 "open issues do not contaminate sealed checks");
             Check(Rows("19-policy").Count==7 && Rows("20-notes").Last()["notes"]=="'=live, \"term\"\r\nnext",
                 "original policy and guarded live terms");
+
+            files=Files(b,15,15,1);
+            var pos=Rows("05-statements").Where(x=>x["reports"]=="position").ToArray();
+            Check(pos.Single(x=>x["metric"]=="aCash")["current"]=="1075" &&
+                pos.All(x=>x["current / quality"]=="as of 14") &&
+                Rows("05-statements").Where(x=>x["reports"]!="position").All(x=>x["current"]=="") &&
+                Rows("21-overview").Single(x=>x["metric"]=="cashEnd")["amount"]=="1055.5",
+                "live cash and last closed position have separate amounts and explicit cutoffs");
+            Check(Rows("00-index").Single(x=>x["xFile"]=="05-statements.csv")["quality"]=="as of 14" &&
+                Rows("00-index").Single(x=>x["xFile"]=="04-trial.csv")["xTo"]=="" &&
+                Rows("17-checks").Single()["csvEstimate"]=="" && Rows("17-checks").Single()["csvMissing"]=="",
+                "no invented closed interval or inherited flags in a live-only export");
 
             files=Files(b,8,10,7,true);
             Check(Rows("05-statements").Single(x=>x["metric"]=="net")["diff"]=="","unequal periods");

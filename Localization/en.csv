@@ -436,7 +436,7 @@ csvRate,Monthly discount rate at close (%)
 csvValue,Saved equity valuation
 csvModel,Valuation model version
 export,Export
-exportScope,Includes all accounts for the selected dates regardless of filters. Snapshots are independent of the save.
+exportScope,All accounts are included regardless of filters. Each export is saved separately and survives a rollback.
 exported,Saved vouchers for days {0} to {1} in {2}
 exportError,Export failed. Check the mod data directory and free space.
 exportNone,No vouchers to export for this period.
@@ -891,14 +891,14 @@ xEstimates,Estimated vouchers
 xScopeNote,Statements exclude open entries. A new period can show the last closed position. Blank cells mean unavailable or inapplicable. Stock is a live snapshot. Weeks and months are clipped to the selected range and overlap.
 xSignNote,Balances and net activity in T-accounts and the trial balance are debit-positive. Percentages use 100 for 100%. Money is in game credits.
 exportBook,Export books
-exportPrompt,Choose dates for the reports, supporting records and index. Each export gets its own folder.
+exportPrompt,Choose which dates to save. Each set of reports and entries gets its own folder.
 exportRange,Page dates
 exportSelected,Export this period
 exportEverything,Export all dates
 exportJournal,Vouchers only
 exportOne,Save journal CSV
 exportPackage,Open 00-index.csv first. See 21-overview.csv for shop results and 05-statements.csv for the three statements.
-exportBasis,Entries can include today. Reports use closed days. Stock and contract snapshots are from day {0}.
+exportBasis,Results include open entries. Statements use closed days. Stock and terms are from day {0}.
 exportToday,Today is still open. Choose Export all dates for prior statements.
 exportDone,Saved and verified {0} CSV files. Index at {1}
 xUnassigned,Unassigned balance (credit positive)
@@ -984,7 +984,7 @@ profitDelta,Change in profit   {0}
 profitTentativeDelta,Profit change   {0}  ·  Provisional
 shopDifference,Cash change {0}     ·     Net profit {1}
 noDifference,No adjustments are needed this period.
-whyGuide,Start with profit. Add positive amounts and subtract negative ones to get cash change. Select an adjustment for its entries.
+whyGuide,Add the signed amounts below to profit to get the change in cash. Select a row to see the transactions.
 cashMath,Starting cash {0} plus the change of {1} leaves {2}.
 knownChange,Recorded net cash change
 cashGap,Some days are missing. Activity excludes changes to cash from reopening the books.
@@ -1024,8 +1024,8 @@ prevWeek,Last week
 showSource,Show source  +
 hideSource,Hide source  −
 weekActivity,This week's entries
-upcomingShort,Rent due {0}    {1}    ·    Short by {2} at current cash
-upcomingDue,Rent due {0}    {1}    ·    {2} left after rent
+upcomingShort,Rent {1} due {0}    ·    Short by {2} at current cash
+upcomingDue,Rent {1} due {0}    ·    {2} left before other bills
 viewLease,View lease
 rentReminderHint,Based on cash now and the current quote, before other overnight charges.
 effectSum,Total adjustment   {0}
@@ -1069,3 +1069,10 @@ lotFurnace,Furnace batch #{0}
 lotMachineRecycle,Recycling batch #{0}
 lotMachineStrip,Night dismantling #{0}
 lotRecipe,Recipe #{0}
+closedPositionAt,Balance sheet only · Close of day
+firstPage,First
+lastPage,Last
+cashListHint,Show the vouchers behind this account.
+exportLive,Export today’s results
+todayExportBalance,For today alone, the balance sheet shows balances at the close of day {0}.
+startsLate,This book starts on day {0}. Totals exclude earlier days.

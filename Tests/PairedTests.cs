@@ -31,6 +31,51 @@ namespace ProbablyAccountant
                 all.Dr==dr && all.Cr==cr,"trial balance "+from+".."+to);
         }
 
+        static void CheckGrouping()
+        {
+            var b=new Book("mixed",1);
+            b.Opening(A.Cash,12000);
+            for(int k=1;k<=13;k++)
+            {
+                int n=1+(k*7)%11;
+                var order=Enumerable.Range(0,n).Select(i=>new Part("fruit/"+k+"/"+i,"fruit")).ToArray();
+                b.Buy(b.Id("order"),10*n,order);
+                b.Sell(b.Id("sale"),13*n,order);
+                if(k%4==0) b.Close(b.Day,b.Cash);
+            }
+            // Both sides of a sale must stay together when they fit.
+            foreach(A? a in new A?[]{null,A.Cash,A.Goods,A.Cost,A.Sales,A.Interest})
+            foreach(int size in new[]{1,2,3,4,5,6,10,28,4096})
+            foreach(var period in new[]{(1,b.Day),(2,3),(b.Day,b.Day)})
+            {
+                var all=b.Entries(period.Item1,period.Item2)
+                    .SelectMany(e=>e.Lines.Where(l=>!a.HasValue || l.Debit==a || l.Credit==a)).ToList();
+                var last=new PairedLedger(b,period.Item1,period.Item2,a,int.MaxValue,size);
+                int count=0;
+                var seen=new System.Collections.Generic.Dictionary<int,int>();
+                for(int i=0;i<last.Pages;i++)
+                {
+                    var page=new PairedLedger(b,period.Item1,period.Item2,a,i,size);
+                    Check(page.Page==i && page.Pages==last.Pages && page.Dr==last.Dr && page.Cr==last.Cr &&
+                        page.Count==all.Count && page.Rows.Count<=size && (page.Rows.Count!=0 || page.Count==0),
+                        "mixed voucher page limits");
+                    foreach(var row in page.Rows)
+                    {
+                        Check(row.Line==all[count++],"no omitted or duplicated line");
+                        if(seen.TryGetValue(row.Index,out int first) && first!=i)
+                            Check(b.Journal[row.Index].Lines.Count(l=>!a.HasValue || l.Debit==a || l.Credit==a)>size,
+                                "only oversized vouchers may wrap");
+                        seen[row.Index]=i;
+                    }
+                    if(i==last.Pages-1) Check(page.Rows.SequenceEqual(last.Rows) && last.Page==i,"clamp to final mixed page");
+                }
+                Check(count==all.Count,"all matching lines present");
+            }
+            Compare(b,1,b.Day);
+            Compare(b,2,3);
+            Compare(b,b.Day,b.Day);
+        }
+
         public static void Run()
         {
             var b=new Book("paired",6);
@@ -111,6 +156,9 @@ namespace ProbablyAccountant
                     page.Cr==page.Dr,"full month page "+i);
             }
             Compare(dense,1,Period.Month);
+            Check(first.Rows.Count==4 && last.Rows.Count==3 && last.Rows[0].Index==last.Rows[1].Index,
+                "do not leave cost on the next page");
+            CheckGrouping();
         }
     }
 }

@@ -58,6 +58,8 @@ namespace ProbablyAccountant
         string Status(int day)=>T(day==book.Day?"today":book.IsClosed(day)?"csvClosed":"csvOpen");
         string Quality(Report p)=>T(p==null || p.Days==0?"apWhynoDays":p.Gap?"coverageGap":
             p.Provisional?"provisional":"verified");
+        bool PositionOnly=>current.Expected==0 && book.IsClosed(cutoff);
+        string PositionStatus()=>T("closedPositionAt")+" "+cutoff.ToString(Invariant);
         string CompareStatus()=>T(comparison==Comparison.Ready?"verified":comparison==Comparison.Absent?"chartNoPrior":
             comparison==Comparison.Unequal?"compareLength":comparison==Comparison.Unverified?"compareCheck":
             current.Complete?"comparePriorGap":prior.Complete?"compareThisGap":"compareGap");
@@ -105,9 +107,11 @@ namespace ProbablyAccountant
                 bool live=basis=="xSnapshot", working=basis=="xWorking";
                 bool closed=basis=="xSealed";
                 int? first=live?book.Day:working || closed && current.Expected>0?(int?)from:null;
-                int? last=live?book.Day:working?to:cutoff>=book.First?(int?)cutoff:null;
+                bool position=file=="05-statements" && PositionOnly;
+                int? last=live?book.Day:working?to:cutoff>=book.First && (!closed || current.Expected>0 || position)?(int?)cutoff:null;
                 index.Add(new object[]{name,T(title),T(basis),first,last,closed?current.Days:(int?)null,
-                    closed?Quality(current):null,compare?prior?.From:null,compare?prior?.To:null,compare?CompareStatus():null});
+                    position?PositionStatus():closed?Quality(current):null,compare?prior?.From:null,
+                    compare?prior?.To:null,compare?CompareStatus():null});
                 return name;
             }
             yield return new KeyValuePair<string,byte[]>(Name("01-journal","journal","xWorking"),

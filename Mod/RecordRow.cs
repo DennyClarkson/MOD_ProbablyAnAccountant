@@ -18,7 +18,7 @@ namespace ProbablyAccountant
             readonly LayoutElement layout;
             readonly PageHint tip;
             readonly List<TextMeshProUGUI> cells=new List<TextMeshProUGUI>(7);
-            RectTransform spine;
+            RectTransform spine,metricLine;
             Action click;
             int fields;
             float left;
@@ -62,15 +62,25 @@ namespace ProbablyAccountant
 
             internal void Bind(float width,int height,Action open,string hint,bool stripe,bool grouped)
             {
-                click=open;
-                tip.tooltipText=hint;
-                fields=0;
-                left=0;
                 rect.SetParent(ui.CurrentContainer,false);
                 rect.sizeDelta=new Vector2(width,height);
                 layout.minWidth=layout.preferredWidth=width;
                 layout.minHeight=layout.preferredHeight=height;
+                Replace(open,hint,stripe,grouped);
+            }
+
+            // Keep the RectTransform and layout in place on page changes.
+            // An empty slot retains the spine but neither focus nor a hit box.
+            internal void Replace(Action open,string hint,bool stripe,bool grouped=false)
+            {
+                tip.Dismiss();
+                click=open;
+                tip.tooltipText=hint;
+                fields=0;
+                left=0;
+                button.interactable=button.targetGraphic.raycastTarget=open!=null;
                 var tint=button.colors;
+                tint.disabledColor=Color.clear;
                 tint.colorMultiplier=1;
                 tint.fadeDuration=0;
                 tint.selectedColor=tint.normalColor=grouped?new Color32(55,103,83,43):
@@ -79,6 +89,7 @@ namespace ProbablyAccountant
                 tint.pressedColor=Paper.Mark;
                 button.colors=tint;
                 if(spine) spine.gameObject.SetActive(false);
+                if(metricLine) metricLine.gameObject.SetActive(false);
                 // TMP initialises its default font sizes in Awake. Let that
                 // run on a new cell before applying this row's type scale.
                 rect.gameObject.SetActive(true);
@@ -123,6 +134,24 @@ namespace ProbablyAccountant
                 left+=width+gap;
             }
 
+            // Keep the account and the supporting reference on separate
+            // baselines. A long item name never shrinks the account above.
+            internal void AccountCell(string account,string detail,int width)
+            {
+                float x=left;
+                Cell(account,width,gap:0,bold:true);
+                var name=cells[fields-1].rectTransform;
+                name.sizeDelta=new Vector2(width,23);
+                name.anchoredPosition=new Vector2(x,10);
+                if(string.IsNullOrEmpty(detail)) return;
+                left=x;
+                Cell(detail,width,ink:Paper.Secondary,gap:0);
+                var note=cells[fields-1];
+                note.fontSizeMax=16;
+                note.rectTransform.sizeDelta=new Vector2(width,21);
+                note.rectTransform.anchoredPosition=new Vector2(x,-11);
+            }
+
             internal void Divide()
             {
                 if(!spine)
@@ -152,15 +181,27 @@ namespace ProbablyAccountant
                 tint.highlightedColor=solid?Paper.Ink:Paper.Cream;
                 tint.pressedColor=solid?new Color32(86,57,48,255):Paper.Mark;
                 button.colors=tint;
-                Cell(caption,width,ink:solid?Paper.Cream:Paper.Ink,gap:0);
+                if(!metricLine)
+                {
+                    metricLine=Create(rect,"CSA.MetricRule");
+                    metricLine.anchorMin=new Vector2(0,1);
+                    metricLine.anchorMax=Vector2.one;
+                    metricLine.offsetMin=new Vector2(0,-3);
+                    metricLine.offsetMax=Vector2.zero;
+                    var edge=metricLine.gameObject.AddComponent<Image>();
+                    edge.color=Paper.Bronze;
+                    edge.raycastTarget=false;
+                }
+                metricLine.gameObject.SetActive(true);
+                Cell(caption+"   ›",width,ink:solid?Paper.Cream:Paper.Ink,gap:0,bold:true);
                 var label=cells[0];
                 label.rectTransform.sizeDelta=new Vector2(width,28);
-                label.rectTransform.anchoredPosition=new Vector2(0,17);
+                label.rectTransform.anchoredPosition=new Vector2(0,15);
                 left=0;
                 Cell(amount,width,true,solid?Paper.Cream:ink,gap:0,bold:true);
                 var figure=cells[1];
                 figure.rectTransform.sizeDelta=new Vector2(width,35);
-                figure.rectTransform.anchoredPosition=new Vector2(0,-12);
+                figure.rectTransform.anchoredPosition=new Vector2(0,-14);
                 figure.fontSizeMax=26;
                 Show();
             }

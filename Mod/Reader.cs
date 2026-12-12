@@ -262,7 +262,7 @@ namespace ProbablyAccountant
                     AnalysisPages.Notes(ui,r); break;
             }
             End();
-            Paper.Apply(ui.Handle,daily);
+            Paper.Apply(ui.Handle,daily,reuse);
             if(!reuse) ui.Show();
             Paper.Fit(ui.Handle,Main.LargePrint,pos);
             // Setting normalizedPosition on a fresh ScrollRect can force a
@@ -300,20 +300,62 @@ namespace ProbablyAccountant
             int start=v.Offset*size;
             return Enumerable.Range(start,Math.Min(total-start,size));
         }
-        static void PageControls(int count)
+        static void PageControls(int count,Func<bool> rebind=null)
         {
-            if(count>1) Button("‹",()=>{v.Offset--;Refresh();},55,enabled:v.Offset>0);
-            Compact(T("pages",v.Offset+1,count),count>=100?225:155,true);
-            if(count>1) Button("›",()=>{v.Offset++;Refresh();},55,enabled:v.Offset+1<count);
-            if(count<3) return;
+            var owner=ui;
+            var view=v;
+            Button prev=null,next=null,first=null,last=null;
+            TMP_InputField number=null;
             int target=v.Offset+1;
-            void Go()
+            string Label()=>T("pages",v.Offset+1,count);
+            TextMeshProUGUI label=null;
+            void Sync()
             {
-                if(target<1 || target>count){notice=T("invalidPage",count);Render();return;}
-                v.Offset=target-1; Refresh();
+                Paper.EnableTurn(prev,v.Offset>0);
+                Paper.EnableTurn(next,v.Offset<count-1);
+                Paper.EnableTurn(first,v.Offset>0);
+                Paper.EnableTurn(last,v.Offset<count-1);
             }
-            Search(target.ToString(),108,s=>target=int.TryParse(s,out int p)?p:-1,Go,"pageNumber");
-            Button(T("pageGo"),Go,104);
+            void Turn(int page)
+            {
+                if(!ReferenceEquals(owner,ui) || !ReferenceEquals(view,v) || !label || page<0 || page>=count) return;
+                if(page==v.Offset) return;
+                v.Offset=page;
+                if(rebind==null || !rebind()) {Refresh();return;}
+                target=v.Offset+1;
+                label.text=Label();
+                if(number) number.SetTextWithoutNotify(target.ToString());
+                Sync();
+            }
+            Button Arrow(string caption,int width,Action turn)
+            {
+                Button(caption,turn,width);
+                ui.Last.button.name="CSA.Turn";
+                return ui.Last.button;
+            }
+            int arrowWidth=count>7?46:55;
+            if(count>1) prev=Arrow("‹",arrowWidth,()=>Turn(v.Offset-1));
+            Compact(Label(),count>=100?166:155,true);
+            label=ui.Last.text;
+            if(count>1) next=Arrow("›",arrowWidth,()=>Turn(v.Offset+1));
+            if(count>3)
+            {
+                int width=count>7?68:104;
+                first=Arrow(T("firstPage"),width,()=>Turn(0));
+                last=Arrow(T("lastPage"),width,()=>Turn(count-1));
+            }
+            if(count>7)
+            {
+                void Go()
+                {
+                    if(target<1 || target>count){notice=T("invalidPage",count);Render();return;}
+                    Turn(target-1);
+                }
+                Search(target.ToString(),82,s=>target=int.TryParse(s,out int p)?p:-1,Go,"pageNumber");
+                number=ui.Last.input;
+                Button(T("pageGo"),Go,80);
+            }
+            Sync();
         }
         static IEnumerable<TItem> Paginate<TItem>(List<TItem> items)=>
             PageIndices(items.Count).Select(i=>items[i]);

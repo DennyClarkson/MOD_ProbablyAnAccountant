@@ -22,7 +22,12 @@ namespace ProbablyAccountant
 
         static void CashT()
         {
-            if(v.Page=="tDaily" && v.SingleAccount && Accounts[v.Account]==A.Cash) return;
+            if(v.Page=="tDaily" && v.SingleAccount && Accounts[v.Account]==A.Cash)
+            {
+                int cash=v.Account+1;
+                Navigate("journal",x=>x.Account=cash);
+                return;
+            }
             ShopT(A.Cash);
         }
 
@@ -46,7 +51,8 @@ namespace ProbablyAccountant
             }
             Slot(T("shopReceived"),visible?s.Moves.Received:(decimal?)null,"receivedHint",()=>ActivityJournal(ActivityFilter.Received));
             Slot(T("shopPaid"),visible?s.Moves.Paid:(decimal?)null,"paidHint",()=>ActivityJournal(ActivityFilter.Paid));
-            Slot(T(s.Open?"shopCashNow":"cashEnd"),s.Cash,"cashNowHint",CashT);
+            bool cashPage=v.Page=="tDaily" && v.SingleAccount && Accounts[v.Account]==A.Cash;
+            Slot(T(s.Open?"shopCashNow":"cashEnd"),s.Cash,cashPage?"cashListHint":"cashNowHint",CashT);
             string profit=T(s.Provisional || s.Gap?"shopTentative":s.Open?"shopLive":
                 s.Estimated?"shopEstimate":"shopProfit");
             Slot(profit,visible?s.Profit:(decimal?)null,s.Open?"liveHint":"resultHint",Profit,true);
@@ -123,7 +129,7 @@ namespace ProbablyAccountant
                 string label=T(key), money=total?N(amount):Signed(amount);
                 void Open()=>ActivityJournal(ActivityFilter.Activity,key,accounts);
                 var line=OpenRow(TWidth,36,Open,label+"  "+money+"\n"+T("seeItems"),(stripe++&1)!=0,total);
-                line.Cell(label,683,ink:total?Paper.Sea:Paper.Ink,gap:0,bold:total);
+                line.Cell(label+"   ›",683,ink:total?Paper.Sea:Paper.Ink,gap:0,bold:total);
                 line.Cell(money,223,true,bold:total);
                 line.Show();
             }
@@ -184,7 +190,7 @@ namespace ProbablyAccountant
                 string title=T(effect.Key+(effect.Effect>0?"Up":"Down")), amount=Signed(effect.Effect);
                 void Trace()=>ActivityJournal(ActivityFilter.Activity,effect.Key,effect.Accounts,adjustment:true);
                 var row=OpenRow(TWidth,36,Trace,title+"   "+amount+"\n"+T("seeItems"),(n++&1)!=0);
-                row.Cell(title,683,gap:0);
+                row.Cell(title+"   ›",683,gap:0);
                 row.Cell(amount,223,true);
                 row.Show();
             }

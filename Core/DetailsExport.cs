@@ -80,8 +80,8 @@ namespace ProbablyAccountant
                 decimal? Read(decimal value)=>p.Days==0?null:(decimal?)value;
                 row(Side(p),p.Expected>0?(int?)p.From:null,p.Expected>0?(int?)p.To:null,Quality(p),p.Days,p.Expected,
                     r.FirstMissing==0?null:(int?)r.FirstMissing,r.LastMissing==0?null:(int?)r.LastMissing,
-                    r.FirstUnclearSeal,r.Issues.Count,r.Estimates.Count,r.Corrections.Count,Flag(p.Estimated),
-                    Flag(p.Missing),Read(p.PositionCheck),Read(p.EquityCheck),Read(p.CashCheck),Read(p.BridgeCheck),
+                    r.FirstUnclearSeal,r.Issues.Count,r.Estimates.Count,r.Corrections.Count,
+                    p.Days==0?null:Flag(p.Estimated),p.Days==0?null:Flag(p.Missing),Read(p.PositionCheck),Read(p.EquityCheck),Read(p.CashCheck),Read(p.BridgeCheck),
                     Read(p.End[A.Suspense]),Read(p.GapCash),Read(p.GapEquity),Read(-p.End[A.Suspense]),
                     Read(p.StockDifference),Read(p.BridgeCheck-p.StockDifference),p.Days>0?(int?)p.UncostedSales:null);
             }

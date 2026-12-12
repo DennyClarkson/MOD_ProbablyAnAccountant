@@ -436,7 +436,7 @@ csvRate,日结月折现率 (%)
 csvValue,日结权益估值
 csvModel,估值模型版本
 export,统一导出
-exportScope,导出所选日期的所有科目，不受搜索或筛选影响。CSV 只读导出，回档不覆盖旧文件。
+exportScope,导出包含所选日期的全部科目。筛选不影响导出，每次另存，回档不会覆盖。
 exported,已导出第 {0} 至 {1} 天的凭证，位置为 {2}
 exportError,导出未完成。请检查模组数据目录和磁盘空间。
 exportNone,所选期间没有可导出的凭证。
@@ -458,7 +458,7 @@ shortFlow,现金流量表
 shortBridge,利润与现金
 reclassModel,模型 2 剔除存货与设备间的非现金转入转出，设备灭失损失作非现金调整。历史估值保留原模型。
 metric,指标
-tHow,点任意一行看凭证
+tHow,点一行看原始凭证
 tPaired,{0}   {1}   {2}
 tCounter,对方科目
 cashActivity,现金变动
@@ -891,15 +891,15 @@ xEstimates,估算凭证数
 xScopeNote,报表不计未结凭证。新期间可显示最近日结的财务状况。空白表示不可用或不适用。批次库存为当前快照。周月数据按所选期间截取，彼此重叠。
 xSignNote,T 账和试算表的余额及净发生额以借方为正。百分数以 100 表示 100%。金额以游戏货币计。
 exportBook,导出账簿
-exportPrompt,选择要导出的日期。全套包含报表、明细和索引，文件保存在同一个文件夹。
+exportPrompt,选一个日期范围。全套报表和明细会保存在同一个文件夹里。
 exportRange,本页期间
 exportSelected,导出本期全套
 exportEverything,导出全账套
 exportJournal,仅凭证
 exportOne,导出凭证 CSV
 exportPackage,先打开 00-index.csv。21-overview.csv 是经营简报，三张正式报表在 05-statements.csv。
-exportBasis,账簿可含今天未结的分录。报表只计已结日，库存和合同快照取自第 {0} 天。
-exportToday,本页只有今天，尚无日结。要看以往报表，请选「导出全账套」。
+exportBasis,简报和流水包含未结交易。报表只计已结日，库存和合同按第 {0} 天列示。
+exportToday,今天还没结账。要看以往的三大报表，选「导出全账套」。
 exportDone,已导出并校验 {0} 份 CSV。索引文件在 {1}
 xUnassigned,未分配来源净额（贷方为正）
 xStockDifference,来源未明的非现金存货净增
@@ -984,7 +984,7 @@ profitDelta,赚亏比上期变化  {0}
 profitTentativeDelta,赚亏变动  {0}  ·  暂计
 shopDifference,现金净变动 {0}     ·     账面赚亏 {1}
 noDifference,本期没有需要加减的差额。
-whyGuide,从账面赚亏开始，加上正数、减去负数就得到现金变动。点一项可以追到原交易。
+whyGuide,把下列带正负号的金额和净利润相加，就能算出现金变动。点一行看相关交易。
 cashMath,起初有 {0}，这段时间变动 {1}，最后剩 {2}。
 knownChange,有记录的现金净变动
 cashGap,期间有缺日，只统计有记录的交易。重新建账的余额变化另列。
@@ -1024,8 +1024,8 @@ prevWeek,上周
 showSource,查看原始记录 +
 hideSource,收起原始记录 −
 weekActivity,看本周流水
-upcomingShort,{0} 交房租 {1}    ·    按现有现金还差 {2}
-upcomingDue,{0} 交房租 {1}    ·    付完还剩 {2}
+upcomingShort,{0} 交租 {1}    ·    按现有现金还差 {2}
+upcomingDue,{0} 交租 {1}    ·    预留后剩 {2}，其他费用另计
 viewLease,查看租约
 rentReminderHint,按现在的现金和合同报价计算。未扣其他夜间费用。
 effectSum,调整合计  {0}
@@ -1069,3 +1069,10 @@ lotFurnace,熔炉批次 #{0}
 lotMachineRecycle,回收批次 #{0}
 lotMachineStrip,夜间拆解 #{0}
 lotRecipe,手工制作 #{0}
+closedPositionAt,仅列资产负债表 · 日结日
+firstPage,首页
+lastPage,末页
+cashListHint,查看这段时间所有现金收付的凭证。
+exportLive,导出今日简报与明细
+todayExportBalance,只选今天时，资产负债表显示第 {0} 天结账时的余额。
+startsLate,这本账从第 {0} 天开始。更早的日子不计入合计。

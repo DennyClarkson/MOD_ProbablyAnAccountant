@@ -14,6 +14,7 @@ namespace ProbablyAccountant
         static readonly Sprite[] Pages=new Sprite[2];
         static Sprite ticket,chevron;
         internal static readonly Color32 Ink=Rgb(0x392f35), Rust=Rgb(0x8c3b30), Sea=Rgb(0x235656);
+        internal static readonly Color32 Secondary=Rgb(0x694931), Bronze=Rgb(0xad7546);
         internal static readonly Color32 Cream=Rgb(0xffefbc), Mark=Rgb(0xd5a15b);
         internal static Color32 Rgb(int c)=>new Color32((byte)(c>>16),(byte)(c>>8),(byte)c,255);
 
@@ -174,16 +175,25 @@ namespace ProbablyAccountant
             if(face) txt.font=face;
         }
 
+        internal static void EnableTurn(Button button,bool enabled)
+        {
+            if(!button || button.interactable==enabled) return;
+            button.interactable=enabled;
+            var text=button.GetComponentInChildren<TextMeshProUGUI>(true);
+            if(text) text.color=enabled?Ink:Rgb(0x806b50);
+        }
+
         static void ButtonInk(Button btn,bool daily)
         {
             var bg=btn.targetGraphic as Image;
             if(!bg) return;
-            bool good=btn.name=="CSA.Good", alert=btn.name=="CSA.Alert";
-            bool selected=btn.name=="CSA.Active" || btn.name=="CSA.Chosen" || good || alert;
+            string name=btn.name;
+            bool good=name=="CSA.Good", alert=name=="CSA.Alert";
+            bool selected=name=="CSA.Active" || name=="CSA.Chosen" || good || alert;
             bool red=alert || daily && !good;
-            bool index=btn.name=="CSA.Index" || btn.name=="CSA.Chosen";
-            bool amount=btn.name=="CSA.Number";
-            bool link=btn.name=="CSA.Link" || amount;
+            bool index=name=="CSA.Index" || name=="CSA.Chosen";
+            bool amount=name=="CSA.Number";
+            bool link=name=="CSA.Link" || amount;
             bg.sprite=link?null:Ticket();
             bg.type=link?Image.Type.Simple:Image.Type.Sliced;
             bg.color=Color.white;
@@ -244,64 +254,73 @@ namespace ProbablyAccountant
         {
             foreach(var txt in root.GetComponentsInChildren<TextMeshProUGUI>(true))
             {
-                if(txt.name=="CSA.Cell" || txt.name=="CSA.TNumber" || txt.name=="CSA.Summary") continue;
-                if(txt.GetComponentInParent<TMP_Dropdown>() || txt.GetComponentInParent<TMP_InputField>()) continue;
-                if(txt.name=="CSA.Print" || txt.name=="Label" && ((Color32)txt.color).r==55) continue;
+                string name=txt.name;
+                if(name=="CSA.Cell" || name=="CSA.TNumber" || name=="CSA.Summary" || name=="CSA.Print") continue;
+                // A control owns the type and ink of its own children.
+                // Do not style every caption again as a standalone label.
+                if(txt.GetComponentInParent<Selectable>(true)) continue;
                 Color32 color=txt.color;
-                Color32 ink=txt.name=="CSA.Section" || color.r==253 && color.g==210?(daily?Rust:Sea):Ink;
-                txt.color=txt.name=="CSA.Band"?Cream:txt.name=="CSA.Warning"?Rust:
-                    txt.name=="CSA.Figure"?ValueInk(txt.text,ink):ink;
-                Typeface(txt,txt.name=="CSA.Figure");
+                if(name=="Label" && color.r==55) continue;
+                Color32 ink=name=="CSA.Section" || color.r==253 && color.g==210?(daily?Rust:Sea):Ink;
+                txt.color=name=="CSA.Band"?Cream:name=="CSA.Warning"?Rust:
+                    name=="CSA.Figure"?ValueInk(txt.text,ink):ink;
+                Typeface(txt,name=="CSA.Figure");
             }
-            foreach(var btn in root.GetComponentsInChildren<Button>(true))
-                if(btn.name!="Date" && btn.name!="CSA.Record" && !btn.GetComponentInParent<TMP_Dropdown>() &&
-                    !btn.GetComponentInParent<TMP_InputField>()) ButtonInk(btn,daily);
-            foreach(var bar in root.GetComponentsInChildren<Scrollbar>(true))
-                if(bar.targetGraphic) bar.targetGraphic.color=Rgb(0xb98156);
             foreach(var field in root.GetComponentsInChildren<Selectable>(true))
             {
+                if(field is Button btn && btn.name!="Date" && btn.name!="CSA.Record" &&
+                    !btn.GetComponentInParent<TMP_Dropdown>(true) && !btn.GetComponentInParent<TMP_InputField>(true))
+                {
+                    ButtonInk(btn,daily);
+                    continue;
+                }
+                if(field is TMP_InputField input) {InputInk(input); continue;}
+                if(field is TMP_Dropdown drop) {DropdownInk(drop); continue;}
+                if(field is Scrollbar bar && bar.targetGraphic) bar.targetGraphic.color=Rgb(0xb98156);
                 var colors=field.colors;
                 if(colors.fadeDuration==0) continue;
                 colors.fadeDuration=0;
                 field.colors=colors;
             }
-            foreach(var input in root.GetComponentsInChildren<TMP_InputField>(true))
+        }
+
+        static void InputInk(TMP_InputField input)
+        {
+            Field(input);
+            input.customCaretColor=true; input.caretColor=Ink;
+            input.selectionColor=new Color32(113,132,111,95);
+            if(input.textComponent)
             {
-                Field(input);
-                input.customCaretColor=true; input.caretColor=Ink;
-                input.selectionColor=new Color32(113,132,111,95);
-                if(input.textComponent)
-                {
-                    input.textComponent.color=Ink;
-                    input.textComponent.richText=false;
-                    input.textComponent.fontSize=18;
-                    Typeface(input.textComponent);
-                }
-                if(input.placeholder is TMP_Text hint)
-                {
-                    hint.color=Rgb(0x735139);
-                    hint.enableAutoSizing=true;
-                    hint.fontSizeMax=17;hint.fontSizeMin=13;
-                    hint.enableWordWrapping=false;
-                    Typeface(hint);
-                }
+                input.textComponent.color=Ink;
+                input.textComponent.richText=false;
+                input.textComponent.fontSize=18;
+                Typeface(input.textComponent);
             }
-            foreach(var drop in root.GetComponentsInChildren<TMP_Dropdown>(true))
+            if(input.placeholder is TMP_Text hint)
             {
-                Field(drop);
-                foreach(var arrow in drop.GetComponentsInChildren<Image>(true))
-                    if(arrow!=drop.targetGraphic && arrow.transform.parent==drop.transform &&
-                        arrow.name.IndexOf("arrow",StringComparison.OrdinalIgnoreCase)>=0)
-                    {
-                        arrow.sprite=Chevron();arrow.type=Image.Type.Simple;arrow.color=Rust;
-                    }
-                if(drop.captionText)
+                hint.color=Rgb(0x735139);
+                hint.enableAutoSizing=true;
+                hint.fontSizeMax=17;hint.fontSizeMin=13;
+                hint.enableWordWrapping=false;
+                Typeface(hint);
+            }
+        }
+
+        static void DropdownInk(TMP_Dropdown drop)
+        {
+            Field(drop);
+            foreach(var arrow in drop.GetComponentsInChildren<Image>(true))
+                if(arrow!=drop.targetGraphic && arrow.transform.parent==drop.transform &&
+                    arrow.name.IndexOf("arrow",StringComparison.OrdinalIgnoreCase)>=0)
                 {
-                    drop.captionText.color=Ink;
-                    drop.captionText.enableAutoSizing=true;
-                    drop.captionText.fontSizeMax=18; drop.captionText.fontSizeMin=13;
-                    Typeface(drop.captionText);
+                    arrow.sprite=Chevron();arrow.type=Image.Type.Simple;arrow.color=Rust;
                 }
+            if(drop.captionText)
+            {
+                drop.captionText.color=Ink;
+                drop.captionText.enableAutoSizing=true;
+                drop.captionText.fontSizeMax=18; drop.captionText.fontSizeMin=13;
+                Typeface(drop.captionText);
             }
         }
 
@@ -328,7 +347,7 @@ namespace ProbablyAccountant
             window.SetPosition(where);
         }
 
-        internal static void Apply(CustomUIWindow window,bool daily)
+        internal static void Apply(CustomUIWindow window,bool daily,bool reuse)
         {
             var root=window.root;
             var frame=window.frame;
@@ -343,13 +362,16 @@ namespace ProbablyAccountant
             }
             var bg=root.GetComponent<Image>()??root.AddComponent<Image>();
             bg.type=Image.Type.Simple;bg.sprite=Page(daily);bg.color=Color.white;
-            foreach(var image in root.GetComponentsInChildren<Image>(true))
+            if(!reuse)
             {
-                if(image==bg || image.transform.IsChildOf(content) || image.GetComponentInParent<Button>()) continue;
-                image.color=Color.clear;
+                foreach(var image in root.GetComponentsInChildren<Image>(true))
+                {
+                    if(image==bg || image.transform.IsChildOf(content) || image.GetComponentInParent<Button>()) continue;
+                    image.color=Color.clear;
+                }
+                var layout=content.GetComponent<LayoutGroup>();
+                if(layout) layout.padding=new RectOffset(246,30,15,38);
             }
-            var layout=content.GetComponent<LayoutGroup>();
-            if(layout) layout.padding=new RectOffset(246,30,15,38);
             Letter(content,daily);
         }
     }

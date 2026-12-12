@@ -8,13 +8,14 @@ namespace ProbablyAccountant
         {
             // On a fresh week the reader can still show the last sealed
             // position. Do not present zero activity for an empty interval.
-            bool positionOnly=current.Expected==0 && book.IsClosed(cutoff);
+            bool positionOnly=PositionOnly;
             void Value(string sheet,string key,Func<Report,decimal> amount)
             {
                 decimal? now=current.Days>0 || positionOnly && sheet=="position"?amount(current):null;
                 decimal? before=prior==null?null:amount(prior);
                 row(T(sheet),T(key),now,before,comparison==Comparison.Ready || comparison==Comparison.Unverified?
-                    ChartPage.Difference(now,before):null,CompareStatus(),Quality(current),prior==null?null:Quality(prior));
+                    ChartPage.Difference(now,before):null,CompareStatus(),
+                    positionOnly && sheet=="position"?PositionStatus():Quality(current),prior==null?null:Quality(prior));
             }
             Value("profit","aSales",p=>p.Revenue);
             Value("profit","aCost",p=>p.Cost);

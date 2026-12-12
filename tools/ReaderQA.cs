@@ -25,6 +25,8 @@ namespace ProbablyAccountant
             // Record both the callback and the time until pending canvas
             // layout is flushed. Do not mistake deferring work for saving it.
             var renderedPages=new List<(string Page,double Millis,double ThroughLayout,int Collections)>();
+            var turns=new List<(string Page,double Millis,double ThroughLayout,int Collections)>();
+            int blankChecks=0;
             void Timing(string group,List<(string Page,double Millis,double ThroughLayout,int Collections)> samples)
             {
                 if(samples.Count==0) return;
@@ -242,6 +244,8 @@ namespace ProbablyAccountant
                 if(summaries!=2*summaryKeys.Length) Emit("summary coverage="+summaries+" expected="+2*summaryKeys.Length);
                 if(test.TraceCost(redeem,ProbablyAccountant.Book.CommissaryKey)!=17 ||
                     test.TraceCost(purchase,ProbablyAccountant.Book.CommissaryKey)!=5.10m) Emit("commissary transfer cost");
+                if(turns.Count<8 || blankChecks<1) Emit("sheet turn coverage "+turns.Count+" blanks="+blankChecks);
+                Timing("sheetTurn",turns);
                 Timing("all",renderedPages);
                 foreach(var g in renderedPages.GroupBy(p=>p.Page).OrderBy(g=>g.Key)) Timing(g.Key,g.ToList());
                 Main.Warn("QA result pages="+count+" labels="+labels+" summaries="+summaries+" flags="+warnings+" synthetic="+
@@ -250,6 +254,69 @@ namespace ProbablyAccountant
             void Emit(string line)
             {
                 if(recorded.Add(line)){Main.Warn("QA "+line);warnings++;}
+            }
+            void CheckTurns(RectTransform page,string at)
+            {
+                var buttons=page.GetComponentsInChildren<Button>(false).Where(b=>b.name=="CSA.Turn").ToArray();
+                if(buttons.Length<2) return;
+                var owner=ui;
+                var account=v.SingleAccount?(A?)Accounts[v.Account]:null;
+                var original=v.Offset;
+                int step=buttons[1].interactable?1:-1;
+                // Close to the end as well as ordinary sheets, with all the
+                // original controls still present and the same date selected.
+                var sequence=new List<(int Button,int Page)>{(step>0?1:0,original+step),(step>0?0:1,original)};
+                var initial=new PairedLedger(Book,v.From,v.To,account,original,SheetRows);
+                if(initial.Pages>3 && buttons.Length!=4) {Emit(at+" missing first or last sheet");return;}
+                if(initial.Pages>3 && (original==0 || original==initial.Pages-1))
+                {
+                    sequence.Add(original==0?(3,initial.Pages-1):(2,0));
+                    sequence.Add((original==0?2:3,original));
+                }
+                foreach(var change in sequence)
+                {
+                    int expected=change.Page;
+                    var data=new PairedLedger(Book,v.From,v.To,account,expected,SheetRows);
+                    var button=buttons[change.Button];
+                    if(!button.interactable) {Emit(at+" cannot turn");return;}
+                    int gc=GC.CollectionCount(0);
+                    var timer=System.Diagnostics.Stopwatch.StartNew();
+                    button.onClick.Invoke();
+                    double click=timer.Elapsed.TotalMilliseconds;
+                    Canvas.ForceUpdateCanvases();
+                    timer.Stop();
+                    turns.Add(("sheetTurn",click,timer.Elapsed.TotalMilliseconds,GC.CollectionCount(0)-gc));
+                    if(!ReferenceEquals(owner,ui) || v.Offset!=expected || buttons[0].interactable!=(expected>0) ||
+                        buttons[1].interactable!=(expected<data.Pages-1)) {Emit(at+" sheet or buttons replaced");return;}
+                    if(buttons.Length==4 && (buttons[2].interactable!=buttons[0].interactable ||
+                        buttons[3].interactable!=buttons[1].interactable)) Emit(at+" jump availability");
+                    if(!page.GetComponentsInChildren<TextMeshProUGUI>(false).Any(t=>t.text==T("pages",expected+1,data.Pages)))
+                        Emit(at+" page number");
+                    if(data.Pages>7 && !page.GetComponentsInChildren<TMP_InputField>(false).Any(i=>i.text==(expected+1).ToString()))
+                        Emit(at+" jump input");
+                    var cells=page.GetComponentsInChildren<Button>(false).Where(b=>b.name=="CSA.Record" &&
+                        b.transform.Find("CSA.Divider")?.gameObject.activeSelf==true).ToArray();
+                    if(cells.Length!=SheetRows) {Emit(at+" sheet height");return;}
+                    for(int k=0;k<cells.Length;k++)
+                    {
+                        var row=cells[k];
+                        var hint=row.GetComponent<PageHint>().tooltipText;
+                        var values=row.GetComponentsInChildren<TextMeshProUGUI>(false);
+                        if(k>=data.Rows.Count)
+                        {
+                            blankChecks++;
+                            if(values.Length!=0 || !string.IsNullOrEmpty(hint) || row.interactable || row.targetGraphic.raycastTarget)
+                                Emit(at+" stale posting");
+                            continue;
+                        }
+                        var entry=data.Rows[k];
+                        if(!row.interactable || !row.targetGraphic.raycastTarget || !hint.StartsWith(VoucherId(entry.Index)+" ",StringComparison.Ordinal) ||
+                            !values.Any(cell=>cell.text.Contains(VoucherId(entry.Index))) ||
+                            values.Count(cell=>cell.name=="CSA.TNumber" && cell.text==N(entry.Line.Amount))!=(account.HasValue?1:2))
+                            Emit(at+" wrong posting "+entry.Index);
+                    }
+                }
+                if(v.Offset!=original) Emit(at+" wrong sheet restored");
             }
             void Advance()
             {
@@ -279,6 +346,8 @@ namespace ProbablyAccountant
                     if(active.Length!=usedRows || active.Length>MaxRecords || records.Count>MaxRecords) Emit(at+" record count");
                     foreach(var record in active)
                     {
+                        if(!record.interactable && v.Page=="tDaily" && !record.targetGraphic.raycastTarget &&
+                            record.GetComponentsInChildren<TextMeshProUGUI>(false).Length==0) continue;
                         if(!record.targetGraphic.raycastTarget || record.GetComponentsInChildren<TextMeshProUGUI>(false).Any(cell=>cell.raycastTarget))
                             Emit(at+" fragmented hit area");
                         var tip=record.GetComponent<PageHint>();
@@ -351,6 +420,7 @@ namespace ProbablyAccountant
                                 if(left.x<root.rect.xMin+12 || right.x>root.rect.xMax-15)
                                     Emit(at+" out="+key+" x="+(int)left.x+".."+(int)right.x);
                             }
+                            if(v.Page=="tDaily") CheckTurns(page,at);
                             count++;
                             Advance();
                         }

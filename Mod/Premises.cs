@@ -107,7 +107,7 @@ namespace ProbablyAccountant
             if(store==null || !store.IsPayingRent()) return;
             int days=store.GetRentDayCounter();
             decimal quote=store.GetRentValue();
-            if(quote<=0 || (days!=0 && Book.Cash>=quote)) return;
+            if(quote<=0 || days<0 || days>Period.Week || Book.Day>int.MaxValue-days) return;
             foreach(var item in Book.Entries(Book.Day,Book.Day))
                 if(item.Kind==Kind.RentPayment || item.Kind==Kind.Grace) return;
             RentStrip(days,quote,Book.Cash);

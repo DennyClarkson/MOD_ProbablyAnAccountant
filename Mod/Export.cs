@@ -30,19 +30,22 @@ namespace ProbablyAccountant
         {
             bool valid=v.From>0 && v.From<=v.To && v.To<=Book.Day;
             bool same=valid && v.From==Book.First && v.To==Book.Day;
+            bool todayOnly=valid && v.From==Book.Day;
+            bool recommendAll=todayOnly && !same;
             Text(T("exportPrompt"),900,true);
+            if(recommendAll) Text(T("exportToday"),892,true);
             if(!same)
             {
-                Row(); Shade(true);
+                Row(); if(!recommendAll) Shade(true);
                 Compact(T("exportRange"),215,true);
                 Compact(valid?Range(v.From,v.To):T("noClose"),330);
-                Button(T("exportSelected"),()=>Export(false,true),335,true,height:42,enabled:valid);
+                Button(T(todayOnly?"exportLive":"exportSelected"),()=>Export(false,true),335,!recommendAll,height:42,enabled:valid);
                 End();
             }
-            Row();
+            Row(); if(recommendAll || same) Shade(true);
             Compact(T("everyDate"),215,true);
             Compact(Range(Book.First,Book.Day),330);
-            Button(T("exportEverything"),()=>Export(true,true),335,!valid || same,height:42);
+            Button(T("exportEverything"),()=>Export(true,true),335,!valid || same || recommendAll,height:42);
             End();
             Row();
             Compact(T("exportJournal"),215,true);
@@ -62,10 +65,10 @@ namespace ProbablyAccountant
                 Rule(892,1);
             }
             if(notice!=null) {Text(notice,892,true);notice=null;}
-            Text(T("exportPackage"),892);
+            if(v.ExportPath==null || v.ExportFiles>1) Text(T("exportPackage"),892);
             Text(T("exportBasis",Book.Day),892);
             Text(T("exportScope"),892);
-            if(!same && valid && v.To==Book.Day && v.From==Book.Day) Text(T("exportToday"),892,true);
+            if(todayOnly && Book.IsClosed(Book.Day-1)) Text(T("todayExportBalance",Book.Day-1),892);
         }
 
         static void CopyFolder()

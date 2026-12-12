@@ -79,7 +79,7 @@ namespace ProbablyAccountant
             End();
         }
 
-        static void TPosting(PairedLedger.Posting row,bool oneAccount,bool stripe)
+        static RecordRow TPosting(PairedLedger.Posting row,bool oneAccount,bool stripe,RecordRow record=null)
         {
             const int height=46;
             var e=Book.Journal[row.Index];
@@ -94,12 +94,13 @@ namespace ProbablyAccountant
                 T("debit")+"  "+debit+"    "+T("credit")+"  "+credit+"    "+amount+"\n"+
                 (name!=details?name+"\n":"")+details).Trim().Replace("<","(").Replace(">",")");
             void Open()=>Navigate("voucher",x=>x.Selected=row.Index);
-            var record=OpenRow(TWidth,height,Open,info,stripe);
+            if(record==null) record=OpenRow(TWidth,height,Open,info,stripe);
+            else record.Replace(Open,info,stripe);
             void Side(A? label,string detail)
             {
                 if(!label.HasValue) {record.Cell(null,TSide,gap:0);return;}
-                record.Cell(T("a"+label.Value)+"\n"+detail,TCaption,gap:0);
-                record.Cell(amount,TNumber,true,name:"CSA.TNumber",gap:0);
+                record.AccountCell(T("a"+label.Value),detail,TCaption);
+                record.Cell(amount,TNumber,true,name:"CSA.TNumber",gap:0,bold:true);
             }
             // Reserve the second line for provenance. Both halves open the
             // same source even when the voucher has equal-price items.
@@ -116,6 +117,43 @@ namespace ProbablyAccountant
             record.Divide();
             Side(row.Right,single??Detail(flag,item));
             record.Show();
+            return record;
+        }
+
+        const int SheetRows=5;
+        static void FillSheet(PairedLedger data,RecordRow[] slots)
+        {
+            bool stripe=false;
+            int lines=slots?.Length??Math.Max(3,data.Rows.Count);
+            for(int k=0;k<lines;k++)
+            {
+                if(k<data.Rows.Count)
+                {
+                    if(k>0 && data.Rows[k].Index!=data.Rows[k-1].Index) stripe=!stripe;
+                    var row=TPosting(data.Rows[k],v.SingleAccount,stripe,slots?[k]);
+                    if(slots!=null) slots[k]=row;
+                }
+                else if(slots!=null)
+                {
+                    // Keep short pages the same height without imaginary
+                    // postings. There is nothing to select in this space.
+                    if(slots[k]==null) slots[k]=OpenRow(TWidth,46,null,"",false);
+                    else slots[k].Replace(null,"",false);
+                    slots[k].Cell(null,TSide,gap:0);
+                    slots[k].Divide();
+                    slots[k].Show();
+                }
+                else
+                {
+                    TRow();
+                    if(data.Count==0 && (k&1)!=0) Shade(false);
+                    int height=data.Count==0?34:46;
+                    TLabel(data.Count==0 && k==0?T(v.SingleAccount?"tNo":"tNoPosts"):" ",TSide,height);
+                    Spine(height);
+                    TLabel(" ",TSide,height);
+                    End();
+                }
+            }
         }
 
         static void DailyT()
@@ -139,8 +177,7 @@ namespace ProbablyAccountant
             Compact(T("tHow"),272);
             Button(T("navJournal"),()=>JournalFor(),168);
             End();
-            const int pageSize=5;
-            var t=new PairedLedger(Book,v.From,v.To,account,v.Offset,pageSize);
+            var t=new PairedLedger(Book,v.From,v.To,account,v.Offset,SheetRows);
             v.Offset=t.Page;
             if(!t.Observed) {Text(T("tNoRecords"),TWidth,true);return;}
 
@@ -164,22 +201,8 @@ namespace ProbablyAccountant
             ui.BeginColumn(TGap,TextAnchor.UpperLeft);
             THeader(account);
             Bal(account.HasValue?"begin":"allOpening",t.Opening);
-            // On the last page leave the page turners under the pointer.
-            // Don't fabricate clickable entries to fill a short sheet.
-            for(int k=0;k<(t.Pages>1?pageSize:Math.Max(3,t.Rows.Count));k++)
-            {
-                if(k<t.Rows.Count) TPosting(t.Rows[k],v.SingleAccount,(k&1)!=0);
-                else
-                {
-                    TRow();
-                    if((k&1)!=0) Shade(false);
-                    int height=t.Count==0?34:46;
-                    TLabel(t.Count==0 && k==0?T(account.HasValue?"tNo":"tNoPosts"):" ",TSide,height);
-                    Spine(height);
-                    TLabel(" ",TSide,height);
-                    End();
-                }
-            }
+            var slots=t.Pages>1?new RecordRow[SheetRows]:null;
+            FillSheet(t,slots);
             Rule(TWidth,1);
             TRow();
             Shade(true);
@@ -197,7 +220,21 @@ namespace ProbablyAccountant
                 if(v.To==Book.Day) Button(T("weekActivity"),()=>ChangePeriod(Book.Day,Period.Week),215);
                 else Button(T("prev"),()=>Browse(-1),215);
             }
-            else if(t.Pages>1) PageControls(t.Pages);
+            else if(t.Pages>1)
+            {
+                int entries=Book.Journal.Count,day=Book.Day;
+                bool TurnSheet()
+                {
+                    // The native window may stay open while the world changes.
+                    // Invalidate the totals as well if a new event arrived.
+                    if(Book.Day!=day || Book.Journal.Count!=entries || slots.Any(slot=>!slot.Alive)) return false;
+                    var next=new PairedLedger(Book,v.From,v.To,account,v.Offset,SheetRows);
+                    if(next.Page!=v.Offset || next.Pages!=t.Pages) return false;
+                    FillSheet(next,slots);
+                    return true;
+                }
+                PageControls(t.Pages,TurnSheet);
+            }
             else Compact(T("postingCount",t.Count),190,true);
             if(t.Pending>0)
                 Button(T("missingShort")+"  "+t.Pending,()=>JournalFor(Reconciliation.Unresolved),148);

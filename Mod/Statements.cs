@@ -178,6 +178,13 @@ namespace ProbablyAccountant
                 }
                 End();
             }
+            else
+            {
+                Row(); Shade(true);
+                Compact(T("closedPositionAt")+" "+r.To,622,true);
+                Button(T("tToday"),()=>Jump(Book.Day,1,"tDaily"),260);
+                End();
+            }
             int sheet=r.Days==0?1:v.Sheet;
             if(sheet==0)
             {
