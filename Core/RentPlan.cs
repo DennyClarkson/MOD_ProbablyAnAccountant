@@ -9,7 +9,7 @@ namespace ProbablyAccountant
         internal readonly int Day;
         internal readonly decimal Cash;
         internal readonly decimal? LastBill, Quote;
-        internal readonly bool Settled;
+        internal readonly bool Settled, NoServicePayment;
         internal decimal? Rate=>Quote??LastBill;
         internal decimal? AfterServices=>Cash-Rate;
 
@@ -17,7 +17,11 @@ namespace ProbablyAccountant
         {
             Day=book.Day;
             Cash=book.Cash;
-            LastBill=LastNight(book,Day-1);
+            var previous=LastNight(book,Day-1);
+            // A closed night with no service payment does not establish
+            // tonight's price. Only a live selection can quote zero.
+            NoServicePayment=previous==0;
+            LastBill=NoServicePayment?null:previous;
             Quote=quote;
             Settled=settled;
         }
@@ -59,7 +63,7 @@ namespace ProbablyAccountant
                     return null;
                 bill+=l.Amount;
             }
-            return bill>0?bill:(decimal?)null;
+            return bill;
         }
     }
 

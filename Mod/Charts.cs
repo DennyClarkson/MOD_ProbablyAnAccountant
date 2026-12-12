@@ -148,7 +148,14 @@ namespace ProbablyAccountant
                 Caption(b, T("pages", page.Number, page.Total) + "     " + range, Plot.Width - 116);
                 b.End();
             }
-            else if (compare) Caption(b, range);
+            else if (compare && (!previous || page.Columns.Length > 1)) Caption(b, range);
+            if (page.FirstShortDays != 0 || page.LastShortDays != 0)
+            {
+                var coverage = page.FirstShortDays == 0 ? T("chartLastShort", page.LastShortDays)
+                    : page.LastShortDays == 0 ? T("chartFirstShort", page.FirstShortDays)
+                    : T("chartBothShort", page.FirstShortDays, page.LastShortDays);
+                Caption(b, T("chartShort", coverage));
+            }
 
             var rows = new PlotRow[previous ? 2 : 1];
             bool legacyPower = false;
@@ -159,6 +166,8 @@ namespace ProbablyAccountant
                 {
                     var period = page.Columns[i].Earlier(p * shift);
                     row.Dates[i] = period.To < 1 ? "—" : Span(Math.Max(1, period.From), period.To);
+                    if (period.To > 0 && (i == 0 && page.FirstShortDays != 0 ||
+                        i == page.Columns.Length - 1 && page.LastShortDays != 0)) row.Dates[i] += " *";
                     if (period.CanOpen(book))
                     {
                         // Returning from either date link should show the same
@@ -167,30 +176,47 @@ namespace ProbablyAccountant
                         row.Open[i] = () => { remember(selected); openDay(period.To); };
                     }
                     var report = period.Read(book);
-                    if (report == null) { row.Notes[i] = T("chartMissing"); row.Marks[i] = PlotMark.Gap; continue; }
+                    if (report == null)
+                    {
+                        row.Notes[i] = row.Unavailable = T("chartMissing");
+                        row.Marks[i] = PlotMark.Gap;
+                        continue;
+                    }
                     legacyPower |= Views[view].Key == "chartInputs" && report.LegacyRecipePower;
                     var seal = report.Complete ? book.LastClose(period.To)?.Seal : null;
                     if (seal != null)
                         for (int s = 0; s < metrics.Length; s++)
                             row.Values[s][i] = metrics[s].Value(report, seal);
-                    row.Notes[i] = Events(book, report, seal, Views[view].Key, i == 0, out row.Marks[i]);
+                    row.Notes[i] = Events(book, report, seal, Views[view].Key, i == 0, out row.Marks[i], out row.Unavailable);
                 }
             }
             if (legacyPower) Caption(b, T("legacyPower"));
             Plot.Draw(b, names, rows, false, Views[view].Key == "chartMargins", page.Selected);
-            Caption(b, T("chartHint"));
+            if (page.Columns.Length > 1) { Caption(b, T("chartHint")); return; }
+            if (rows.All(row => row.Unavailable != null)) { Caption(b, T("chartDateHint")); return; }
+            foreach (var row in rows)
+                if (row.Unavailable != null) Caption(b, T("chartNoReading", row.Dates[0], row.Unavailable));
+            Caption(b, T(previous ? "chartBarsPair" : "chartBars"));
         }
 
-        private static string Events(Book book, Report report, Entry seal, string view, bool first, out PlotMark mark)
+        private static string Events(Book book, Report report, Entry seal, string view, bool first, out PlotMark mark,
+            out string unavailable)
         {
             var events = new List<string>();
             if (view == "chartInputs" && report.LegacyRecipePower) events.Add(T("legacyPower"));
-            if (seal == null) events.Add(T("chartMissing"));
-            else if (report.Provisional) events.Add(T("chartCheck"));
-            if (seal != null && view == "chartMargins" && !report.MarginsAvailable)
-                events.Add(T(report.Revenue<=0?"apWhynoRevenue":"apWhymissingCost"));
-            else if (view == "chartTurns" && !report.Turnover.HasValue)
-                events.Add(T(report.MeanInventory <= 0 ? "apWhynoInventory" : "apWhynoTurn"));
+            unavailable = null;
+            if (seal == null) unavailable = T("chartMissing");
+            else
+            {
+                if (report.Provisional) events.Add(T("chartCheck"));
+                if (view == "chartMargins" && !report.MarginsAvailable)
+                    unavailable = T(report.Revenue == 0 ? "chartNoSales" : report.Revenue < 0 ? "apWhynoRevenue" : "apWhymissingCost");
+                else if (view == "chartTurns" && !report.Turnover.HasValue)
+                    unavailable = T(report.MeanInventory <= 0 ? "apWhynoInventory" : "apWhynoTurn");
+                else if (view == "chartHistory" && !seal.Valuation.HasValue)
+                    unavailable = T("chartNoValuation");
+            }
+            if (unavailable != null) events.Add(unavailable);
             var previous = book.LastClose(report.From - 1)?.Seal;
             bool changed = false, policy = false, rent = false, grace = false, loss = false, equipment = false;
             foreach (var current in book.Entries(report.From, report.To))

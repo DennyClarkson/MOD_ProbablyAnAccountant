@@ -1,6 +1,5 @@
 using System;
 using System.Globalization;
-using System.Linq;
 
 namespace ProbablyAccountant
 {
@@ -24,6 +23,7 @@ namespace ProbablyAccountant
         internal int First => Columns[0].From;
         internal int Last => Columns[Columns.Length - 1].To;
         internal readonly int Selected;
+        internal readonly int FirstShortDays, LastShortDays;
 
         // The change belongs to a pair of recorded readings. A gap on
         // either side is not a zero, even when the other reading exists.
@@ -53,6 +53,15 @@ namespace ProbablyAccountant
                 int last = i == count - 1 ? to : origin + (i + 1) * length - 1;
                 Columns[i - start] = new ChartPeriod(first, last);
             }
+            // A clipped week on the same line as a full week can look like
+            // a sharp decline. Warn about the range, never scale up a total.
+            if (weekly && Columns.Length > 1)
+            {
+                int head = Columns[0].To - First + 1;
+                int tail = Last - Columns[Columns.Length - 1].From + 1;
+                if (head < Period.Week) FirstShortDays = head;
+                if (tail < Period.Week) LastShortDays = tail;
+            }
         }
     }
 
@@ -63,11 +72,22 @@ namespace ProbablyAccountant
         internal readonly string[] Labels;
         internal string Offset => origin == 0 ? null : origin.ToString("G29", CultureInfo.InvariantCulture);
 
-        internal static ChartScale Fit(decimal?[][] values)
+        internal static ChartScale Fit(decimal?[][] values, bool includeZero = false)
         {
-            var numbers = values.SelectMany(row => row).Where(x => x.HasValue).Select(x => x.Value).ToArray();
-            if (numbers.Length == 0) return null;
-            decimal min = numbers.Min(), max = numbers.Max();
+            // Bars encode distance from zero. A history line can instead
+            // magnify a narrow range of balances. Neither invents a value.
+            bool any = false;
+            decimal min = includeZero ? 0 : decimal.MaxValue;
+            decimal max = includeZero ? 0 : decimal.MinValue;
+            foreach (var series in values)
+                foreach (var amount in series)
+                {
+                    if (!amount.HasValue) continue;
+                    any = true;
+                    min = Math.Min(min, amount.Value);
+                    max = Math.Max(max, amount.Value);
+                }
+            if (!any) return null;
             // Small changes on large balances can round to identical tick labels
             // or even the same double. Subtract the base in decimal first.
             bool relative = min != max && Math.Sign(min) == Math.Sign(max) &&

@@ -20,7 +20,7 @@ chartInputs,生产投入与电力
 chartMargins,利润率
 chartHistory,历史估值
 chartForecast,未来自由现金流
-chartWeekly,每周一点
+chartWeekly,按周汇总
 chartCompare,对比上期
 chartPrior,上期 · {0}
 chartNoPrior,上期无可用记录
@@ -1135,7 +1135,7 @@ openingCash,现金变动 {0}
 openingResult,赚亏 {0}
 openingLook,回看
 priorWeekSummary,上周净利 {0}    ·    {1}
-chartDaily,每日一点
+chartDaily,逐日查看
 chartSingle,只看本期
 chartForecastUnit,按周预测，基于所选截止日的日结数据。
 tNoAmount,物品等记录见下方。
@@ -1185,3 +1185,18 @@ apNoCostRead,售出商品的成本缺少依据，不能当成免费取得。
 apNoTurnRead,库存周转算不出来，无法推算能卖几天。
 apNoTurnCost,没有正数的销售成本，无法按成本估算库存周转。
 apQuickCashLeft,现有现金扣掉账面应付还剩 {0}。
+planZero,今晚服务费 0
+planZeroSource,更改服务选择会更新预算。只有实际付款才记账。
+planNoPayment,昨晚没有服务扣款记录。关店后会按今晚的选择估算费用。
+chartBars,从 0 开始看，向右为正，向左为负。点横条或日期查期末 T 账。
+chartBarsPair,实心是本期，空心是上期。点横条或日期查对应的期末 T 账。
+chartDateHint,点有日结记录的日期查看当天 T 账。
+chartNoValuation,这天没有可用的估值
+chartWhole,看全部走势
+chartRecent,看最近一周
+chartNoSales,没有卖货收入，算不出利润率
+chartNoReading,{0}  ·  {1}
+chartFirstShort,本页首周只有 {0} 天
+chartLastShort,本页末周只有 {0} 天
+chartBothShort,本页首周 {0} 天，末周 {1} 天
+chartShort,* {0}，周总额按所选天数计算。

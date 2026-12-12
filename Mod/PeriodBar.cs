@@ -86,7 +86,7 @@ namespace ProbablyAccountant
 
             // Summary and working books already show confidence beside their
             // amounts. Keep comparisons with the reports they describe.
-            if(!live && empty && v.Page!="charts" && v.Page!="overview")
+            if(!live && empty && v.Page!="overview")
             {
                 int week=Navigation.PreviousStart(Book,Period.Week);
                 int month=Navigation.PreviousStart(Book,Period.Month);
@@ -104,10 +104,22 @@ namespace ProbablyAccountant
                 if(v.Page!="review") AuditLink(r,unit,225);
                 Compact(PeriodCaption(r,unit),230,true);
                 if(v.Page=="charts")
-                    Button(T("allClosed"),()=>{
-                        Push();v.From=Book.First;v.To=Book.Day-1;v.Span=Math.Max(1,v.To-v.From+1);
-                        v.Anchor=v.Matched=v.ChartDay=0;Refresh();
-                    },227);
+                {
+                    bool whole=v.From==Book.First && to==Book.Day-1;
+                    Button(T(whole?"chartRecent":"chartWhole"),()=>{
+                        Push();
+                        if(whole)
+                        {
+                            int day=Book.LastClose(Book.Day-1)?.Seal.Day??Book.Day-1;
+                            ChangePeriod(day,Period.Week);
+                            return;
+                        }
+                        v.From=Book.First;v.To=Book.Day-1;v.Span=Math.Max(1,v.To-v.From+1);
+                        v.Anchor=v.Matched=v.ChartDay=0;
+                        v.Compare=v.Dates=false;
+                        Refresh();
+                    },227,enabled:!whole || Period.Start(to,Period.Week)>Book.First);
+                }
                 else if(v.Page!="review" && v.Page!="valuation")
                 {
                     if((unit==Period.Week || unit==Period.Month) && v.From>unit && r.Expected<unit)

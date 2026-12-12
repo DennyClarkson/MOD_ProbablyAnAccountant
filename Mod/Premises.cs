@@ -99,7 +99,7 @@ namespace ProbablyAccountant
 #if READER_QA
             if(fixture!=null)
             {
-                var example=NightBudget.Read(Book,Book.Day,Book.Cash,v.Compare?17:(decimal?)null);
+                var example=NightBudget.Read(Book,Book.Day,Book.Cash,v.Adjustment?0:v.Compare?17:(decimal?)null);
                 if(!v.Raw) plan=example?.Rent(v.Dates?0:2,v.Advanced?12:111234.56m);
                 return example;
             }
@@ -131,11 +131,13 @@ namespace ProbablyAccountant
         static string RentDate(RentPlan plan)=>plan.Days==0?T("rentToday"):T("day",plan.DueDay);
 
         static string Budget(decimal balance)=>T(balance<0?"planShort":"planLeft",N(Math.Abs(balance)));
-        static string BudgetSource(NightBudget night)=>T(night.Quote.HasValue?"planQuote":"planAssume");
+        static string BudgetSource(NightBudget night)=>T(night.Quote==0?"planZeroSource":
+            night.Quote.HasValue?"planQuote":"planAssume");
         static string BudgetDetail(NightBudget night,RentPlan plan)
         {
             if(!night.Rate.HasValue) return "";
             decimal bill=night.Rate.Value;
+            if(bill==0) return T("planZero");
             if(plan==null) return T("planOnly",N(bill),Budget(night.AfterServices.Value));
             string end=Budget(plan.AfterNight.Value);
             return plan.Days==0?T("planTonight",N(bill),end):
@@ -157,7 +159,7 @@ namespace ProbablyAccountant
             if(v.To!=Book.Day) return;
             var night=TodayBudget(out var plan);
             if(night==null || plan==null && !night.Rate.HasValue) return;
-            if(plan!=null && plan.Days>0 && night.Rate.HasValue && (showTonight || night.AfterServices<0))
+            if(plan!=null && plan.Days>0 && night.Rate>0 && (showTonight || night.AfterServices<0))
             {
                 string tonight=BudgetDetail(night,null);
                 bool receipts=night.LastBill.HasValue && !night.Quote.HasValue;
@@ -168,13 +170,21 @@ namespace ProbablyAccountant
                 bill.Show();
             }
             string tip=plan==null?"":RentSummary(plan)+"\n";
-            tip+=night.Rate.HasValue?BudgetDetail(night,plan)+"\n"+BudgetSource(night):T("rentReminderHint");
+            tip+=night.Rate.HasValue?BudgetDetail(night,plan)+"\n"+BudgetSource(night):
+                T(night.NoServicePayment?"planNoPayment":"rentReminderHint");
             Row();
             var line=OpenRow(TWidth,39,()=>OpenShop(Book.Day),tip,true);
             const int link=160;
             if(plan==null)
             {
                 line.Cell(BudgetDetail(night,null),TWidth-link,ink:night.AfterServices<0?Paper.Rust:Paper.Ink,gap:0,bold:true);
+            }
+            else if(night.Quote==0)
+            {
+                line.Cell(T("planWhen",RentDate(plan),N(plan.Quote)),260,gap:0,bold:true);
+                line.Cell(T("planZero"),228,gap:0);
+                line.Cell(T("planPay",Budget(plan.AfterRent)),TWidth-link-488,
+                    ink:plan.AfterRent<0?Paper.Rust:Paper.Sea,gap:0,bold:true);
             }
             else if(night.Rate.HasValue)
             {
@@ -200,9 +210,14 @@ namespace ProbablyAccountant
                 Text(RentSummary(plan),890,true);
                 if(plan.AfterRent<0) ui.Last.text.name="CSA.Warning";
             }
-            if(night==null || !night.Rate.HasValue) return;
+            if(night==null) return;
+            if(!night.Rate.HasValue)
+            {
+                if(night.NoServicePayment) Compact(T("planNoPayment"),890);
+                return;
+            }
             string detail=BudgetDetail(night,plan);
-            bool shortfall=(plan?.AfterNight??night.AfterServices)<0;
+            bool shortfall=night.Rate>0 && (plan?.AfterNight??night.AfterServices)<0;
             if(night.LastBill.HasValue)
             {
                 Row();

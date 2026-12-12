@@ -20,7 +20,7 @@ chartInputs,Production and power
 chartMargins,Margins
 chartHistory,Saved valuations
 chartForecast,Projected FCFF
-chartWeekly,Plot weeks
+chartWeekly,By week
 chartCompare,Compare prior
 chartPrior,Prior · {0}
 chartNoPrior,No prior records in range
@@ -1135,7 +1135,7 @@ openingCash,Cash change {0}
 openingResult,Profit {0}
 openingLook,Review
 priorWeekSummary,Last week net {0}    ·    {1}
-chartDaily,Plot days
+chartDaily,By day
 chartSingle,This period
 chartForecastUnit,Weekly forecast based on the selected closing date.
 tNoAmount,See other records below.
@@ -1185,3 +1185,18 @@ apNoCostRead,The cost of goods sold is missing. Treating it as zero would overst
 apNoTurnRead,There is no usable turnover figure to estimate how long stock will last.
 apNoTurnCost,With no positive cost of sales, stock turnover cannot be estimated at cost.
 apQuickCashLeft,Cash would cover the amount due with {0} left.
+planZero,Services tonight  0
+planZeroSource,Changing the selection updates this estimate. Only actual payments are posted.
+planNoPayment,No service payment was recorded last night. Check tonight’s selection after closing.
+chartBars,Positive values extend right of zero and negative values left. Select a bar or date for closing T-accounts.
+chartBarsPair,Solid bars show this period. Outlines show the prior period. Select a bar or date for its closing T-accounts.
+chartDateHint,Select a recorded closing date to open its T-accounts.
+chartNoValuation,No valuation for this date
+chartWhole,Full history
+chartRecent,Latest week
+chartNoSales,No sales revenue to calculate a margin
+chartNoReading,{0}  ·  {1}
+chartFirstShort,First week shown covers {0} of 7 days
+chartLastShort,Last week shown covers {0} of 7 days
+chartBothShort,First week covers {0} of 7 days, last week {1} of 7
+chartShort,* {0}. Totals use the selected days.

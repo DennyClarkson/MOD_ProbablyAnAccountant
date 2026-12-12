@@ -77,7 +77,7 @@ namespace ProbablyAccountant
             var b=new Book("forecast",19);
             b.Opening(A.Cash,244);
             RentPlan Read(int days=1,decimal quote=219)=>NightBudget.Read(b,b.Day,b.Cash)?.Rent(days,quote);
-            Check(Read().Night.LastBill==null && Read().AtPayment==null && Read().AfterRent==25,
+            Check(Read().Night.LastBill==null && !Read().Night.NoServicePayment && Read().AtPayment==null && Read().AfterRent==25,
                 "no invoice history is different from free nights");
             b.Power("converter#1",null,3);
             b.Post("daytime",A.Expense,A.Cash,24,Flow.Operating);
@@ -145,9 +145,15 @@ namespace ProbablyAccountant
             }
             WithNight(()=>{});
             b.Close(2,b.Cash);
-            Check(Read().Night.LastBill==null,"do not reuse an old paid night");
+            Check(Read().Night.LastBill==null && Read().Night.NoServicePayment && Read().AtPayment==null,
+                "no service debit last night does not imply a zero quote or repeat an older invoice");
+            b=Storage.Decode(Storage.Encode(b,null,null),"sample",null);
+            var free=NightBudget.Read(b,b.Day,b.Cash,0);
+            Check(free.NoServicePayment && free.LastBill==null && free.AfterServices==b.Cash &&
+                free.Rent(4,229).AfterNight==b.Cash-229 && Read().Night.Rate==null,
+                "only live selection establishes zero after restore");
             WithNight(()=>b.Reconcile(83));
-            Check(Read().Night.LastBill==null,"unclassified cash during the last night");
+            Check(Read().Night.LastBill==null && !Read().Night.NoServicePayment,"unclassified cash during the last night");
             WithNight(()=>b.Post("service/1/UNKNOWN",A.Expense,A.Cash,3));
             Check(Read().Night.LastBill==null,"incomplete invoice set");
             WithNight(()=>{
@@ -167,7 +173,7 @@ namespace ProbablyAccountant
             Check(Read()==null,"no forecast across an unfinished restart");
             b.Power("service/5/POWER_SERVICE",null,5);
             b.Close(5,b.Cash);
-            Check(Read().Night.LastBill==null,"no extrapolation from a restart");
+            Check(Read().Night.LastBill==null && !Read().Night.NoServicePayment,"no extrapolation from a restart");
         }
 
         public static void Run()

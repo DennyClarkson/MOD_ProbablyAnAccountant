@@ -16,6 +16,7 @@ namespace ProbablyAccountant
     internal sealed class PlotRow
     {
         internal readonly string[] Dates, Notes;
+        internal string Unavailable;
         internal readonly Action[] Open;
         internal readonly PlotMark[] Marks;
         internal readonly decimal?[][] Values;
@@ -86,7 +87,7 @@ namespace ProbablyAccountant
         }
     }
 
-    internal static class Plot
+    internal static partial class Plot
     {
         internal const int Width = 906;
         private const float Left = 118, Right = 842, Bottom = 40, Top = 257;
@@ -98,9 +99,11 @@ namespace ProbablyAccountant
         internal static void Draw(CustomUIBuilder b, string[] names, PlotRow[] rows, bool forecast,
             bool margins = false, int selected = 0)
         {
-            var scale = ChartScale.Fit(rows.SelectMany(r => r.Values).ToArray());
-            if (scale?.Offset != null) Charts.Caption(b, T("chartOffset", scale.Offset));
             int n = rows[0].Dates.Length;
+            bool bars = !forecast && n == 1;
+            var series = rows.Length == 1 ? rows[0].Values : rows[0].Values.Concat(rows[1].Values).ToArray();
+            var scale = ChartScale.Fit(series, bars);
+            if (scale?.Offset != null) Charts.Caption(b, T("chartOffset", scale.Offset));
             float step = (Right - Left) / Math.Max(1, n - 1);
             float X(int i) => n == 1 ? (Left + Right) / 2 : Left + step * i;
 
@@ -116,7 +119,13 @@ namespace ProbablyAccountant
             var lines = layer.gameObject.AddComponent<PlotLines>();
             lines.raycastTarget = false;
 
-            var read = Ledger(root, lines, height, rows, names, forecast, margins);
+            var read = Ledger(root, lines, height, rows, names, forecast, margins, bars);
+            if (bars)
+            {
+                read(0);
+                Bars(root, lines, scale, rows, names);
+                return;
+            }
             int pinned = forecast ? 0 : selected;
             read(pinned);
             var notes = new string[n];
@@ -228,7 +237,7 @@ namespace ProbablyAccountant
         // The legend doubles as a fixed reading table. It stays put while the pointer
         // moves to one of the two date links, including the prior period's close.
         private static Action<int> Ledger(RectTransform root, PlotLines lines, int height, PlotRow[] rows,
-            string[] names, bool forecast, bool margins)
+            string[] names, bool forecast, bool margins, bool bars)
         {
             const int dates = 274;
             float slot = (Width - dates) / (float)names.Length;
@@ -238,10 +247,14 @@ namespace ProbablyAccountant
             var exact = new CustomUITooltipTrigger[readings, names.Length];
             var days = new TextMeshProUGUI[rows.Length];
             var links = new Button[rows.Length];
-            var cursor = Node(root, "CSA.Rule", 0, Bottom - 4, 3, Top - Bottom + 22);
-            var rule = cursor.gameObject.AddComponent<Image>();
-            rule.color = new Color32(140, 59, 48, 102);
-            rule.raycastTarget = false;
+            RectTransform cursor = null;
+            if (!bars)
+            {
+                cursor = Node(root, "CSA.Rule", 0, Bottom - 4, 3, Top - Bottom + 22);
+                var rule = cursor.gameObject.AddComponent<Image>();
+                rule.color = new Color32(140, 59, 48, 102);
+                rule.raycastTarget = false;
+            }
             lines.Rule(1, height - 1, Width - 1, Edge, 2);
             lines.Rule(1, height - 30, Width - 1, Grid, 1.5f);
             lines.Rule(1, 280, Width - 1, Edge, 1.5f);
@@ -268,8 +281,12 @@ namespace ProbablyAccountant
                 }
                 else
                 {
-                    lines.Rule(14, y, 50, Paper.Ink, dashed ? 2.5f : 3, dashed);
-                    lines.Point(new Vector2(32, y), Paper.Ink, dashed);
+                    if (bars) Bar(lines, 14, 50, y, 12, Paper.Ink, p != 0);
+                    else
+                    {
+                        lines.Rule(14, y, 50, Paper.Ink, dashed ? 2.5f : 3, dashed);
+                        lines.Point(new Vector2(32, y), Paper.Ink, dashed);
+                    }
                     days[p] = Label(root, "", 59, y, dates - 66, TextAlignmentOptions.MidlineLeft, Paper.Ink);
                 }
                 if (!forecast && p < rows.Length)
@@ -291,9 +308,12 @@ namespace ProbablyAccountant
             {
                 if (i == selected) return;
                 selected = i;
-                int count = rows[0].Dates.Length;
-                float fraction = count == 1 ? .5f : i / (count - 1f);
-                cursor.anchoredPosition = new Vector2(Left + fraction * (Right - Left), cursor.anchoredPosition.y);
+                if (cursor)
+                {
+                    int count = rows[0].Dates.Length;
+                    float fraction = count == 1 ? .5f : i / (count - 1f);
+                    cursor.anchoredPosition = new Vector2(Left + fraction * (Right - Left), cursor.anchoredPosition.y);
+                }
                 for (int p = 0; p < rows.Length; p++)
                 {
                     string date = rows[p].Dates[i];

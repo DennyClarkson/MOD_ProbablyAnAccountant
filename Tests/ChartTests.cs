@@ -27,7 +27,15 @@ namespace ProbablyAccountant
                 }
             var monday = new ChartPage(29, 29, true, 0).Columns.Single();
             Check(monday.Earlier(28).To == 1 && monday.Earlier(7).To == 22, "Monday uses statement offset");
-            var weeks = new ChartPage(31, 44, true, 0).Columns;
+            var mixed = new ChartPage(31, 44, true, 0);
+            Check(mixed.FirstShortDays == 5 && mixed.LastShortDays == 2, "different calendar coverage on both ends");
+            Check(new ChartPage(2, 23, true, 0).FirstShortDays == 6 &&
+                new ChartPage(1, 23, true, 0).LastShortDays == 2 &&
+                new ChartPage(1, 23, false, 0).LastShortDays == 0 &&
+                new ChartPage(15, 16, true, 0).LastShortDays == 0, "only multi-week lines warn");
+            var paged = new ChartPage(3, 425, true, 230);
+            Check(paged.FirstShortDays == 0 && paged.LastShortDays == 0, "middle page uses its visible dates");
+            var weeks = mixed.Columns;
             Check(weeks.Length == 3 && weeks[0].From == 31 && weeks[0].To == 35 && weeks[1].From == 36 &&
                 weeks[1].To == 42 && weeks[2].Earlier(28).From == 15 && weeks[2].Earlier(28).To == 16,
                 "first and last partial weeks keep both endpoints");
@@ -59,6 +67,20 @@ namespace ProbablyAccountant
                 var constant = ChartScale.Fit(new[] { new decimal?[] { flat } });
                 Check(constant.Position(flat) > 0 && constant.Position(flat) < 1, "constant value has margin");
             }
+            Check(ChartScale.Fit(new[] { new decimal?[] { null, null } }, true) == null,
+                "the zero axis alone cannot give a missing observation a bar");
+            foreach (decimal amount in new[] { decimal.MinValue, decimal.MaxValue, -77.43m, 139, 0m, 1e-28m })
+            {
+                var bar = ChartScale.Fit(new[] { new decimal?[] { null, amount } }, true);
+                Check(bar.Labels.Contains("0") && bar.Offset == null &&
+                    Math.Sign(bar.Position(amount) - bar.Position(0)) == Math.Sign(amount),
+                    "one-period scale includes zero and preserves direction");
+            }
+            var both = ChartScale.Fit(new[] { new decimal?[] { -116.5m, 139 }, new decimal?[] { -77.43m } }, true);
+            Check(both.Position(-116.5m) < both.Position(-77.43m) && both.Position(-77.43m) < both.Position(0) &&
+                both.Position(0) < both.Position(139), "same origin on paired profit bars");
+            var large = ChartScale.Fit(new[] { new decimal?[] { decimal.MaxValue, decimal.MaxValue - 1 } }, true);
+            Check(large.Offset == null && large.Position(0) == 0, "do not use a relative scale on bars");
             CheckScale(decimal.MinValue, decimal.MaxValue);
             CheckScale(-1e-28m, 1e-28m);
             CheckScale(99999.99m, 100000m);

@@ -231,6 +231,17 @@ namespace ProbablyAccountant
                 Add("valuation",57,57,x=>x.Span=7);
                 Add("charts",1,57,x=>x.ChartDay=22);
                 Add("charts",1,57,x=>x.ChartDay=57);
+                Add("charts",2,23,x=>x.Weekly=true);
+                Add("charts",1,23,x=>x.Weekly=true);
+                Add("charts",2,21,x=>x.Weekly=true);
+                Add("charts",1,1,x=>x.Chart=8);
+                Add("charts",22,23,x=>{x.ChartDay=23;x.Weekly=x.Compare=true;x.Span=7;});
+                Add("charts",29,29,x=>{x.Chart=1;x.Compare=true;});
+                Add("charts",35,35,x=>{x.Chart=7;x.Compare=true;});
+                Add("charts",58,58,x=>x.Chart=2);
+                Add("charts",61,61,x=>x.Chart=7);
+                Add("charts",57,61,x=>{x.Chart=5;x.Weekly=x.Compare=true;x.Span=7;});
+                Add("charts",61,61,x=>{x.Chart=7;x.Compare=true;x.Span=7;});
                 foreach(string evidence in new[]{"assets","owners","inv","days"})
                     Add("evidence",29,56,x=>x.Evidence=evidence);
                 Add("journal",1,57,x=>{x.Filter="item/115/water_ration_small";x.Exact=true;});
@@ -268,6 +279,8 @@ namespace ProbablyAccountant
                 Add("premises",62,62);
                 Add("premises",57,62,x=>{x.Span=7;x.Advanced=true;});
                 Add("premises",62,62,x=>x.Dates=true);
+                Add("premises",62,62,x=>x.Adjustment=true);
+                Add("tDaily",62,62,x=>x.Adjustment=true);
                 Add("premises",62,62,x=>{x.Compare=true;x.Raw=true;});
                 Add("premises",62,62,x=>{x.Compare=true;x.Dates=false;});
                 Add("tDaily",62,62,x=>{x.Compare=true;x.Raw=true;});
@@ -502,6 +515,24 @@ namespace ProbablyAccountant
                     }
                 }
                 Check();
+                var chart=new ChartPage(v.From,Math.Min(fixture.Day-1,v.To),v.Weekly,v.ChartDay);
+                bool bars=chart.Columns.Length==1;
+                var lines=page.GetComponentsInChildren<PlotLines>(false);
+                if(lines.Length!=1 || page.GetComponentsInChildren<RectTransform>(false).Any(r=>r.name=="CSA.Rule")==bars)
+                    Emit(at+" missing chart or wrong reading cursor");
+                var ink=page.GetComponentsInChildren<TextMeshProUGUI>(false).Select(t=>t.text).ToArray();
+                if(v.Weekly && v.From==2 && v.To==23 && !ink.Contains(T("chartShort",T("chartBothShort",6,2))))
+                    Emit(at+" partial week notice missing");
+                if(bars)
+                {
+                    if(ink.Contains(T("chartHint")) || !(ink.Contains(T("chartBars")) || ink.Contains(T("chartBarsPair")) ||
+                        ink.Contains(T("chartDateHint")))) Emit(at+" incorrect single period key");
+                    if(v.From==58 && !ink.Contains(T("chartMissing"))) Emit(at+" missing gap caption");
+                    if(v.From==61 && v.Chart==7 && !ink.Any(t=>t.Contains(T("chartNoSales"))))
+                        Emit(at+" missing margin reason");
+                    if(v.From==22 && (!ink.Contains(T("chartPrior",Range(15,16))) || !ink.Contains(T("chartBarsPair"))))
+                        Emit(at+" incorrect earlier pair");
+                }
                 if(v.ChartDay==0) return;
                 var day=v.ChartDay;
                 bool weeks=v.Weekly, comparison=v.Compare;
@@ -604,6 +635,12 @@ namespace ProbablyAccountant
                             Emit(at+" fragmented hit area");
                         var tip=record.GetComponent<PageHint>();
                         if(!tip || string.IsNullOrEmpty(tip.tooltipText)) Emit(at+" missing row tooltip");
+                    }
+                    if(v.Adjustment && (v.Page=="premises" || v.Page=="tDaily"))
+                    {
+                        var text=page.GetComponentsInChildren<TextMeshProUGUI>(false).Select(t=>t.text).ToArray();
+                        if(text.Count(t=>t==T("planZero"))!=1 || text.Any(t=>t.Contains("× 0")))
+                            Emit(at+" repeated or missing zero quote");
                     }
                     if(fixture!=test)
                     {

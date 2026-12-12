@@ -91,6 +91,7 @@ namespace ProbablyAccountant
             var night=TodayBudget(out var plan);
             if(plan!=null) lease+="  "+RentSummary(plan);
             if(night!=null && night.Rate.HasValue) lease+="  "+BudgetDetail(night,plan)+"  "+BudgetSource(night);
+            else if(night!=null && night.NoServicePayment) lease+="  "+T("planNoPayment");
             return lease+"  "+T("apNext",T(Main.Impair?"apEnabled":"apDisabled"),Main.Rate);
         }
 
