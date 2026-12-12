@@ -1,0 +1,109 @@
+# 深空当铺：可能是会计 / Probably an Accountant
+
+**0.1.0 试验版 · Windows · Probably Stolen 1.0.1.5（101-REV5）**  
+模组自动记录店铺交易，睡觉时日结。红本查今天的 T 账，青本看截至昨天的报表。玩家无需录入分录。
+
+[English](#english) · [文档与验收进度](docs/README.md) · [版本记录](CHANGELOG.md) · [开发与发布规范](CONTRIBUTING.md)
+
+![桌角双账本像素图放大预览 · Desk books preview](docs/DeskBooks.png)
+
+## 安装与备份
+
+GitHub 的 **Code → Download ZIP** 只含源码。要从源码生成安装包，请按[构建与打包步骤](CONTRIBUTING.md)使用本机游戏程序集编译。
+
+1. 退出游戏。先将游戏存档与已有的 `ModData\probably_accountant` 目录一起备份。建议先用独立测试档核对。
+2. 解压 `ProbablyAccountant-0.1.0.zip`，把整个 `probably_accountant` 文件夹放进游戏目录的 `Mods` 下。确认 `Mods\probably_accountant\manifest.xml` 与 `ProbablyAccountant.dll`、`Localization` 同级。
+3. 进入「改装件」启用模组并重启游戏。中途启用会按当前可见资产和负债建账，先前交易无法补录。若已安装本地版本，直接检查启用状态即可。
+
+**迁移和回档**　换电脑或手动恢复备份时，存档和模组数据目录要来自同一份备份。较长账簿可能依赖 `ledger/v1`，请勿假定 Steam 已同步这些文件。遇到账簿读取或保存警告，先退出游戏并保留现有文件，再按[数据恢复说明](docs/data.md)检查。卸载时先停用并退出游戏，只移走 `Mods\probably_accountant`。
+
+## 查账
+
+默认打开商店日历的「会计」页签。要换成柜台左侧电话下的两本书，打开任一本，在「政策与设置」点「切换入口」。两种入口使用同一份账。点「语言」可以选择跟随游戏、简体中文或 English。
+
+| 想查什么 | 操作 |
+| --- | --- |
+| 今天的钱去了哪里 | 红本 →「日常 T 账」→ 现金。左借右贷，点击金额行查看凭证。输入游戏日再选按日、周或月。 |
+| 一笔交易的成本 | 在「日记账」按科目和事项类型筛选，搜索凭证号、物品、批次或摘要。「成本台账」显示含今天的现存批次，点批次查历史。 |
+| 上周和上月经营情况 | 青本 →「周报与月报」选期。点三表金额查科目或现金流明细。「比较同期」按已结天数对比，「比较上期全期」取整个上期。 |
+| 指标怎么算 | 点「财务比率」中的指标展开解释和公式。「趋势图」可对比等长前期，点历史数据点回到相应日期。 |
+| 留住查询条件 | 「加书签」保存当前查询，点「读书签」恢复。「返回」回到上一层。书签在重新载入账簿时清空。 |
+
+「尚未日结」表示今日仍在营业。「仅有部分记录」可出现在周中、月中或缺少历史时。若出现记录缺失提示，合计仅涵盖已有数据。「含估计成本」提示计量用到了估计。「待核对」表示存在未解决的差额或资料缺口，部分比率和估值会暂停。详见[会计政策和例题](docs/accounting.md)。
+
+## 导出账务 CSV
+
+在账簿选好期间，点「导出 CSV」。导出全部历史可在「日记账」先点「全部」。导出包含该期间**所有科目和全部事项**，忽略搜索和筛选。日常账簿可包含未结的今天，报表页截至昨天。
+
+Windows 可在资源管理器地址栏粘贴以下路径。成功提示也会给出文件位置。
+
+```text
+%USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen\ModData\probably_accountant\exports\
+```
+
+文件名含游戏起止日和 UTC 时间。每个借贷组合占一行，同一凭证可有多行。快照等非过账记录的金额留空。导出只读账簿，生成独立快照，编辑 CSV 不会改账，回档不会重写旧文件。见[25 列字段及核对方法](docs/data.md)。界面翻译表另见 [zh.csv](Localization/zh.csv) 和 [en.csv](Localization/en.csv)。
+
+## 当前口径与限制
+
+- 每周 7 天，4 周为一个 28 天会计月。店铺周租每日计提，付款冲应付，宽限欠款结转。设备按成本及升级支出持有，**不计折旧**。存货减值默认关闭。
+- 旧档缺少可靠成本时用可读基础价值估计。多产出制作通常按产物基础价值比例分配实际成本，回收机按等价单位分配。成本完全缺失时用产出 BASE 估计，部分已知则保留可追踪金额并标待核。可归属的生产用电进入批次，固定电费列经营费用。
+- DCF 的默认月折现率为 12%，可在模组设置中调整。至少需要两个完整且已核对的周，再检查收入、自由现金流与模型稳定性。估值不入账。
+- 复杂制作、特殊退款、剧情与第三方模组改动仍有覆盖缺口。查阅[经济事项覆盖表](docs/coverage.md)和[实机记录](docs/runtime.md)。源码构建、测试和打包命令见[开发规范](CONTRIBUTING.md)。
+
+## English
+
+**Preview 0.1.0 for Probably Stolen 1.0.1.5 on Windows.** The mod records shop transactions automatically. Sleep closes the day. Daily Books shows live T-accounts. General Ledger & Reports shows closed periods through yesterday.
+
+### Install and recover
+
+GitHub’s **Code → Download ZIP** contains source files. [Build from source](#build-from-source) using your local game installation to create an installable mod.
+
+1. Close the game. Back up the save files and any existing `ModData\probably_accountant` folder together. Start with a test save.
+2. Extract `ProbablyAccountant-0.1.0.zip` into the game's `Mods` folder. Check that `Mods\probably_accountant\manifest.xml` sits alongside `ProbablyAccountant.dll` and `Localization`.
+3. Enable the mod in the mod menu and restart. Enabling mid-run creates opening balances from available assets and liabilities. Earlier trades cannot be reconstructed.
+
+When moving to another computer or restoring a backup, use the save and the mod data folder from the same backup. Long histories may depend on `ledger/v1`. Steam may not sync these files. If a ledger warning appears, exit and preserve the current files before checking the backup. To uninstall, disable the mod, exit and remove only `Mods\probably_accountant`.
+
+### Read the books
+
+Open **Accounts** in the shop calendar. To use the two books below the phone on the left of the counter, choose **Policies → Switch entrance** in either book. Both entrances share the ledger. **Language** cycles through Follow game, Simplified Chinese and English.
+
+- In **Daily Books → T-Accounts**, choose an account and a game day, then select Daily, Weekly or Monthly. Debits are on the left and credits on the right. Select a line to see its voucher.
+- Filter **Journal** by account or event type. Search for an item, lot, voucher number or description. **Costs** shows current lots including today's changes. Select a lot to trace its history.
+- In **General Ledger & Reports → Report archive**, select a week or month. Open a statement amount to inspect the underlying accounts or cash flows. Compare like days or the full prior period.
+- Expand a metric in **Ratios** for its formula. Select a historical point in **Charts** to open that day. **Bookmark** and **Recall** keep one query until the ledger reloads. **Back** restores the previous view.
+
+An open day can still change. A partial period may be in progress or lack earlier records. A missing-history warning means totals include only the available activity. Estimates describe the cost basis. Unverified items can affect profit and prevent ratios or valuations from being shown.
+
+### Export CSV
+
+Select a period and choose **Export CSV**. For the full history, first choose **All** in **Journal**. Export includes all accounts and events in the selected dates, regardless of filters or searches. Live books can include today. Reports stop at yesterday.
+
+```text
+%USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen\ModData\probably_accountant\exports\
+```
+
+The filename includes the game days and UTC timestamp. Group paired lines by voucher number within each export. Nonposting records have blank amounts. Exports are independent snapshots. Editing them cannot change or restore the ledger. Rollbacks leave older exports intact. The [English](Localization/en.csv) and [Chinese](Localization/zh.csv) interface files are separate.
+
+### Accounting and limitations
+
+Weeks contain 7 days and accounting months contain 4 weeks. Weekly rent accrues daily. Payments clear rent payable and grace carries arrears forward. Equipment carries cost and upgrades with **no depreciation**. Inventory write-downs default to off.
+
+Opening stock without reliable costs uses flagged base value estimates when available. Most multi-output recipes allocate actual costs by relative output base value. The recycler uses equivalent units. Missing costs use output BASE estimates. Partial costs keep the known amount and a warning. Traceable production power enters the batch. Fixed power service is an operating expense.
+
+DCF uses an adjustable monthly discount rate of 12% by default. It requires at least two complete, reconciled weeks and a stable cash flow history. Valuations create no postings. Complex production, refunds, story events and modded transactions have remaining gaps. See the [coverage matrix](docs/coverage.md), [test record](docs/runtime.md) and [build guide](CONTRIBUTING.md) in Chinese.
+
+### Build from source
+
+Run the following commands in PowerShell 7 at the project root. Replace the example path with your game folder. The build uses the local game assemblies and writes to `dist\probably_accountant`. With the game closed, add `-Install` to the build command to copy the result to the game's Mods folder.
+
+```powershell
+$game = 'F:\SteamLibrary\steamapps\common\Probably Stolen'
+.\build.ps1 -GamePath $game -Test
+pwsh -NoProfile -File .\tools\VerifyHooks.ps1 -GamePath $game
+pwsh -NoProfile -File .\tools\VerifyLocales.ps1
+pwsh -NoProfile -File .\tools\VerifyDesk.ps1
+pwsh -NoProfile -File .\tools\VerifyDocs.ps1
+```
+
+For a local ZIP, follow the [packaging steps](CONTRIBUTING.md#打包与升级). The `-Probe` switch replaces the output DLL with a diagnostic build. Rebuild without it before packaging.

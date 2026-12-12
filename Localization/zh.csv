@@ -1,0 +1,429 @@
+daily,日常账簿
+reports,总账与财务报告
+tab,会计
+language,语言
+desktop,桌角双账本
+calendar,日历页签
+close,合上
+probe,第 {0} 日　现金 {1}　上次检查点 {2}
+none,尚无记录
+mode,切换入口
+title,深空当铺：可能是会计
+description,CSA 自动复式记账与财务报告。检查点随档保存，长历史请一并备份 ModData/probably_accountant。试验版，请使用测试档。
+chartEarnings,盈利
+chartBalance,期末现金
+chartFlows,经营与自由现金流
+chartStock,期末存货
+chartTurns,存货周转率
+chartPosition,财务状况
+chartInputs,生产投入与电力
+chartMargins,利润率
+chartHistory,历史估值
+chartForecast,未来自由现金流
+chartWeekly,按周汇总
+chartCompare,对比等长前期
+chartPrior,上期 · {0}
+chartPair,本期第 {0}–{1} 天 · 上期第 {2}–{3} 天
+chartNoPrior,上期早于开局
+chartDay,第 {0} 天
+chartSpan,第 {0}–{1} 天
+chartFuture,第 +{0} 周
+chartSales,营业收入
+chartGross,毛利
+chartNet,净利润
+chartOperations,经营现金流
+chartFree,自由现金流
+chartTurn,存货周转次数
+chartAssets,资产
+chartDebts,负债
+chartEquity,权益
+chartProduction,生产投入成本
+chartPower,耗电成本
+chartGrossPct,毛利率 (%)
+chartNetPct,净利率 (%)
+chartValue,店主权益估值
+chartPolicy,会计政策变更
+chartLoss,资产损失或减值
+chartEquipment,设备购置
+chartEstimate,含估计
+chartCheck,待核对
+chartMissing,记录缺失
+chartModel,模型 {0} · 月折现率 {1}%
+chartRate,折现率或模型变更
+chartStart,预测起点
+chartProjection,截至第 {0} 天 · 未来每周 FCFF · 月折现率 {1}%
+chartDown,保守
+chartBase,基准
+chartUp,乐观
+chartHint,悬停看数值和事件，点击查看当期末日。断线表示缺数或不适用。
+chartForecastHint,虚线为预测。点击任一周查看各情景的估计值。
+aCash,现金
+aRaw,原材料
+aWip,在制品
+aGoods,产成品及商品
+aEnergy,储存能源
+aReceivable,应收款项
+aPrepaid,预付款项
+aEquipment,固定资产原值
+aAccum,累计折旧
+aPayable,应付款项
+aDebt,有息债务
+aCapital,期初权益及业主投入
+aDraw,业主提款
+aRetained,留存收益
+aSales,营业收入
+aCost,销售成本
+aExpense,经营费用
+aDepreciation,折旧费用
+aInterest,财务费用
+aLoss,损失与减值
+aOther,其他损益
+aSuspense,待核差异
+kOpening,期初导入
+kBuy,购入
+kSell,售出
+kUse,领用或处置
+kStart,开始加工
+kFinish,批次完工
+kPower,供电
+kMove,成本转移
+kGift,免费取得
+kPost,收付与转账
+kIssue,来源待核
+kAdjust,盘点待核
+kDepreciation,直线折旧
+kImpairment,存货减值或转回
+kTransfer,月末损益结转
+kSeal,日结快照
+kPolicy,减值政策变更
+kGap,记录缺口
+kReversal,冲销
+fOperating,经营活动
+fInvesting,投资活动
+fFinancing,筹资活动
+fUnclassified,待核现金流
+journal,日记账
+trial,总账与试算
+statements,三大报表
+history,周报与月报
+ratios,财务比率
+valuation,现金流折现
+charts,趋势图
+notes,政策与设置
+lots,成本台账
+account,T 账户
+directory,目录
+bookmark,加书签
+recall,读书签
+back,返回
+prev,上一期
+next,下一期
+today,今日 · 未结
+wtd,本周截至昨日
+mtd,本月截至昨日
+emptyWeek,本周尚无已结账营业日。
+emptyMonth,本月尚无已结账营业日。
+lastWeek,上周完整报告
+lastMonth,上月完整报告
+impair,存货减值（下次日结生效）
+rate,会计月折现率 (%)
+locked,账簿读取或保存失败。请保留存档和 ModData 备份。缺块时原检查点锁定，临时账不保存。
+period,第 {0} 月 · 第 {1} 周    第 {2}–{3} 天    已结至第 {4} 天
+firstDay,第 {0} 天 · 尚无日结记录
+partial,仅有部分记录
+full,完整期间
+open,尚未日结
+verified,已核对
+pending,待核对，利润可能不完整
+estimated,含估计成本
+missing,成本或来源待核
+prior,上期
+current,本期
+day,第 {0} 天
+weekly,第 {0} 周
+monthly,第 {0} 月
+pages,第 {0} / {1} 页
+date,日号
+all,全部
+search,物品、批次、凭证号或关键词
+through,截至第 {0} 天
+voucher,凭证
+source,游戏事件
+debit,借方
+credit,贷方
+amount,金额
+begin,期初
+end,期末
+subject,科目
+total,合计
+trace,追溯
+profit,利润表
+position,资产负债表
+flow,现金流量表
+equity,权益及现金核对
+gross,毛利
+ebit,营业利润
+net,净利润
+expenses,经营费用合计（含损失）
+assets,资产合计
+fixed,固定资产净值
+inv,存货合计
+liabilities,负债合计
+owners,权益合计
+unclosed,尚未结转的损益
+cashOpen,期初现金
+cashEnd,期末现金
+change,现金净变动
+discrepancy,现金核对差额
+equityCheck,权益衔接差额
+positionCheck,资产减负债及权益
+noncash,非现金调整
+working,经营营运资本增加
+bridge,自由现金流核对差额
+otherBridge,其他现金与利润差异
+capex,现金资本开支
+paid,现金流出
+received,现金流入
+fcff,融资前自由现金流
+lot,物品或批次
+qty,数量
+cost,原始成本
+reserve,累计扣减
+carrying,账面价值
+lotToday,当前实物成本台账，含今日交易。点击批次追溯历史。
+on,开
+off,关
+auto,跟随游戏
+noEntry,此筛选下没有分录
+trialNote,余额借正贷负。点击科目查看 T 账户和凭证。
+previousFull,比较上期全期
+previousSame,比较同期
+diff,变动
+partialWarning,记录缺失，以下只汇总已有事项。
+compareItems,上期同条件
+query,筛选
+policynow,截至本期末的减值政策
+unknown,待核
+subtotal,已记录金额
+periodStart,期初余额
+tAccountNote,左借右贷，点击编号查原始凭证。
+apRatioIntro,点击比率名称展开解释。点击分子或分母查看本期相关科目。
+apCurrent,左列 · 本期第 {0}–{1} 天，已结 {2} 天
+apPrior,右列 · 前期第 {0}–{1} 天，已结 {2} 天
+apMean,平均余额取每日首尾余额的均值再按日平均。各项均按本期计算，未年化。
+apEstimate,本期或期初包含估计，成本、利润和回报率可能变化。
+apUnitpct,{0}%
+apUnittimes,{0} 次
+apUnitdays,{0} 天
+apNA,不适用 · {0}
+apWhynoDays,本期尚无已结账日
+apWhyunverified,尚未核对
+apWhynoRevenue,收入不为正
+apWhynoInventory,平均存货不为正
+apWhynoTurn,无有效周转
+apWhynoAssets,资产基数不为正
+apWhynoEquity,平均权益不为正
+apWhynoPayable,无正数应付款
+apWhynoProfit,净利润不为正
+apNumerator,本期分子   {0}
+apDenominator,本期分母   {0}
+apNamegrossMargin,毛利率
+apFormulagrossMargin,毛利 ÷ 营业收入
+apAboutgrossMargin,每收入 100 信用点，扣除售出商品成本后还剩多少，供当铺支付其他费用。
+apNameoperatingMargin,营业利润率
+apFormulaoperatingMargin,营业利润 ÷ 营业收入
+apAboutoperatingMargin,衡量主营业务扣除经营费用和损失后留下的利润，尚未扣除利息。
+apNamenetMargin,净利率
+apFormulanetMargin,净利润 ÷ 营业收入
+apAboutnetMargin,每 100 信用点营业收入最终形成的净利润，已计入其他损益和利息。
+apNameturnover,存货周转率
+apFormulaturnover,销售成本 ÷ 平均存货
+apAboutturnover,本期售出商品的成本相当于平均库存的几倍。存货包含原料、在制品、商品和已识别能源。
+apNameinventoryDays,存货周转天数
+apFormulainventoryDays,已结账游戏天数 ÷ 存货周转率
+apAboutinventoryDays,按本期销售节奏，平均库存够卖几天。没有实际周转时无法推算。
+apNameassetTurn,总资产周转率
+apFormulaassetTurn,营业收入 ÷ 平均总资产
+apAboutassetTurn,每占用 1 信用点资产带来的营业收入。不扣除销售成本。
+apNameroa,资产回报率
+apFormularoa,净利润 ÷ 平均总资产
+apAboutroa,全部经营资产在本期带来的净回报。比较时要选择同样长的期间。
+apNameroe,权益回报率
+apFormularoe,净利润 ÷ 平均业主权益
+apAboutroe,业主每投入 100 信用点净资产得到的净利润。借款会影响这个比例。
+apNamecurrentRatio,流动比率
+apFormulacurrentRatio,期末流动资产 ÷ 期末应付款
+apAboutcurrentRatio,可动用的短期资产能覆盖几倍应付款。本版以应付款代表流动负债。
+apNamequick,速动比率
+apFormulaquick,（现金 + 应收款）÷ 应付款
+apAboutquick,不依赖出售存货或收回预付款时，期末可快速调动的资产对短期债务的覆盖度。
+apNameleverage,资产负债率
+apFormulaleverage,期末总负债 ÷ 期末总资产
+apAboutleverage,每 100 信用点资产对应多少负债。负债含应付款和借款。
+apNamecashProfit,经营现金利润比
+apFormulacashProfit,经营活动现金流量净额 ÷ 净利润
+apAboutcashProfit,每 1 信用点净利润对应多少经营现金净流入。囤货、赊销或减值都会影响它。
+dcfHistory,历史数据不足。至少需要两个已完整结账的会计周。
+dcfGap,历史有缺口或现金与利润尚未核对，暂时无法估值。
+dcfRate,折现率无效。月折现率及换算后的周折现率必须为正。
+dcfUnstable,样本收入、现金流或再投资后的利润不足以支持稳定估值。
+apSnapshot,截至第 {0} 天日结 · 模型 {1} · 月折现率 {2}
+apValue,店主权益估值   {0}
+apDCFIntro,未来的钱要等，也有收不到的风险。将未来现金折算到今天，可以估算持续经营价值。估值不入账，也不保证能按此卖出。
+apDifferentModel,当前计算无法复现该日日结快照，仅显示原来保存的结果。
+apSample,历史样本第 {0}–{1} 天 · 预测未来 {2} 周 · 周折现率 {3}
+apRange,三种情景的权益估值区间   {0} 至 {1}
+apBridge,经营资产价值 {0} + 超额现金 {1} − 有息债务 {2} = 基准权益价值 {3}
+apReserve,先预留样本中平均一周的经营付款，剩余现金才计入超额现金。
+apCase,{0} · 权益 {1}
+apScenario0,保守
+apScenario1,基准
+apScenario2,乐观
+apAssumptions,每周收入增长 {0} · 营业利润率 {1} · 净再投资占收入 {2}
+apCaseBridge,经营资产 {0} · 终值现值占比 {1} · 首周 FCFF {2} · 末周 FCFF {3}
+apSensitivity,折现率敏感性
+apShock,基准现金流不变。月折现率降至 {0} 时权益为 {1}，升至 {2} 时为 {3}。
+apMethod,模型假设
+apSampleRule,取最近 2–4 个完整且已核对的周。短期结果可能包含异常交易，样本不足以证明趋势能持续。
+apTrend,以周均收入为起点，首尾周估算的周增长率限制在 ±3%。保守和乐观情景各调整增长率 1 个百分点、利润率 2 个百分点。
+apFCFF,企业自由现金流（FCFF）= 收入 ×（营业利润率 − 净再投资占收入比例）。模型假设所得税为零。
+apInvestment,净再投资取实际资本开支加营运资本增加额，扣除非现金费用。清库存释放的现金不作持续流入。
+apTerminal,周折现率 = (1 + 月折现率)^({0}/{1}) − 1。经营价值为各周 FCFF 与终值的折现总额。永续增长为零，正的末周 FCFF 除以周折现率得到终值，否则终值为零。
+apScope,报告范围
+apBasis,以 IFRS 为基础的游戏化权责发生制会计，采用简化估计，不代表完整符合 IFRS。每周 {0} 天，每会计月 {1} 天。
+apBoundary,当铺与店主分开核算。可识别的私人消费计入业主提款。日结冻结当日数据，月末损益只结转一次。
+apAsOf,截至第 {0} 天 · 日结减值政策 {1} · 当时月折现率 {2}
+apEnabled,开启
+apDisabled,关闭
+apIncomplete,本期存在记录缺口或未核对事项。部分金额可供检查，相关比率可能无法计算。
+apMeasurement,成本与估计
+apOpening,期初优先用可靠的单件购价。其余库存按基础价值估计，无法估计时标记缺失。期初差额计入权益。
+apCosts,单件跟踪实际成本，同类材料使用移动加权平均。捆绑购入和多产物按基础价值分摊。垃圾场确认免费拾取的物品按零成本入账。
+apImpair,开启时，原料和商品按成本与估计净值孰低计量。基础价值近似净值，已识别销售费按零计。转回不超过原成本。关闭后保留已有减值，实际灭失仍计损失。
+apProduction,可追踪的耗材和直接电费进入生产批次。固定夜间电费列当期费用。设备按成本持有，不折旧，升级追加成本，处置时转出。
+apMortgage,店铺按取得成本持有。抵押按剩余期数分摊本金，实付差额计利息。已识别的租金和许可支出按期费用化。
+apLimits,已知限制
+apLimitsPower,普通电池与储能分开核算。自产能源、共享供电、部分机器和饮水机的耗用成本尚未完整归集。
+apLimitsOther,退款匹配、部分拆解与维修、长期租赁、农业和养殖尚未完整计量。两次盘点之间互相抵消的变化可能无法识别。
+apReconcile,无法确定原因的差额转入「{0}」。相关交易需核对，不能视为正常收入或费用。
+apSettings,当前设置
+apNext,下次日结减值 {0} · 月折现率 {1}% · 设备不折旧。设置不会改写历史估值。
+tDaily,日常 T 账
+periodDay,第 {0} 月 · 第 {1} 周    第 {2} 天    已结至第 {3} 天
+tLine,{0}    {1}    {2}    {3}
+tBalance,{0}   {1}
+tPosted,发生额
+tPerDay,按日
+tPerWeek,按周
+tPerMonth,按月
+tChoose,切换科目
+tView,查看 T 账
+tPrevious,上期余额
+tToday,今日 T 账
+tDetail,凭证号 · 日号 · 对方科目 · 金额
+tNo,本期本科目没有发生额。
+tOld,早于启用日，没有可供查询的余额。
+aRent,店铺租金费用
+aRentDue,应付租金
+aShop,店铺产权
+kRent,房租计提与调整
+kGrace,房租宽限结转
+kRentPayment,缴纳房租
+kBase,BASE 成本估计
+basePolicy,能确认耗料时，按各产出的基础价值比例分配实际成本。耗料不明时，按产出基础价值估计并标明 BASE。来源不明的差额列待核。
+leasePolicy,按周续租，按日计提本周租金。宽限只结转欠租，补缴冲销应付。买断或抵押后停止计租，未收取的当周应计额按实际结算调整。
+rentStatus,今日租约 · 周租 {0} · 上周欠租 {1} · 距收租 {2} 天
+mortgageStatus,今日抵押 · 剩余 {0} 期 · 每周实付计划 {1}
+ownedStatus,店铺已买断 · 无后续房租
+svcPower,夜间电费
+svcClean,清洁服务
+svcCover,保险服务
+svcOther,夜间服务
+repo,抵押违约收走存货
+productionTrace,追溯生产批次
+txn0,剧情奖金
+txn1,塞尔皮科伙食援助
+txn2,处理服务费
+txn3,定制订单服务费
+txn4,剧情购票
+txn5,卢的储物箱
+txn6,储物箱交接
+txn7,归还任务物品
+txn8,误报罚款
+txn9,举报奖励
+txn10,检查罚款
+txn11,治安罚款
+txn12,勒索损失
+txn13,乔治奥援助
+txn14,埃莉诺援助
+txn15,埃莉诺保释
+txn16,埃莉诺悬赏
+txn17,鉴定协会入会
+txn18,鉴定晋级
+txn19,卢的结算
+txn20,卢的报酬
+txn21,卢的收款
+txn22,每周津贴
+txn23,每周交货
+txn24,售后退款
+txn25,顾客赔偿
+txn26,兑奖收入
+txn27,鉴定收入
+txn28,举报奖励
+txn29,顾客奖励
+txn30,情报支出
+txn31,设备升级
+txn32,折扣批购
+txn33,售货机销售
+txn34,饮水机销售
+txn35,饮水机耗水
+txn36,收回机内款项
+txn37,购店首付
+txn38,抵押融资本金
+txn39,偿还抵押本金
+txn40,抵押利息
+txn41,买断店铺
+txn42,向乔治奥放款
+txn43,收回本金
+txn44,借款收益
+txn45,人脉支出
+txn46,许可费
+txn47,维修耗用
+txn48,失窃
+txn49,报废
+txn50,没收
+txn51,店主餐食
+txn52,免费拾取
+csvOrder,日内凭证顺序
+csvLine,凭证行号
+csvStatus,日结状态
+csvClosed,已日结
+csvOpen,未日结
+csvKind,事项类型
+csvSummary,摘要
+csvSource,来源事件编号
+csvDebit,借方科目
+csvCredit,贷方科目
+csvDr,借方金额
+csvCr,贷方金额
+csvCurrency,本位币
+csvCredits,信用点
+csvFlow,现金流类别
+csvNet,现金流入减流出
+csvCost,销售成本变动
+csvItem,物品或批次编号
+csvQty,凭证内该项数量（仅列一次）
+csvDetail,原始物品与数量明细
+csvEstimate,含估计
+csvMissing,成本或来源待核
+csvYes,是
+csvNo,否
+csvPolicy,日结存货减值开关
+csvRate,日结月折现率 (%)
+csvValue,日结权益估值
+csvModel,估值模型版本
+export,导出 CSV
+exportScope,导出当前期间全部凭证（含所有科目）。文件是独立快照，回档后不会自动改写。
+exported,已导出第 {0} 至 {1} 天的凭证，位置为 {2}
+exportError,导出未完成。请检查模组数据目录和磁盘空间。
+exportNone,所选期间没有可导出的凭证。

@@ -1,0 +1,115 @@
+using System;
+using System.Linq;
+
+namespace ProbablyAccountant
+{
+    internal static class AnalyticsTests
+    {
+        static void Check(bool ok, string message)
+        {
+            if (!ok) throw new Exception("DCF: " + message);
+        }
+
+        static Book History(int first = 1, int last = 14, decimal expense = 65, decimal capex = 5,
+            decimal sales = 100, int missingSeal = 0, int issue = 0)
+        {
+            var b = new Book("valuation", first) { Day = last + 1 };
+            for (int day = first; day <= last; day++)
+            {
+                void Post(A debit, A credit, decimal amount, Flow flow, Kind kind = Kind.Post)
+                {
+                    if (amount == 0) return;
+                    b.Journal.Add(new Entry {
+                        Id = b.Id("flow"), Day = day, Kind = kind,
+                        Lines = { new Line { Debit = debit, Credit = credit, Flow = flow, Amount = amount } }
+                    });
+                }
+                if (day == first)
+                {
+                    Post(A.Cash, A.Capital, 100, Flow.Financing);
+                    Post(A.Cash, A.Debt, 20, Flow.Financing);
+                }
+                if (day % Period.Week == 1)
+                {
+                    Post(A.Cash, A.Sales, sales, Flow.Operating, Kind.Sell);
+                    Post(A.Expense, A.Cash, expense, Flow.Operating);
+                    Post(A.Equipment, A.Cash, capex, Flow.Investing, Kind.Buy);
+                    Post(A.Interest, A.Cash, 3, Flow.Operating);
+                }
+                if (day == issue) b.Journal.Add(new Entry { Id = "issue", Day = day, Kind = Kind.Issue, Missing = true });
+                if (day != missingSeal) b.Journal.Add(new Entry { Id = "seal/" + day, Day = day, Kind = Kind.Seal });
+            }
+            b.RestoreIndex();
+            return b;
+        }
+
+        public static void Run()
+        {
+            // 1.1^4 - 1 per accounting month. With flat sales, FCFF 30 per week
+            // gives an enterprise value of 300, including the discounted perpetuity.
+            const decimal rate = .4641m;
+            var book = History(last: 15);
+            int count = book.Journal.Count;
+            var d = Dcf.Evaluate(book, 14, rate);
+            Check(d.Reason == "" && d.Equity.HasValue && d.From == 1 && d.To == 14, "valid history");
+            Check(d.Cases.Length == 3 && Math.Abs(d.WeeklyRate - .1m) < .000000001m, "rate conversion");
+            var baseline = d.Cases[1];
+            Check(baseline.Forecast.Length == 8 && baseline.Forecast.All(x => x == 30) &&
+                baseline.Margin == .35m && baseline.Reinvestment == .05m && baseline.Growth == 0, "FCFF bridge");
+            var sample = new Report(book, 1, 14);
+            Check(sample.Depreciation == 0 && sample.End[A.Accum] == 0 && sample.End[A.Equipment] == 10 &&
+                sample.EBIT == 70 && sample.Capex == 10 && sample.Free == 60 && sample.BridgeCheck == 0,
+                "capex affects free cash once and never enters EBIT");
+            Check(Math.Abs(baseline.Enterprise - 300) < .00001m &&
+                Math.Abs(baseline.TerminalShare - .46650738m) < .00001m, "terminal discount");
+            Check(d.ExcessCash == 106 && d.Debt == 20 && Math.Abs(d.Equity.Value - 386) < .00001m,
+                "cash and debt as of cutoff");
+            Check(d.Cases[0].Equity < d.Equity && d.Cases[2].Equity > d.Equity &&
+                d.SensitivityDown > d.Equity && d.SensitivityUp < d.Equity, "scenarios and sensitivity");
+            var mid = Dcf.Evaluate(book, 15, rate);
+            Check(mid.To == 14 && mid.Equity == d.Equity + 27, "partial week affects the bridge only");
+            Check(book.Journal.Count == count && book.Cash == 201, "valuation posted to ledger");
+
+            Check(Dcf.Evaluate(book, 13, rate).Reason == "dcfHistory", "one complete week");
+            Check(Dcf.Evaluate(History(first: 2), 14, rate).Reason == "dcfHistory", "partial first week");
+            Check(Dcf.Evaluate(History(last: 42), 42, rate).From == 15, "four-week sample");
+            Check(Dcf.Evaluate(History(missingSeal: 11), 14, rate).Reason == "dcfGap", "missing day");
+            Check(Dcf.Evaluate(History(issue: 3), 14, rate).Reason == "dcfGap", "unverified history");
+            Check(Dcf.Evaluate(book, 14, 0).Reason == "dcfRate" &&
+                Dcf.Evaluate(book, 14, -.1m).Equity == null, "perpetuity denominator");
+            Check(Dcf.Evaluate(History(expense: 120), 14, rate).Reason == "dcfUnstable", "negative FCFF");
+            Check(Dcf.Evaluate(History(sales: 0), 14, rate).Equity == null, "no sales");
+            var noInvestment = Dcf.Evaluate(History(capex: 0), 14, rate).Cases[1];
+            Check(noInvestment.Reinvestment == 0 && noInvestment.Forecast.All(v => v == 35),
+                "no imputed maintenance or depreciation");
+            Check(Dcf.Evaluate(History(expense: 94), 14, rate).Cases[0].TerminalShare == 0,
+                "loss-making downside perpetuity");
+
+            // Exercise the real close path and retain the model/rate actually used at the time.
+            var live = new Book("snapshot", 1) { Rate = rate };
+            live.Opening(A.Cash, 100);
+            for (int day = 1; day <= 14; day++)
+            {
+                live.Post(live.Id("sale"), A.Cash, A.Sales, 10, Flow.Operating);
+                live.Post(live.Id("cost"), A.Expense, A.Cash, 6, Flow.Operating);
+                live.Close(day, 100 + 4 * day);
+            }
+            var saved = live.Journal.Last();
+            Check(saved.Kind == Kind.Seal && saved.Valuation.HasValue && saved.Rate == rate, "valuation at close");
+            live.Rate = .15m;
+            live.Issue(live.Id("future"));
+            Check(Dcf.Evaluate(live, 14, rate).Equity == saved.Valuation &&
+                Dcf.Evaluate(live, 14, live.Rate).Equity != saved.Valuation, "future information leaked");
+            var checkpoint = Storage.Encode(live, (_, __) => throw new Exception("unexpected sidecar"), _ => null);
+            var restored = Storage.Decode(checkpoint, live.Run, _ => null).Journal.Single(e => e.Id == "seal/14");
+            Check(restored.Valuation == saved.Valuation && restored.Rate == rate && restored.Model == 1,
+                "historical valuation changed");
+            Check(Dcf.AtClose(live,restored)?.Equity==saved.Valuation,"chart uses original monthly rate");
+            restored.Model++;
+            Check(Dcf.AtClose(live,restored)==null,"unavailable forecast model");
+            restored.Model--;
+            restored.Valuation+=1;
+            Check(Dcf.AtClose(live,restored)==null,"unreproducible forecast");
+        }
+    }
+}

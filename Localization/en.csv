@@ -1,0 +1,429 @@
+daily,Daily Books
+reports,General Ledger & Reports
+tab,Accounts
+language,Language
+desktop,Desk books
+calendar,Calendar tab
+close,Close
+probe,Day {0}   Cash {1}   Last checkpoint {2}
+none,No records
+mode,Switch entrance
+title,Probably Stolen: Probably an Accountant
+description,Automatic CSA books and reports. Saves include checkpoints. Back up ModData/probably_accountant for long histories. Preview, use a test slot.
+chartEarnings,Earnings
+chartBalance,Closing cash
+chartFlows,Cash flows
+chartStock,Closing inventory
+chartTurns,Inventory turnover
+chartPosition,Financial position
+chartInputs,Production and power
+chartMargins,Margins
+chartHistory,Saved valuations
+chartForecast,Projected FCFF
+chartWeekly,Weekly
+chartCompare,Compare prior period
+chartPrior,Prior · {0}
+chartPair,Days {0}–{1} · Prior days {2}–{3}
+chartNoPrior,Prior period predates this run
+chartDay,Day {0}
+chartSpan,Days {0}–{1}
+chartFuture,Week +{0}
+chartSales,Revenue
+chartGross,Gross profit
+chartNet,Net profit
+chartOperations,Operating cash flow
+chartFree,FCFF
+chartTurn,Inventory turns
+chartAssets,Assets
+chartDebts,Liabilities
+chartEquity,Equity
+chartProduction,Production inputs
+chartPower,Power cost
+chartGrossPct,Gross margin (%)
+chartNetPct,Net margin (%)
+chartValue,Estimated equity value
+chartPolicy,Accounting policy changed
+chartLoss,Asset loss or write-down
+chartEquipment,Equipment acquired
+chartEstimate,Includes estimates
+chartCheck,Unverified
+chartMissing,Missing records
+chartModel,Model {0} · Monthly rate {1}%
+chartRate,Rate or model changed
+chartStart,Forecast starts
+chartProjection,Through day {0} · Projected weekly FCFF · Monthly rate {1}%
+chartDown,Conservative
+chartBase,Base
+chartUp,Optimistic
+chartHint,Hover for values and events. Click for the period’s last day. Gaps indicate missing or inapplicable values.
+chartForecastHint,Dashed lines show projections. Click a week for scenario estimates.
+aCash,Cash
+aRaw,Materials
+aWip,Work in progress
+aGoods,Finished goods and merchandise
+aEnergy,Stored energy
+aReceivable,Receivables
+aPrepaid,Prepayments
+aEquipment,Property and equipment at cost
+aAccum,Accumulated depreciation
+aPayable,Payables
+aDebt,Interest-bearing debt
+aCapital,Opening capital and contributions
+aDraw,Owner withdrawals
+aRetained,Retained earnings
+aSales,Revenue
+aCost,Cost of sales
+aExpense,Operating expenses
+aDepreciation,Depreciation expense
+aInterest,Finance costs
+aLoss,Losses and write-downs
+aOther,Other gains and losses
+aSuspense,Unresolved differences
+kOpening,Opening position
+kBuy,Purchase
+kSell,Sale
+kUse,Use or disposal
+kStart,Materials issued
+kFinish,Batch completed
+kPower,Power service
+kMove,Cost transfer
+kGift,Free acquisition
+kPost,Settlement
+kIssue,Unverified event
+kAdjust,Reconciliation
+kDepreciation,Straight-line depreciation
+kImpairment,Write-down or reversal
+kTransfer,Monthly closing entry
+kSeal,Day close
+kPolicy,Write-down policy change
+kGap,Missing history
+kReversal,Reversal
+fOperating,Operating activities
+fInvesting,Investing activities
+fFinancing,Financing activities
+fUnclassified,Unclassified cash
+journal,Journal
+trial,Trial balance
+statements,Statements
+history,Report archive
+ratios,Ratios
+valuation,DCF
+charts,Charts
+notes,Policies
+lots,Costs
+account,T-Accounts
+directory,Contents
+bookmark,Bookmark
+recall,Recall
+back,Back
+prev,Earlier
+next,Later
+today,Today · Open
+wtd,Week to yesterday
+mtd,Month to yesterday
+emptyWeek,No days closed this week.
+emptyMonth,No days closed this month.
+lastWeek,Full previous week
+lastMonth,Full previous month
+impair,Write-downs at next close
+rate,Monthly discount rate (%)
+locked,Ledger unavailable or unsaved. Keep both the save and ModData backups. Missing data locks the original checkpoint.
+period,Month {0} · Week {1}    Days {2}–{3}    Closed through day {4}
+firstDay,Day {0} · No closes yet
+partial,Partial period
+full,Full period
+open,Open
+verified,Reconciled
+pending,Unverified, profit may be incomplete
+estimated,Includes estimated costs
+missing,Cost or source unverified
+prior,Prior
+current,Current
+day,Day {0}
+weekly,Week {0}
+monthly,Month {0}
+pages,Page {0} of {1}
+date,Day
+all,All
+search,Item, batch, voucher or keyword
+through,Through day {0}
+voucher,Voucher
+source,Game event
+debit,Debit
+credit,Credit
+amount,Amount
+begin,Opening
+end,Closing
+subject,Account
+total,Total
+trace,Trace
+profit,Income Statement
+position,Statement of Financial Position
+flow,Statement of Cash Flows
+equity,Equity and cash reconciliation
+gross,Gross profit
+ebit,Operating profit
+net,Net income
+expenses,Operating costs including losses
+assets,Total assets
+fixed,Net property and equipment
+inv,Total inventory
+liabilities,Total liabilities
+owners,Total equity
+unclosed,Unclosed earnings
+cashOpen,Opening cash
+cashEnd,Closing cash
+change,Net cash movement
+discrepancy,Cash discrepancy
+equityCheck,Equity discrepancy
+positionCheck,Assets less liabilities and equity
+noncash,Non-cash adjustments
+working,Increase in operating working capital
+bridge,FCFF discrepancy
+otherBridge,Other differences between profit and cash
+capex,Cash capital expenditures
+paid,Cash out
+received,Cash in
+fcff,Free cash flow to firm
+lot,Item or batch
+qty,Quantity
+cost,Gross cost
+reserve,Deductions
+carrying,Book value
+lotToday,Live costs include today’s activity. Select a lot to trace its history.
+on,On
+off,Off
+auto,Follow game
+noEntry,No matching entries
+trialNote,Balances are debit-positive. Select an account for its T-account and vouchers.
+previousFull,Compare full prior
+previousSame,Compare like days
+diff,Change
+partialWarning,Missing history. Totals only cover recorded events.
+compareItems,Prior matches
+query,Filter
+policynow,Write-downs at cutoff
+unknown,Unverified
+subtotal,Recorded amount
+periodStart,Opening balances
+tAccountNote,Debits on the left, credits on the right. Select a voucher for details.
+apRatioIntro,Select a ratio for its meaning. Select either input for current-period accounts.
+apCurrent,Left · Days {0}–{1} · {2} closed days
+apPrior,Right · Prior days {0}–{1} · {2} closed days
+apMean,Averages use each day's opening and closing balances with equal weight per day. Returns cover this period only.
+apEstimate,Opening or period estimates may affect costs and returns.
+apUnitpct,{0}%
+apUnittimes,{0}×
+apUnitdays,{0} days
+apNA,N/A · {0}
+apWhynoDays,No days closed
+apWhyunverified,Not verified
+apWhynoRevenue,No positive sales
+apWhynoInventory,No average stock
+apWhynoTurn,No turnover
+apWhynoAssets,No asset base
+apWhynoEquity,No equity base
+apWhynoPayable,No payables
+apWhynoProfit,No positive profit
+apNumerator,Numerator   {0}
+apDenominator,Denominator   {0}
+apNamegrossMargin,Gross margin
+apFormulagrossMargin,Gross profit ÷ revenue
+apAboutgrossMargin,How much of each 100 credits of sales remains after the cost of goods sold.
+apNameoperatingMargin,Operating margin
+apFormulaoperatingMargin,Operating profit ÷ revenue
+apAboutoperatingMargin,The share left after operating costs and losses but before interest.
+apNamenetMargin,Net margin
+apFormulanetMargin,Net profit ÷ revenue
+apAboutnetMargin,Profit per 100 credits of revenue after interest and other gains or losses.
+apNameturnover,Inventory turnover
+apFormulaturnover,Cost of goods sold ÷ average inventory
+apAboutturnover,How often sales used up the average stock at cost. Stock includes materials and unfinished goods.
+apNameinventoryDays,Inventory days
+apFormulainventoryDays,Closed game days ÷ inventory turnover
+apAboutinventoryDays,How many days average stock would last at this period's sales pace.
+apNameassetTurn,Asset turnover
+apFormulaassetTurn,Revenue ÷ average assets
+apAboutassetTurn,Revenue generated by each credit invested in assets before deducting costs.
+apNameroa,Return on assets
+apFormularoa,Net profit ÷ average assets
+apAboutroa,Net return on all assets. Compare periods of the same length.
+apNameroe,Return on equity
+apFormularoe,Net profit ÷ average equity
+apAboutroe,Net profit per 100 credits of owner equity. Borrowing can change the result.
+apNamecurrentRatio,Current ratio
+apFormulacurrentRatio,Closing current assets ÷ closing payables
+apAboutcurrentRatio,How many times current assets cover payables. Payables stand in for current liabilities.
+apNamequick,Quick ratio
+apFormulaquick,Cash plus receivables divided by payables
+apAboutquick,Coverage of payables without relying on stock sales or prepaid amounts.
+apNameleverage,Liabilities to assets
+apFormulaleverage,Closing liabilities ÷ closing assets
+apAboutleverage,Payables and loans owed per 100 credits of assets.
+apNamecashProfit,Cash flow to profit
+apFormulacashProfit,Net operating cash flow ÷ net profit
+apAboutcashProfit,Operating cash generated per credit of profit. Stock and receivables can tie up cash.
+dcfHistory,At least two complete accounting weeks are needed.
+dcfGap,Missing dates or unreconciled cash flows prevent valuation.
+dcfRate,The monthly discount rate and its weekly equivalent must be positive.
+dcfUnstable,The sample does not support a stable value after reinvestment.
+apSnapshot,Close of day {0} · Model {1} · Monthly discount rate {2}
+apValue,Estimated equity   {0}
+apDCFIntro,Future cash takes time and carries risk. Its present value estimates a running shop's worth. This estimate creates no journal entry or guaranteed sale price.
+apDifferentModel,The current calculation cannot reproduce this close. Only the saved result is shown.
+apSample,Sample days {0}–{1} · {2} forecast weeks · Weekly discount rate {3}
+apRange,Equity range across scenarios   {0} to {1}
+apBridge,Enterprise {0} + excess cash {1} − debt {2} = base equity {3}
+apReserve,Excess cash excludes one average week's operating payments.
+apCase,{0} · Equity {1}
+apScenario0,Conservative
+apScenario1,Base
+apScenario2,Optimistic
+apAssumptions,Weekly growth {0} · EBIT margin {1} · Net investment to sales {2}
+apCaseBridge,Enterprise {0} · Terminal share {1} · First FCFF {2} · Last FCFF {3}
+apSensitivity,Discount rate sensitivity
+apShock,With base cash flows unchanged the equity estimate is {1} at {0} per month and {3} at {2}.
+apMethod,Model assumptions
+apSampleRule,The model uses 2–4 complete verified weeks. One-off trades may distort a short sample.
+apTrend,Weekly sales start at the sample mean. Growth is capped at ±3% before scenarios shift growth by one percentage point and margins by two.
+apFCFF,Free cash flow to the firm equals sales times EBIT margin less the net investment share of sales. Income tax is assumed to be zero.
+apInvestment,Net investment uses paid capital spending plus increases in working capital less noncash charges. Temporary releases of cash are excluded.
+apTerminal,Weekly rate = (1 + monthly rate)^({0}/{1}) − 1. Discount each weekly FCFF and the terminal value. With zero perpetual growth the terminal value equals positive final FCFF divided by the weekly rate. Otherwise it is zero.
+apScope,Reporting scope
+apBasis,These accrual accounts adapt IFRS principles for play. Simplifications limit compliance. A week has {0} days and an accounting month has {1}.
+apBoundary,The shop is separate from its owner. Identified personal use is a withdrawal. Profit closes to retained earnings once per accounting month.
+apAsOf,Through day {0} · Write-downs {1} · Saved monthly rate {2}
+apEnabled,on
+apDisabled,off
+apIncomplete,Gaps or unverified entries limit this period. Some ratios may be unavailable.
+apMeasurement,Costs and estimates
+apOpening,Opening stock uses reliable purchase prices first. Other costs use base values where possible. Unavailable costs are flagged. The opening difference goes to equity.
+apCosts,Separate items retain individual costs. Pooled materials use moving averages. Bundles and joint outputs use relative base values. Confirmed free salvage has zero cost.
+apImpair,With write-downs on we use the lower of cost and estimated net value for materials and goods. Base values assume zero selling costs. Reversals stop at cost. Switching off preserves existing reductions. Actual losses still count.
+apProduction,Direct materials and metered power follow the job. Nightly power service is an expense. Equipment stays at cost plus upgrades until disposal. No depreciation.
+apMortgage,The shop is held at cost. Mortgage principal is allocated over the remaining instalments. The difference is interest. Rent and permits are expensed.
+apLimits,Known limits
+apLimitsPower,Standard batteries and stored power are separate. Self-generation, shared power, some machinery and water dispensers have incomplete cost attribution.
+apLimitsOther,Refund matching and some dismantling and repair costs remain incomplete. Long leases and farming need further measurement. Offsetting changes between counts may be missed.
+apReconcile,Unexplained differences go to {0} pending review. They do not establish ordinary income or expenses.
+apSettings,Current settings
+apNext,Next close write-downs {0} · Monthly discount rate {1}% · No depreciation. Historical estimates stay unchanged.
+tDaily,T-Accounts
+periodDay,Month {0} · Week {1}    Day {2}    Closed through day {3}
+tLine,{0}    {1}    {2}    {3}
+tBalance,{0}   {1}
+tPosted,Activity
+tPerDay,Daily
+tPerWeek,Weekly
+tPerMonth,Monthly
+tChoose,Select account
+tView,View T-accounts
+tPrevious,Prior balance
+tToday,Today’s T-accounts
+tDetail,Voucher · Day · Contra account · Amount
+tNo,No movement on this account.
+tOld,No balances before the first recorded day.
+aRent,Shop rent expense
+aRentDue,Rent payable
+aShop,Shop property
+kRent,Rent accrual or adjustment
+kGrace,Rent carried forward
+kRentPayment,Rent payment
+kBase,BASE cost estimate
+basePolicy,Confirmed input costs are split by relative output base value. If inputs are unknown the output is estimated at BASE. Unexplained differences remain pending.
+leasePolicy,Rent accrues daily over each renewable week. Grace carries arrears forward. Payment clears the payable. Ownership or a mortgage stops rent and cancels unbilled accruals.
+rentStatus,Live lease · Weekly rent {0} · Arrears {1} · Due in {2} days
+mortgageStatus,Live mortgage · {0} payments left · Weekly instalment {1}
+ownedStatus,Shop owned · No further rent
+svcPower,Nightly electricity
+svcClean,Cleaning
+svcCover,Insurance
+svcOther,Night service
+repo,Repossession loss
+productionTrace,Trace production batch
+txn0,Story bounty
+txn1,Serpico food aid
+txn2,Disposal service
+txn3,Custom order fee
+txn4,Story ticket purchase
+txn5,Lou’s locker
+txn6,Locker handover
+txn7,Returned story item
+txn8,Reporting fine
+txn9,Report reward
+txn10,Inspection fine
+txn11,Security fine
+txn12,Extortion
+txn13,Georgio assistance
+txn14,Eleanor assistance
+txn15,Eleanor bail
+txn16,Eleanor bounty
+txn17,Appraisal membership
+txn18,Appraisal promotion
+txn19,Lou settlement
+txn20,Lou payment
+txn21,Lou collection
+txn22,Weekly stipend
+txn23,Weekly delivery
+txn24,Sales refund
+txn25,Compensation
+txn26,Prize proceeds
+txn27,Appraisal fee
+txn28,Report reward
+txn29,Customer reward
+txn30,Information fee
+txn31,Equipment upgrade
+txn32,Wholesale purchase
+txn33,Vending sale
+txn34,Fountain sale
+txn35,Fountain cost
+txn36,Vending collection
+txn37,Down payment
+txn38,Mortgage financing
+txn39,Principal repaid
+txn40,Mortgage interest
+txn41,Shop buyout
+txn42,Advance to Georgio
+txn43,Advance repaid
+txn44,Loan income
+txn45,Network cost
+txn46,Permit fee
+txn47,Repair supplies
+txn48,Theft
+txn49,Discard
+txn50,Confiscation
+txn51,Owner meal
+txn52,Scavenged goods
+csvOrder,Voucher order within day
+csvLine,Voucher line
+csvStatus,Day status
+csvClosed,Closed
+csvOpen,Not closed
+csvKind,Entry type
+csvSummary,Summary
+csvSource,Source event ID
+csvDebit,Debit account
+csvCredit,Credit account
+csvDr,Debit amount
+csvCr,Credit amount
+csvCurrency,Currency
+csvCredits,Credits
+csvFlow,Cash flow category
+csvNet,Cash inflow less outflow
+csvCost,Cost of sales movement
+csvItem,Item or batch ID
+csvQty,Quantity once per voucher item
+csvDetail,Original item and quantity detail
+csvEstimate,Estimated
+csvMissing,Unverified cost or source
+csvYes,Yes
+csvNo,No
+csvPolicy,Write-down policy at close
+csvRate,Monthly discount rate at close (%)
+csvValue,Saved equity valuation
+csvModel,Valuation model version
+export,Export CSV
+exportScope,Export every voucher in this period across all accounts. Snapshots remain separate after a rollback.
+exported,Saved vouchers for days {0} to {1} in {2}
+exportError,Export failed. Check the mod data directory and free space.
+exportNone,No vouchers to export for this period.

@@ -1,0 +1,21 @@
+.scratch/
+dist/
+bin/
+obj/
+*.user
+.vs/
+*.log
+
+# Game state, user exports and local builds
+*.es3
+ModData/
+exports/
+*.dll
+*.exe
+*.pdb
+*.zip
+*.csv
+!Localization/en.csv
+!Localization/zh.csv
+.env
+.env.*

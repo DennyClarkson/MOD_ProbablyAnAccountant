@@ -1,0 +1,23 @@
+[深空当铺：可能是会计 / Probably an Accountant]: P0 enabled 1.0.1.5
+[ModLoader] audit: probably_accountant v0.1.0 source=Local workshop=0 owner=0 running=True trust=Match caps=none hash=0f6d2337a95f04c750b3173cdefed6ea0546b0215e9df7a9131b0496c831edd9
+[深空当铺：可能是会计 / Probably an Accountant]: P0 SavePrefix | day=1 cash=550 slot=2 checkpoint=-
+[深空当铺：可能是会计 / Probably an Accountant]: P0 SaveReturned | day=1 cash=550 slot=2 checkpoint=1/550
+[深空当铺：可能是会计 / Probably an Accountant]: P0 InitialSave | day=1 cash=550 slot=2 checkpoint=1/550
+[深空当铺：可能是会计 / Probably an Accountant]: P0 mounted | day=1 cash=550 slot=2 checkpoint=1/550
+[深空当铺：可能是会计 / Probably an Accountant]: P0 click calendar False | day=1 cash=550 slot=2 checkpoint=1/550
+[深空当铺：可能是会计 / Probably an Accountant]: P0 click calendar False | day=1 cash=550 slot=2 checkpoint=1/550
+[深空当铺：可能是会计 / Probably an Accountant]: P0 mounted | day=1 cash=550 slot=2 checkpoint=1/550
+[深空当铺：可能是会计 / Probably an Accountant]: P0 mounted | day=1 cash=550 slot=2 checkpoint=1/550
+[深空当铺：可能是会计 / Probably an Accountant]: P0 click desktop True | day=1 cash=550 slot=2 checkpoint=1/550
+[深空当铺：可能是会计 / Probably an Accountant]: P0 ShutterClosed | day=1 cash=550 slot=2 checkpoint=1/550
+[深空当铺：可能是会计 / Probably an Accountant]: P0 SleepEarly | day=1 cash=550 slot=2 checkpoint=1/550
+[深空当铺：可能是会计 / Probably an Accountant]: P0 Paid POWER_SERVICE 5 | day=1 cash=545 slot=2 checkpoint=1/550
+[深空当铺：可能是会计 / Probably an Accountant]: P0 ServiceEarly | day=1 cash=545 slot=2 checkpoint=1/550
+[深空当铺：可能是会计 / Probably an Accountant]: P0 ServiceLate | day=1 cash=545 slot=2 checkpoint=1/550
+[深空当铺：可能是会计 / Probably an Accountant]: P0 SleepLate | day=1 cash=545 slot=2 checkpoint=1/550
+[深空当铺：可能是会计 / Probably an Accountant]: P0 BeforeBeginDay | day=1 cash=545 slot=2 checkpoint=1/550
+[深空当铺：可能是会计 / Probably an Accountant]: P0 AfterBeginDay | day=2 cash=545 slot=2 checkpoint=1/550
+[深空当铺：可能是会计 / Probably an Accountant]: P0 SavePrefix | day=2 cash=545 slot=2 checkpoint=1/550
+[深空当铺：可能是会计 / Probably an Accountant]: P0 SaveReturned | day=2 cash=545 slot=2 checkpoint=2/545
+[深空当铺：可能是会计 / Probably an Accountant]: P0 WakeEarly | day=2 cash=545 slot=2 checkpoint=2/545
+[深空当铺：可能是会计 / Probably an Accountant]: P0 WakeLate | day=2 cash=545 slot=2 checkpoint=2/545

@@ -1,0 +1,265 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+
+namespace ProbablyAccountant
+{
+    // One synchronous RunNight invocation is the observation boundary. Never
+    // rerun a recipe, roll a yield, change a tag or attach callbacks to items.
+    internal static class OtherProduction
+    {
+        [ThreadStatic] static Batch active;
+
+        sealed class Batch
+        {
+            internal Book Book;
+            internal GameItem Machine;
+            internal GameInventory Input, Output;
+            internal bool Recycler, Uncertain, Settled;
+            internal string Source, Job;
+            internal Dictionary<GameItem, Part[]> Before;
+            internal Dictionary<GameItem, decimal> Existing;
+            internal Dictionary<string, int> Progress = new Dictionary<string, int>();
+            internal Dictionary<string, int> Expected = new Dictionary<string, int>();
+            internal HashSet<GameItem> Stripped = new HashSet<GameItem>();
+        }
+
+        static IEnumerable<GameItem> Contents(GameInventory grid) => grid.childItems
+            .SelectMany(root => new[] { root }.Concat(root.FindAllChildItems())).Distinct();
+
+        static Batch Begin(GameItem machine, GameInventory input, GameInventory output, bool recycler)
+        {
+            if (active != null) return null;
+            string source = recycler ? "recycle" : "deconstruct";
+            return active = Economy.Capture(source + ".before", () =>
+            {
+                if (input.childItems.Count == 0 || !GeneralHelper.IsItemEffectivelyOwned(machine)) return null;
+                return new Batch {
+                    Book = Main.Current, Machine = machine, Input = input, Output = output,
+                    Recycler = recycler, Source = source,
+                    Job = Main.Current.Id(source + "/batch/" + Economy.Key(machine)),
+                    Before = Contents(input).Where(GeneralHelper.IsItemEffectivelyOwned)
+                        .ToDictionary(i => i, i => Economy.Components(i).ToArray()),
+                    Existing = output.childItems.ToDictionary(i => i, Economy.Quantity)
+                };
+            });
+        }
+
+        // The actual power meter may run before the first input is removed.
+        // Create WIP lazily, only for an observed charge on this machine.
+        internal static string PowerJob(Book b, GameItem machine)
+        {
+            var s = active;
+            if (s == null || s.Settled || s.Machine != machine || s.Book != b) return null;
+            if (!b.Lots.ContainsKey(s.Job)) b.Start(b.Id(s.Source + ".power"), s.Job);
+            return s.Job;
+        }
+
+        static void End(Batch s)
+        {
+            if (s == null || active != s) return;
+            active = null;
+            // Failed power checks and empty runs normally produce no entries.
+            if (s.Book == Main.Current && s.Book.Lots.ContainsKey(s.Job))
+                Economy.Observe(s.Source + ".aborted", b => Unresolved(b, s));
+        }
+
+        static void Unresolved(Book b, Batch s)
+        {
+            if (b.Lots.TryGetValue(s.Job, out var job))
+                b.Use(b.Id(s.Source + ".pending"), new Part(s.Job, job.Type, job.Qty, 1, A.Wip), A.Suspense);
+            // The physical residue may have changed. Do not reuse its previous
+            // basis if the counter happens to return to the same value later.
+            if (s.Recycler)
+            {
+                string carry = "recycle/progress/" + Economy.Key(s.Machine);
+                if (b.Lots.TryGetValue(carry, out var lot))
+                    b.Use(b.Id("recycle.pending"), new Part(carry, lot.Type, lot.Qty, 1, A.Wip), A.Suspense);
+            }
+            b.Issue(b.Id(s.Source + ".review"), s.Job);
+        }
+
+        static void Expect(Batch s, string id)
+        {
+            if (string.IsNullOrEmpty(id)) { s.Uncertain = true; return; }
+            s.Expected.TryGetValue(id, out int n);
+            s.Expected[id] = n + 1;
+        }
+
+        static void Settle(Book b, Batch s)
+        {
+            var remaining = new HashSet<GameItem>(Contents(s.Input));
+            var moved = new HashSet<GameItem>(Contents(s.Output));
+            var inputs = new List<Part>();
+            var outputs = new List<Part>();
+            foreach (var pair in s.Before)
+            {
+                if (moved.Contains(pair.Key)) continue; // an intact, reparented component
+                var part = pair.Value[0];
+                if (!remaining.Contains(pair.Key)) inputs.AddRange(pair.Value);
+                else if (s.Recycler)
+                {
+                    decimal used = part.Qty - Economy.Quantity(pair.Key);
+                    if (used <= 0) continue;
+                    if (pair.Value.Length != 1) s.Uncertain = true;
+                    part.Qty = used;
+                    inputs.Add(part);
+                }
+            }
+
+            // Count only observed output increases. A pre-existing stack can grow
+            // without creating a new object, including compacted material packs.
+            foreach (var item in s.Output.childItems)
+            {
+                if (s.Before.ContainsKey(item)) continue;
+                s.Existing.TryGetValue(item, out decimal before);
+                decimal made = Economy.Quantity(item) - before;
+                if (made == 0) continue;
+                if (made < 0 || !GeneralHelper.IsItemEffectivelyOwned(item)) { s.Uncertain = true; continue; }
+                string id = MaterialCompactorHelper.KindOfCompacted(item)?.materialId ?? item.identifier;
+                if (!s.Expected.TryGetValue(id, out int expected) || made > expected)
+                { s.Uncertain = true; continue; }
+                s.Expected[id] = expected - (int)made;
+                var part = Economy.Describe(item);
+                part.Qty = made;
+                outputs.Add(part);
+            }
+            if (s.Expected.Values.Any(v => v != 0) || s.Existing.Keys.Any(x => !moved.Contains(x)))
+                s.Uncertain = true;
+            if (s.Recycler)
+            {
+                if (inputs.Sum(x => x.Qty) != s.Machine.ReadTagInt(RecyclerHelper.LAST_NIGHT_COUNT_INT))
+                    s.Uncertain = true;
+                Progress(b, s, inputs, outputs);
+            }
+            else if (s.Stripped.Any(remaining.Contains) || inputs.Count == 0)
+                s.Uncertain = true; // partial stripping can expose previously hidden items
+
+            if (s.Uncertain)
+            {
+                Unresolved(b, s); // physical differences are left to the common inventory audit
+                return;
+            }
+            b.Start(b.Id(s.Source + ".start"), s.Job, inputs.ToArray());
+            // Keep the item's real BASE for an unpriced batch. Only a known
+            // production cost can be apportioned using equivalent units.
+            if (s.Recycler && b.Lots.TryGetValue(s.Job, out var batch) && batch.Net > 0)
+                foreach (var output in outputs) output.Weight = 1;
+            b.Finish(b.Id(s.Source + ".finish"), s.Job, outputs.ToArray());
+        }
+
+        static void Progress(Book b, Batch s, List<Part> inputs, List<Part> outputs)
+        {
+            const decimal unit = RecyclerHelper.PROGRESS_PER_OUTPUT * RecyclerHelper.PROGRESS_SCALE;
+            string carry = "recycle/progress/" + Economy.Key(s.Machine);
+            decimal before = 0, after = 0;
+            // FlushOutputs has already initialized these lists. Untouched progress
+            // remains in the same machine pool at its prior equivalent quantity.
+            foreach (var id in RecyclerHelper.OutputNames.Keys.Concat(RecyclerHelper.SupplyOutputs).Distinct())
+            {
+                int current = RecyclerHelper.GetProgress(s.Machine, id);
+                before += s.Progress.TryGetValue(id, out int initial) ? initial : current;
+                after += current;
+            }
+            if ((before > 0 || after > 0) && !Economy.Key(s.Machine).StartsWith("item/", StringComparison.Ordinal))
+                s.Uncertain = true;
+            b.Lots.TryGetValue(carry, out var lot);
+            if ((lot?.Qty ?? 0) != before / unit) s.Uncertain = true;
+            if (before > 0) inputs.Add(new Part(carry, carry, before / unit, 1, A.Wip));
+            if (after > 0) outputs.Add(new Part(carry, carry, after / unit, 1, A.Wip));
+        }
+
+        [HarmonyPatch(typeof(RecyclerHelper), nameof(RecyclerHelper.RunNight))]
+        static class Recycle
+        {
+            static void Prefix(GameItem __0, GameInventory __3, GameInventory __4, out Batch __state)
+                => __state = Begin(__0, __3, __4, true);
+            static void Finalizer(Batch __state) => End(__state);
+        }
+
+        [HarmonyPatch(typeof(DeconstructorHelper), nameof(DeconstructorHelper.RunNight))]
+        static class Deconstruct
+        {
+            static void Prefix(GameItem __0, GameInventory __3, GameGridInventory __4, out Batch __state)
+                => __state = Begin(__0, __3, __4, false);
+            static void Finalizer(Batch __state) => End(__state);
+        }
+
+        [HarmonyPatch(typeof(RecyclerHelper), "SetProgress")]
+        static class ProgressChange
+        {
+            static void Prefix(GameItem __0, string __1)
+            {
+                var s = active;
+                if (s == null || s.Settled || s.Machine != __0 || !s.Recycler) return;
+                Economy.Observe("recycle.progress", _ => {
+                    if (!s.Progress.ContainsKey(__1)) s.Progress[__1] = RecyclerHelper.GetProgress(__0, __1);
+                });
+            }
+        }
+
+        [HarmonyPatch(typeof(RecyclerHelper), "PlaceOutput")]
+        static class RecyclerYield
+        {
+            static void Prefix(GameInventory __0, string __1)
+            {
+                if (active != null && active.Output == __0 && active.Recycler) Expect(active, __1);
+            }
+        }
+
+        [HarmonyPatch(typeof(RecyclerHelper), "PlaceSupplyUse")]
+        static class SupplyUse
+        {
+            static void Prefix(GameInventory __0)
+            {
+                if (active != null && active.Output == __0 && active.Recycler) active.Uncertain = true;
+            }
+        }
+
+        [HarmonyPatch(typeof(DeconstructorHelper), "PlaceMaterial")]
+        static class MaterialYield
+        {
+            static void Prefix(GameGridInventory __0, string __1)
+            {
+                if (active != null && active.Output == __0 && !active.Recycler) Expect(active, __1);
+            }
+        }
+
+        [HarmonyPatch(typeof(DeconstructorHelper), "CarryOut")]
+        static class Carried
+        {
+            static void Postfix(GameItem __0, GameGridInventory __1, bool __result)
+            {
+                var s = active;
+                if (s == null || s.Recycler || s.Output != __1) return;
+                // Packing, spillover and newly revealed loot have no unambiguous
+                // per-item match in the captured input and output grids.
+                if (!__result || __0 == null || !s.Before.ContainsKey(__0) || __0.parentInventory != __1)
+                    s.Uncertain = true;
+            }
+        }
+
+        [HarmonyPatch(typeof(RuinedMachineHelper), nameof(RuinedMachineHelper.StripNextPart))]
+        static class Strip
+        {
+            static void Prefix(GameItem __0)
+            {
+                if (active != null && !active.Recycler && !active.Settled) active.Stripped.Add(__0);
+            }
+        }
+
+        [HarmonyPatch(typeof(MachineHelper), nameof(MachineHelper.OnMachineActioned))]
+        static class Completed
+        {
+            static void Prefix(GameItem __0)
+            {
+                MoreProduction.FurnaceComplete(__0);
+                var s = active;
+                if (s == null || s.Settled || s.Machine != __0 || s.Book != Main.Current) return;
+                s.Settled = true;
+                Economy.Observe(s.Source, b => Settle(b, s));
+            }
+        }
+    }
+}

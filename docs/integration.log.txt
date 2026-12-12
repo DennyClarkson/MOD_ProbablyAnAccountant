@@ -1,0 +1,40 @@
+[深空当铺：可能是会计 / Probably an Accountant]: CSA enabled 1.0.1.5
+[ModLoader] audit: probably_accountant v0.1.0 source=Local workshop=0 owner=0 running=True trust=Updated caps=none hash=38259f210c26ba289df8c4771744523bd2d41d0172197af59bd3891c1d2921ab
+[深空当铺：可能是会计 / Probably an Accountant]: CSA loaded day=2 cash=545 entries=20 lots=19 checkpoint=0 probe=2/545
+[深空当铺：可能是会计 / Probably an Accountant]: CSA closed day=2 cash=504 entries=23 issues=
+[深空当铺：可能是会计 / Probably an Accountant]: CSA staged day=3 cash=504 entries=23 checkpoint=1214
+[深空当铺：可能是会计 / Probably an Accountant]: CSA wake 3 / 504
+[深空当铺：可能是会计 / Probably an Accountant]: CSA enabled 1.0.1.5
+[ModLoader] audit: probably_accountant v0.1.0 source=Local workshop=0 owner=0 running=True trust=Updated caps=none hash=1a88575065fb295e650416cc6a71afeebebef66b7439df73ef357a4b1ee9f368
+[深空当铺：可能是会计 / Probably an Accountant]: CSA loaded day=3 cash=504 entries=23 lots=21 checkpoint=1214 probe=2/545
+[深空当铺：可能是会计 / Probably an Accountant]: CSA closed day=3 cash=496 entries=26 issues=
+[深空当铺：可能是会计 / Probably an Accountant]: CSA staged day=4 cash=496 entries=26 checkpoint=1266
+[深空当铺：可能是会计 / Probably an Accountant]: CSA wake 4 / 496
+[深空当铺：可能是会计 / Probably an Accountant]: CSA enabled 1.0.1.5
+[ModLoader] audit: probably_accountant v0.1.0 source=Local workshop=0 owner=0 running=True trust=Updated caps=none hash=eeacf33da644ce3939763a34310ab52865129b0a460f62c8ea843ba2dc908009
+[深空当铺：可能是会计 / Probably an Accountant]: CSA loaded day=3 cash=504 entries=23 lots=21 checkpoint=1214 probe=2/545
+[深空当铺：可能是会计 / Probably an Accountant]: CSA enabled 1.0.1.5
+[ModLoader] audit: probably_accountant v0.1.0 source=Local workshop=0 owner=0 running=True trust=Match caps=none hash=ab90d4e52f33fac7cda27a98c2742129be0300e24a7da222c47619a25d98d1e5
+[深空当铺：可能是会计 / Probably an Accountant]: CSA loaded day=4 cash=496 entries=26 lots=21 checkpoint=1266 probe=2/545
+[深空当铺：可能是会计 / Probably an Accountant]: CSA enabled 1.0.1.5
+[ModLoader] audit: probably_accountant v0.1.0 source=Local workshop=0 owner=0 running=True trust=Updated caps=none hash=6188c432b30c65950c8356ce602882049bf4a075f02eab270b445b978388f50f
+[深空当铺：可能是会计 / Probably an Accountant]: CSA loaded day=4 cash=496 entries=26 lots=21 checkpoint=1266 probe=2/545
+[深空当铺：可能是会计 / Probably an Accountant]: CSA closed day=4 cash=488 entries=30 issues=
+[深空当铺：可能是会计 / Probably an Accountant]: CSA staged day=5 cash=488 entries=30 checkpoint=1330
+[深空当铺：可能是会计 / Probably an Accountant]: CSA wake 5 / 488
+[深空当铺：可能是会计 / Probably an Accountant]: CSA enabled 1.0.1.5
+[ModLoader] audit: probably_accountant v0.1.0 source=Local workshop=0 owner=0 running=True trust=Updated caps=none hash=8059f9b6be10023c6a34a358814512a431db678b782dd726cde2a5e9691ff4ab
+[深空当铺：可能是会计 / Probably an Accountant]: CSA loaded day=5 cash=488 entries=30 lots=21 checkpoint=1330 probe=2/545
+[深空当铺：可能是会计 / Probably an Accountant]: CSA closed day=5 cash=474 entries=35 issues=
+[深空当铺：可能是会计 / Probably an Accountant]: CSA staged day=6 cash=474 entries=35 checkpoint=1394
+[深空当铺：可能是会计 / Probably an Accountant]: CSA wake 6 / 474
+[深空当铺：可能是会计 / Probably an Accountant]: CSA closed day=6 cash=460 entries=40 issues=
+[深空当铺：可能是会计 / Probably an Accountant]: CSA staged day=7 cash=460 entries=40 checkpoint=1446
+[深空当铺：可能是会计 / Probably an Accountant]: CSA wake 7 / 460
+[深空当铺：可能是会计 / Probably an Accountant]: CSA closed day=7 cash=247 entries=45 issues=
+[深空当铺：可能是会计 / Probably an Accountant]: CSA staged day=8 cash=247 entries=45 checkpoint=1518
+[深空当铺：可能是会计 / Probably an Accountant]: CSA wake 8 / 247
+[深空当铺：可能是会计 / Probably an Accountant]: CSA enabled 1.0.1.5
+[ModLoader] audit: probably_accountant v0.1.0 source=Local workshop=0 owner=0 running=True trust=Match caps=none hash=8059f9b6be10023c6a34a358814512a431db678b782dd726cde2a5e9691ff4ab
+[深空当铺：可能是会计 / Probably an Accountant]: CSA loaded day=8 cash=247 entries=45 lots=21 checkpoint=1518 probe=2/545
+[ModLoader] audit: probably_accountant v0.1.0 source=Local workshop=0 owner=0 running=False trust=NotChecked caps=declared none hash=-

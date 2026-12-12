@@ -1,0 +1,244 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace ProbablyAccountant
+{
+    // The save's token is the sole root of the reachable history. New branches never
+    // overwrite old objects, even when saving the same day in the same slot.
+    internal static class Storage
+    {
+        const int ChunkSize = 256;
+        const int InlineBytes = 2250; // 3000 Base64 characters plus header and SHA-256
+        const int MaxBlock = 32 * 1024 * 1024; // uncompressed limit per object
+        const string Inline = "pa1i.", External = "pa1e.";
+        static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
+
+        public static string Encode(Book book, Action<string,byte[]> write, Func<string,byte[]> read)
+        {
+            // Avoid building a full second copy of a long journal just to test its size.
+            if (book.Journal.Count <= 4 * ChunkSize)
+            {
+                var whole = Root(book, null);
+                if (whole.Length <= InlineBytes) return Token(whole);
+            }
+
+            var chunks = new List<string>();
+            for (int start = 0; start < book.Journal.Count; start += ChunkSize)
+            {
+                var block = Pack(w =>
+                {
+                    w.Write(book.Run);
+                    w.Write(start);
+                    WriteEntries(w, book.Journal, start, Math.Min(ChunkSize, book.Journal.Count - start));
+                });
+                chunks.Add(Store(block, write, read));
+            }
+            var root = Root(book, chunks);
+            return root.Length <= InlineBytes ? Token(root) : External + Store(root, write, read);
+        }
+
+        public static Book RestoreForDay(string token, string run, int day, Func<string,byte[]> read,
+            Action detachFuture)
+        {
+            // Validate the entire history before changing the active reference. Missing
+            // blocks or an invalid journal must keep their original token for recovery.
+            var book = Decode(token, run, read);
+            if (book.Day <= day) return book;
+            detachFuture();
+            return null;
+        }
+
+        public static Book Decode(string token, string expectedRun, Func<string,byte[]> read)
+        {
+            Require(token != null && token.Length <= 3072 && token.Length >= External.Length + 64);
+            byte[] root;
+            if (token.StartsWith(External, StringComparison.Ordinal))
+                root = Fetch(token.Substring(External.Length), read);
+            else
+            {
+                Require(token.StartsWith(Inline, StringComparison.Ordinal) &&
+                    token.Length > Inline.Length + 65 && token[Inline.Length + 64] == '.');
+                root = Convert.FromBase64String(token.Substring(Inline.Length + 65));
+                Require(Token(root) == token);
+            }
+
+            Book book;
+            using (var r = Open(root))
+            {
+                string run = r.ReadString();
+                Require(run == expectedRun);
+                book = new Book(run, r.ReadInt32()) {
+                    Day = r.ReadInt32(), Impairment = r.ReadBoolean(),
+                    AssetLife = r.ReadInt32(), Rate = r.ReadDecimal()
+                };
+                Require(book.Day >= book.First);
+                int lots = Count(r);
+                for (int i = 0; i < lots; i++)
+                {
+                    string key = r.ReadString();
+                    var lot = new Lot {
+                        Type = Text(r), Account = (A)r.ReadByte(),
+                        Qty = r.ReadDecimal(), Cost = r.ReadDecimal(), Reserve = r.ReadDecimal(),
+                        Missing = r.ReadBoolean(), Estimated = r.ReadBoolean(),
+                        Life = r.ReadInt32(), Used = r.ReadInt32()
+                    };
+                    Require(lot.Account <= A.Shop);
+                    book.Lots.Add(key, lot);
+                }
+                int total = Count(r);
+                if (!r.ReadBoolean()) ReadEntries(r, book, total);
+                else for (int start = 0; start < total; start += ChunkSize)
+                {
+                    using var block = Open(Fetch(r.ReadString(), read));
+                    Require(block.ReadString() == run && block.ReadInt32() == start);
+                    ReadEntries(block, book, Math.Min(ChunkSize, total - start));
+                    End(block);
+                }
+                End(r);
+            }
+            book.RestoreIndex();
+            return book;
+        }
+
+        static byte[] Root(Book b, List<string> chunks) => Pack(w =>
+        {
+            w.Write(b.Run); w.Write(b.First); w.Write(b.Day);
+            w.Write(b.Impairment); w.Write(b.AssetLife); w.Write(b.Rate);
+            w.Write(b.Lots.Count);
+            foreach (var key in b.Lots.Keys.OrderBy(k => k, StringComparer.Ordinal))
+            {
+                var lot = b.Lots[key];
+                w.Write(key); Text(w, lot.Type); w.Write((byte)lot.Account);
+                w.Write(lot.Qty); w.Write(lot.Cost); w.Write(lot.Reserve);
+                w.Write(lot.Missing); w.Write(lot.Estimated); w.Write(lot.Life); w.Write(lot.Used);
+            }
+            w.Write(b.Journal.Count);
+            w.Write(chunks != null);
+            if (chunks == null) WriteEntries(w, b.Journal, 0, b.Journal.Count);
+            else foreach (string hash in chunks) w.Write(hash);
+        });
+
+        static void WriteEntries(BinaryWriter w, List<Entry> entries, int start, int count)
+        {
+            for (int i = start; i < start + count; i++)
+            {
+                var e = entries[i];
+                w.Write(e.Day); w.Write(e.Id); Text(w, e.Item); w.Write((byte)e.Kind);
+                w.Write(e.Estimated); w.Write(e.Missing); w.Write(e.Impairment);
+                w.Write(e.Rate); w.Write(e.Valuation.HasValue);
+                if (e.Valuation.HasValue) w.Write(e.Valuation.Value);
+                w.Write(e.Model); w.Write(e.Lines.Count);
+                foreach (var line in e.Lines)
+                {
+                    w.Write((byte)line.Debit); w.Write((byte)line.Credit);
+                    w.Write(line.Amount); w.Write((byte)line.Flow); Text(w, line.Item);
+                }
+            }
+        }
+
+        static void ReadEntries(BinaryReader r, Book book, int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                var e = new Entry {
+                    Day = r.ReadInt32(), Id = r.ReadString(), Item = Text(r), Kind = (Kind)r.ReadByte(),
+                    Estimated = r.ReadBoolean(), Missing = r.ReadBoolean(), Impairment = r.ReadBoolean(),
+                    Rate = r.ReadDecimal(), Valuation = r.ReadBoolean() ? r.ReadDecimal() : (decimal?)null,
+                    Model = r.ReadInt32()
+                };
+                Require(e.Kind <= Kind.Base);
+                int lines = Count(r);
+                for (int j = 0; j < lines; j++)
+                {
+                    var line = new Line {
+                        Debit = (A)r.ReadByte(), Credit = (A)r.ReadByte(),
+                        Amount = r.ReadDecimal(), Flow = (Flow)r.ReadByte(), Item = Text(r)
+                    };
+                    Require(line.Debit <= A.Shop && line.Credit <= A.Shop && line.Flow <= Flow.Unclassified);
+                    e.Lines.Add(line);
+                }
+                book.Journal.Add(e);
+            }
+        }
+
+        static void Text(BinaryWriter w, string value)
+        {
+            w.Write(value != null);
+            if (value != null) w.Write(value);
+        }
+        static string Text(BinaryReader r) => r.ReadBoolean() ? r.ReadString() : null;
+
+        static byte[] Pack(Action<BinaryWriter> encode)
+        {
+            using var plain = new MemoryStream();
+            using (var writer = new BinaryWriter(plain, Utf8, true))
+                encode(writer);
+            Require(plain.Length <= MaxBlock);
+            using var output = new MemoryStream();
+            using (var gzip = new GZipStream(output, CompressionMode.Compress, true))
+                plain.WriteTo(gzip);
+            return output.ToArray();
+        }
+
+        static BinaryReader Open(byte[] bytes)
+        {
+            using var gzip = new GZipStream(new MemoryStream(bytes, false), CompressionMode.Decompress);
+            var plain = new MemoryStream();
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = gzip.Read(buffer, 0, buffer.Length)) != 0)
+            {
+                Require(plain.Length + count <= MaxBlock);
+                plain.Write(buffer, 0, count);
+            }
+            plain.Position = 0;
+            return new BinaryReader(plain, Utf8);
+        }
+
+        static string Token(byte[] bytes) => Inline + Hash(bytes) + "." + Convert.ToBase64String(bytes);
+        static string Hash(byte[] bytes)
+        {
+            using var sha = SHA256.Create();
+            return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
+        }
+        static string PathFor(string hash)
+        {
+            Require(hash.Length == 64 && hash.All(c => (c >= 'a' && c <= 'f') || (c >= '0' && c <= '9')));
+            return "ledger/v1/" + hash + ".gz";
+        }
+        static string Store(byte[] bytes, Action<string,byte[]> write, Func<string,byte[]> read)
+        {
+            string hash = Hash(bytes), path = PathFor(hash);
+            var check = read(path);
+            if (check == null || Hash(check) != hash)
+            {
+                write(path, bytes);
+                check = read(path);
+            }
+            Require(check != null && Hash(check) == hash);
+            return hash;
+        }
+        static byte[] Fetch(string hash, Func<string,byte[]> read)
+        {
+            var bytes = read(PathFor(hash));
+            Require(bytes != null && Hash(bytes) == hash);
+            return bytes;
+        }
+        static int Count(BinaryReader r)
+        {
+            int n = r.ReadInt32();
+            Require(n >= 0 && n <= int.MaxValue - ChunkSize);
+            return n;
+        }
+        static void End(BinaryReader r) => Require(r.BaseStream.Position == r.BaseStream.Length);
+        static void Require(bool ok)
+        {
+            if (!ok) throw new InvalidDataException("Invalid or incomplete ledger checkpoint");
+        }
+    }
+}

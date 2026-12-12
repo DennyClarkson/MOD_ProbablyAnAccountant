@@ -1,0 +1,156 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using static ProbablyAccountant.L;
+
+namespace ProbablyAccountant
+{
+    internal static partial class Reader
+    {
+        static readonly A[] StockAccounts={A.Raw,A.Wip,A.Goods,A.Energy};
+        static readonly A[] Assets=StockAccounts.Concat(new[]{A.Cash,A.Receivable,A.Prepaid,A.Equipment,A.Accum,A.Shop}).ToArray();
+        static readonly A[] Rights=ProbablyAccountant.Book.Income.Concat(new[]{A.Capital,A.Draw,A.Retained}).ToArray();
+        static readonly A[] Operations={A.Sales,A.Cost,A.Expense,A.Rent,A.Depreciation,A.Loss};
+        static void Focus(A[] accounts,Report forPeriod=null)
+        {
+            var span=forPeriod??r;
+            Navigate("trial",x=>{x.Focus=accounts.Intersect(Accounts).ToArray();x.From=span.From;x.To=span.To;});
+        }
+        static void Ledger()
+        {
+            Text(T("trialNote"));
+            Row(); Text(T("subject"),274,true);
+            foreach(string k in new[]{"begin","debit","credit","end","prior"}) Text(T(k),123,true);
+            End();
+            var keys=v.Focus??Accounts;
+            foreach(var a in keys)
+            {
+                Row();
+                Button(T("a"+a),()=>Navigate("account",x=>x.Focus=new[]{a}),274);
+                Text(N(r.Opening[a]),123); Text(N(r.Debit[a]),123); Text(N(r.Credit[a]),123);
+                Text(N(r.End[a]),123,true); Text(prior==null?"—":N(prior.End[a]),123); End();
+            }
+            ui.AddSeparator();
+            Row(); Text(T(v.Focus==null?"total":"subtotal"),274,true);
+            foreach(var totals in new[]{r.Opening,r.Debit,r.Credit,r.End}) Text(N(keys.Sum(a=>totals[a])),123,true);
+            End();
+            if(v.Focus!=null) Button(T("all"),()=>{v.Focus=null;Render();});
+        }
+        static void Account()
+        {
+            A a=v.Focus[0];
+            ui.AddHeader(T("a"+a));
+            Text(T("tAccountNote"));
+            Row();
+            foreach(string k in new[]{"begin","debit","credit","end","prior"}) Text(T(k),168,true);
+            End();
+            Row();
+            foreach(var t in new[]{r.Opening,r.Debit,r.Credit,r.End,prior?.End}) Text(t==null?"—":N(t[a]),168);
+            End();
+            var refs=new List<(int index,Line line)>();
+            for(int i=0;i<Book.Journal.Count;i++)
+            {
+                var e=Book.Journal[i];
+                if(e.Day>r.To || e.Day<r.From) continue;
+                foreach(var l in e.Lines) if(l.Debit==a || l.Credit==a) refs.Add((i,l));
+            }
+            Row(); Text(T("debit"),432,true);Text(T("credit"),432,true);End();
+            foreach(var record in Paginate(refs))
+            {
+                var l=record.line; int i=record.index;
+                string label=VoucherId(i)+"   "+T("day",Book.Journal[i].Day)+"    "+N(l.Amount);
+                Row();
+                if(l.Credit==a) Text(" ",432);
+                Button(label,()=>Navigate("voucher",x=>x.Selected=i),432);
+                End();
+            }
+            if(v.From>Book.First) Button(T("periodStart"),()=>Navigate("journal",x=>{
+                x.From=Book.First;x.To=r.From-1;x.Account=Array.IndexOf(Accounts,a)+1;x.Span=x.To-x.From+1;
+            }),176);
+        }
+        static void Heading(string key)
+        {
+            ui.AddSeparator();
+            Row(); Text(T(key),370,true); Text(T("current"),160,true);
+            if(prior!=null) { Text(T("prior"),160,true);Text(T("diff"),160,true); }
+            End();
+        }
+        static void Value(string key,Func<Report,decimal> get,A[] accounts,Flow? flow=null)
+        {
+            void Detail(Report p)
+            {
+                if(flow.HasValue) Navigate("journal",x=>{x.From=p.From;x.To=p.To;x.CashFlow=flow;x.Span=p.Expected;});
+                else Focus(accounts,p);
+            }
+            Row();
+            Text(T(key),370);
+            Button(N(get(r)),()=>Detail(r),160);
+            if(prior!=null)
+            {
+                Button(N(get(prior)),()=>Detail(prior),160);
+                Text(N(get(r)-get(prior)),160);
+            }
+            End();
+        }
+        static void Statements()
+        {
+            if(r.Days==0 && (r.To<Book.First || r.Expected>0)) { Text(T("none")); return; }
+            if(r.Days>0)
+            {
+                Heading("profit");
+                Value("aSales",p=>p.Revenue,new[]{A.Sales});
+                Value("aCost",p=>p.Cost,new[]{A.Cost});
+                Value("gross",p=>p.Gross,new[]{A.Sales,A.Cost});
+                foreach(var a in new[]{A.Expense,A.Rent,A.Depreciation,A.Loss}.Intersect(Accounts))
+                    Value("a"+a,p=>p.Activity[a],new[]{a});
+                Value("expenses",p=>p.Expenses,new[]{A.Expense,A.Rent,A.Depreciation,A.Loss});
+                Value("ebit",p=>p.EBIT,Operations);
+                Value("aInterest",p=>p.Interest,new[]{A.Interest});
+                Value("aOther",p=>-p.Activity[A.Other],new[]{A.Other});
+                Value("net",p=>p.Profit,ProbablyAccountant.Book.Income);
+            }
+            Heading("position");
+            foreach(var a in new[]{A.Cash,A.Receivable,A.Prepaid,A.Raw,A.Wip,A.Goods,A.Energy})
+                Value("a"+a,p=>p.End[a],new[]{a});
+            Value("inv",p=>p.Inventory,StockAccounts);
+            Value("aEquipment",p=>p.End[A.Equipment],new[]{A.Equipment});
+            Value("aShop",p=>p.End[A.Shop],new[]{A.Shop});
+            if(legacy) {
+                Value("aAccum",p=>p.End[A.Accum],new[]{A.Accum});
+                Value("fixed",p=>p.End[A.Equipment]+p.End[A.Accum],new[]{A.Equipment,A.Accum});
+            }
+            Value("assets",p=>p.Assets,Assets);
+            Value("aPayable",p=>-p.End[A.Payable],new[]{A.Payable});
+            Value("aRentDue",p=>-p.End[A.RentDue],new[]{A.RentDue});
+            Value("aDebt",p=>p.Debt,new[]{A.Debt});
+            Value("liabilities",p=>p.Liabilities,new[]{A.Payable,A.RentDue,A.Debt});
+            foreach(var a in new[]{A.Capital,A.Draw,A.Retained}) Value("a"+a,p=>-p.End[a],new[]{a});
+            Value("unclosed",p=>p.End.Earnings,ProbablyAccountant.Book.Income);
+            Value("owners",p=>p.Equity,Rights);
+            if(r.End[A.Suspense]!=0 || (prior?.End[A.Suspense]??0)!=0) Value("aSuspense",p=>p.End[A.Suspense],new[]{A.Suspense});
+            Value("positionCheck",p=>p.PositionCheck,Accounts);
+            if(r.Days==0) return;
+            Heading("flow");
+            var cash=new[]{A.Cash};
+            Value("cashOpen",p=>p.Opening[A.Cash],cash);
+            Value("fOperating",p=>p.Operating,cash,Flow.Operating);
+            Value("fInvesting",p=>p.Investing,cash,Flow.Investing);
+            Value("fFinancing",p=>p.Financing,cash,Flow.Financing);
+            if(r.Unknown!=0 || (prior?.Unknown??0)!=0) Value("fUnclassified",p=>p.Unknown,cash,Flow.Unclassified);
+            Value("change",p=>p.Cash-p.Opening[A.Cash],cash);
+            Value("cashEnd",p=>p.Cash,cash);
+            Value("discrepancy",p=>p.CashCheck,cash);
+            Heading("equity");
+            Value("equityCheck",p=>p.EquityCheck,Rights);
+            Value("net",p=>p.Profit,ProbablyAccountant.Book.Income);
+            Value("noncash",p=>p.NonCash,new[]{A.Depreciation,A.Loss});
+            Value("working",p=>p.WorkingChange,StockAccounts.Concat(new[]{A.Receivable,A.Prepaid,A.Payable,A.RentDue}).ToArray());
+            Value("otherBridge",p=>p.Operating-p.Profit-p.NonCash+p.WorkingChange,Accounts);
+            Value("fOperating",p=>p.Operating,cash,Flow.Operating);
+            Value("aInterest",p=>p.Interest,new[]{A.Interest});
+            Value("capex",p=>p.Capex,new[]{A.Equipment,A.Shop});
+            Value("fcff",p=>p.Free,Accounts);
+            Value("bridge",p=>p.BridgeCheck,Accounts);
+        }
+    }
+}

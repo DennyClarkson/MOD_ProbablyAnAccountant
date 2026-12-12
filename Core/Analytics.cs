@@ -1,0 +1,129 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace ProbablyAccountant
+{
+    internal sealed class Case
+    {
+        public decimal[] Forecast = new decimal[8];
+        public decimal Growth, Margin, Reinvestment, Enterprise, Equity, TerminalShare;
+    }
+
+    // Model v1. Rates are fractions. From and To describe the historical sample,
+    // while cash and debt are measured at the supplied, possibly mid-week cutoff.
+    internal sealed class Dcf
+    {
+        public string Reason = "";
+        public decimal? Equity;
+        public int From, To;
+        public decimal WeeklyRate, ExcessCash, Debt, SensitivityUp, SensitivityDown;
+        public Case[] Cases = Array.Empty<Case>();
+
+        public static Dcf Evaluate(Book book, int cutoff, decimal monthlyRate)
+        {
+            var d = new Dcf();
+            try { d.Calculate(book, cutoff, monthlyRate); }
+            catch (OverflowException) { return new Dcf { Reason = "dcfUnstable" }; }
+            return d;
+        }
+
+        // Both the forecast chart and the valuation page must match the
+        // original close. Never substitute today's rate or a different model.
+        public static Dcf AtClose(Book book, Entry seal)
+        {
+            if (seal == null || seal.Kind != Kind.Seal || seal.Model != 1) return null;
+            var replay = Evaluate(book, seal.Day, seal.Rate);
+            return replay.Equity == seal.Valuation ? replay : null;
+        }
+
+        static decimal Weekly(decimal monthlyRate) =>
+            (decimal)(Math.Pow(1 + (double)monthlyRate, (double)Period.Week / Period.Month) - 1);
+
+        void Calculate(Book book, int cutoff, decimal monthlyRate)
+        {
+            if (cutoff < book.First) { Reason = "dcfHistory"; return; }
+            if (cutoff > book.Day) { Reason = "dcfGap"; return; }
+            To = cutoff - cutoff % Period.Week;
+            int first = Period.Start(book.First, Period.Week);
+            if (first < book.First) first += Period.Week;
+            From = Math.Max(first, To - 4 * Period.Week + 1);
+            int n = (To - From + 1) / Period.Week;
+            if (n < 2) { Reason = "dcfHistory"; return; }
+            if (monthlyRate <= 0 || Weekly(monthlyRate * .9m) <= 0) { Reason = "dcfRate"; return; }
+            WeeklyRate = Weekly(monthlyRate);
+
+            var weeks = new List<Report>();
+            for (int i = 0; i < n; i++)
+            {
+                int start = From + i * Period.Week;
+                var w = new Report(book, start, start + Period.Week - 1);
+                if (!w.Complete || !w.Verified ||
+                    w.EBIT + w.NonCash - w.WorkingChange - w.Capex != w.Free)
+                { Reason = "dcfGap"; return; }
+                weeks.Add(w);
+            }
+            var current = cutoff == To ? weeks[n - 1] : new Report(book, To + 1, cutoff);
+            if (!current.Complete || !current.Verified) { Reason = "dcfGap"; return; }
+
+            decimal sales = weeks.Sum(w => w.Revenue);
+            if (sales <= 0 || weeks.Sum(w => w.Free) <= 0) { Reason = "dcfUnstable"; return; }
+            // A short history cannot establish an enduring trend. Limit the weekly
+            // revenue change to +/-3% before applying the one-point scenario spread.
+            decimal weeklySales = sales / n;
+            decimal trend = (weeks[n - 1].Revenue - weeks[0].Revenue) / weeklySales / (n - 1);
+            trend = Math.Max(-.03m, Math.Min(.03m, trend));
+            decimal margin = weeks.Sum(w => w.EBIT) / sales;
+            // Only paid capex. Never manufacture a replacement schedule or
+            // extrapolate temporary liquidations into perpetual inflows.
+            decimal capex = weeks.Sum(w => w.Capex);
+            decimal investment = (capex + Math.Max(0, weeks.Sum(w => w.WorkingChange))
+                - weeks.Sum(w => w.NonCash)) / sales;
+            if (margin <= investment) { Reason = "dcfUnstable"; return; }
+
+            // Only cash beyond one sample week's gross operating payments is excess.
+            decimal reserve = book.Journal.Where(e => e.Day >= From && e.Day <= To)
+                .SelectMany(e => e.Lines)
+                .Where(line => line.Credit == A.Cash && line.Flow == Flow.Operating)
+                .Sum(line => line.Amount) / n;
+            ExcessCash = Math.Max(0, current.Cash - reserve);
+            Debt = current.Debt;
+            Cases = new Case[3];
+            for (int k = -1; k <= 1; k++)
+            {
+                // Stress EBIT margin by two percentage points. With no modeled
+                // income tax, FCFF = revenue * (EBIT margin - net investment / sales).
+                var c = new Case { Growth = trend + k * .01m, Margin = margin + k * .02m,
+                    Reinvestment = investment };
+                decimal revenue = weeklySales;
+                for (int i = 0; i < c.Forecast.Length; i++)
+                {
+                    revenue *= 1 + c.Growth;
+                    c.Forecast[i] = revenue * (c.Margin - c.Reinvestment);
+                }
+                c.Enterprise = PresentValue(c.Forecast, WeeklyRate, out c.TerminalShare);
+                c.Equity = c.Enterprise + ExcessCash - Debt;
+                Cases[k + 1] = c;
+            }
+            Equity = Cases[1].Equity;
+            // A relative 10% shock to the monthly rate, with the same baseline cash flows.
+            SensitivityUp = PresentValue(Cases[1].Forecast, Weekly(monthlyRate * 1.1m), out _) + ExcessCash - Debt;
+            SensitivityDown = PresentValue(Cases[1].Forecast, Weekly(monthlyRate * .9m), out _) + ExcessCash - Debt;
+        }
+
+        static decimal PresentValue(decimal[] forecast, decimal rate, out decimal terminalShare)
+        {
+            decimal explicitValue = 0, factor = 1;
+            foreach (decimal flow in forecast)
+            {
+                factor /= 1 + rate;
+                explicitValue += flow * factor;
+            }
+            // Zero perpetual growth. A loss-making downside has only a finite horizon.
+            decimal terminal = Math.Max(0, forecast[forecast.Length - 1]) / rate * factor;
+            decimal total = explicitValue + terminal;
+            terminalShare = total > 0 ? terminal / total : 0;
+            return total;
+        }
+    }
+}
