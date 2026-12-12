@@ -10,6 +10,7 @@ namespace ProbablyAccountant
     internal static class OtherProduction
     {
         [ThreadStatic] static Batch active;
+        internal static bool InBatch => active != null;
 
         sealed class Batch
         {

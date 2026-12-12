@@ -54,6 +54,8 @@ namespace ProbablyAccountant
             LoanReplay();
             int story = checks;
             Production();
+            ManualDismantlingReplay();
+            AfterHoursReplay();
             CraftingReplay();
             StackReceiptReplay();
             FermentationReplay();

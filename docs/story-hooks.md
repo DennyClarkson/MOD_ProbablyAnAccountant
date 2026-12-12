@@ -6,7 +6,7 @@
 
 ## 结算观察点
 
-[Story.cs](../Mod/Story.cs) 仅在 `ModHelper.GetGameVersion()` 返回 `1.0.1.5` 时启用。通过 [ModReflect](https://github.com/dragonpan2/probably-stolen-modding/blob/main/ModdingGuide.zh-CN.md#反射) 按类型、方法、参数表查找 55 个目标。找不到的目标记录 `CSA skipped` 后跳过。适配器只观察具体结算回调，没有全局拦截 `ModCash`、`PayMoney` 或直接写入 `playerCash` 的操作。部分对话回调名由编译器生成，换版后需重新核对。柜台和易物界面的补丁另在 [Economy.cs](../Mod/Economy.cs)，不计入上述目标数。
+[Story.cs](../Mod/Story.cs) 仅在 `ModHelper.GetGameVersion()` 返回 `1.0.1.5` 时启用。通过 [ModReflect](https://github.com/dragonpan2/probably-stolen-modding/blob/main/ModdingGuide.zh-CN.md#反射) 按类型、方法、参数表查找 56 个目标。找不到的目标记录 `CSA skipped` 后跳过。适配器只观察具体结算回调，没有全局拦截 `ModCash`、`PayMoney` 或直接写入 `playerCash` 的操作。部分对话回调名由编译器生成，换版后需重新核对。柜台和易物界面的补丁另在 [Economy.cs](../Mod/Economy.cs)，不计入上述目标数。
 
 | 路线 | 结算方法或对话回调所属函数 | 会计处理 |
 | --- | --- | --- |
@@ -27,6 +27,12 @@
 | 强制购买 | `StartingPerkContent.ForceBuyGamblingItem` | 内层未记现金且 `lottery_ticket`、`scratcher` 或 `scratcher_stack` 实增时，按现金实减确认采购，允许零价。普通柜台购票与后续兑奖另走专用入口。 |
 
 附赠物取得成本为零。个人援助和保释暂未发现明确可收回的债权，计业主提款，现金支出列筹资流出。实物交付不产生现金流。经营罚款、勒索及任务支出按实际结算处理，未对尚未付款的要求计提负债。
+
+## 第 12 天的导师资料
+
+跳过开场后仍可能触发。导师交付的 `aug_id_guide` 与教程页均为重要资料。指南可读基础价值为 50，核实免费交付后按零成本登记。未购入的零价教程页只备查。已经在旧存档按期初 BASE 建账的资料不会事后改写。
+
+在 1.0.1.5，`StoreTransferButton.OnClick` 会尝试把未固定的资料随商品移到后柜。后柜保留的指南继续用原成本。`EndNight` 调用 `ClearFrontInv` 清理前柜时，仅对确认销毁、在店内各处合计净减少且尚未转出的自有物结转损失。免费物只销数量。退出场景清空界面、移位、顾客所有物及嵌套回调已转出的金额不会重复入账。见[资料与前柜台回放](../Tests/Adapters/MentorDocuments.cs)。
 
 ## 免费奖励和 Eleanor 交接
 

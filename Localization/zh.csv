@@ -391,6 +391,8 @@ txn46,许可费
 txn47,维修耗用
 txn48,失窃
 txn49,报废
+txnFrontClear,夜间清理前柜台
+txnFrontCheck,前柜台清理待核
 txn50,没收
 txn51,店主餐食
 txn52,免费拾取
@@ -658,3 +660,47 @@ restartEquity,重建期初的权益变动
 restartChanges,新旧账衔接时，现金变动 {0}，权益变动 {1}。停用期内的交易明细未知，这些差额单列，不计入现金流或损益。
 restartTrace,查重建凭证
 traceActivity,上方按经营结果列示，不含月末结转。下方试算表包含结转分录。
+txnDismantle,手工拆解投入
+txnDismantled,拆解材料入库
+txnDismantleCheck,核对拆解交付
+txnAbandon,外出放弃
+txnSerpicoFood,剧情食物援助
+txnAfterHoursCheck,核对外出收发
+bottleEmpty,空酒瓶
+bottleFilled,装水酒瓶
+bottleWip,发酵中
+bottleDone,成品酒
+bottlePlain,酒瓶
+fNone,无现金收付
+tNonCash,无现金收付  ·  {0} 笔
+tNonCashTip,查看没有现金收付的凭证，含生产、赠品和零价交付。
+tDrCash,借方    收款
+tCrCash,贷方    付款
+tNetDr,借方净发生额
+tNetCr,贷方净发生额
+tNetCash,现金净变动
+tNeutral,借贷相抵
+tDeltaHint,本期现金借方合计减贷方合计，包含期初建账与盘点调整。
+explainOuting,核对外出前后实际留下的物品、背包数量和剧情移交。
+explainDismantle,拆解产量和实际交付无法完全核对。可对照日终盘点查找差额。
+apSampleEstimate,样本周含估计。可打开样本核对，查看估价、分摊或租金计提的来源。
+apCutoffDays,第 {0}–{1} 天尚未满一周。只更新截止日余额，不参与预测参数计算。
+apCutoffEstimate,截止日所在的未满周含估计。
+apInputs,基准估值复算
+apInputSales,{0} 个完整周的收入合计 {1}，周均 {2}。营业利润合计 {3}，实际 FCFF 合计 {4}。
+apInputTrend,（末周收入 {0} − 首周收入 {1}）÷ 周均收入 ÷ 周间隔数 {2} = {3}。限制在 ±3% 后取 {4}。
+apInputCapex,现金资本开支 {0}，加回样本外购置的退款 {1}，预测采用 {2}。
+apInputWorking,营运资本变动 {0}，只计增加额 {1}。扣除非现金调整 {2} 后，净再投资为 {3}。
+apInputRates,营业利润和净再投资分别除以样本收入，得到营业利润率 {0} 和净再投资率 {1}。
+apInputCash,样本经营付款总额 {0}，周均预留 {1}。截止日现金 {2} 扣除预留后，超额现金为 {3}，最低为零。
+apInputForecast,从周均收入开始，每周先乘以（1 + 周增长率），再计算该周 FCFF。按周依次为 {0}。
+apInputPV,第 t 周的 FCFF 除以（1 + 周折现率）的 t 次方。各周现值合计 {0}，加上末周终值的现值 {1}，得到经营价值 {2}。
+apInputRounding,页面数字经过舍入，模型用舍入前的数值计算。
+apLegacyCapex,原模型采用的现金资本开支为 {0}。
+traceUnit,本笔成本
+traceCash,整单现金
+traceCostHelp,成本只看本批次，同一成本会随制作结转。现金为整张凭证的收付。
+traceBlank,短横线表示不适用或没有可靠明细。点开凭证查看原始记录。
+explainFront,清台时的实物或现金变动不一致，请对照日终盘点。
+quantityTrace,点选批次追溯收发
+zeroExitNote,本次只减少零成本物品的数量，现金和损益没有变动。

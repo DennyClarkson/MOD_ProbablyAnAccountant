@@ -255,8 +255,10 @@ namespace ProbablyAccountant
         [HarmonyPatch(typeof(HiddenStashHelper), nameof(HiddenStashHelper.Repair))]
         static class Stash
         {
+            // UseUnitOn creates an owned but detached proxy. Only the
+            // surrounding call can prove that a packed unit was consumed.
             static void Prefix(GameItem __1, out ActionItem __state) =>
-                __state = Economy.Capture("stash.repair", () => Snapshot(__1));
+                __state = Economy.Capture("stash.repair", () => __1?.parentInventory == null ? null : Snapshot(__1));
             static void Postfix(ActionItem __state) => Repair(__state);
         }
 

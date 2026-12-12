@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using static ProbablyAccountant.AnalysisFormat;
 using static ProbablyAccountant.L;
 
 namespace ProbablyAccountant
@@ -31,7 +32,7 @@ namespace ProbablyAccountant
             {
                 if(r.Days==0 || r.Gap){ Text(T("partialWarning"));return; }
                 Row();
-                Text(T("evidenceFor",T(v.Evidence),N(points.Average(x=>x.Mean))),595,true);
+                Text(T("evidenceFor",T(v.Evidence),Number(points.Average(x=>x.Mean))),595,true);
                 Button(T("trace"),()=>Focus(accounts),268);
                 End();
                 Text(T("apMean"));
@@ -39,8 +40,8 @@ namespace ProbablyAccountant
                 {
                     Row();
                     Text(T("apFormulaturnover"),480);
-                    Button(T("aCost")+"   "+N(r.Cost),()=>Focus(new[]{A.Cost}),253);
-                    Figure(r.Turnover.HasValue?T("apUnittimes",N(r.Turnover.Value)):"—",127,true);
+                    Button(T("aCost")+"   "+Number(r.Cost),()=>Focus(new[]{A.Cost}),253);
+                    Figure(r.Turnover.HasValue?T("apUnittimes",Number(r.Turnover.Value)):"—",127,true);
                     End();
                 }
             }
@@ -71,7 +72,7 @@ namespace ProbablyAccountant
                         x.From=x.To=seal.Day;x.Span=1;x.Focus=accounts.Intersect(Accounts).ToArray();
                     });
                     Amount(p.Start,DailyBalances,190);Amount(p.End,DailyBalances,190);
-                    Figure(N(p.Mean),190,true);
+                    Figure(Number(p.Mean),190,true);
                 }
                 End();
             }

@@ -16,6 +16,64 @@ namespace ProbablyAccountant
         }
         static void Equal(string want,string got) => Check(want==got,"Expected ["+want+"], got ["+got+"]");
 
+        static void BottleTrail()
+        {
+            var b=new Book("sale-trace",8);
+            b.Opening(A.Cash,249);
+            var bottle=new Part("item/398/wine_bottle","wine_bottle",1,110);
+            var empty=new Part(bottle.Key,bottle.Type,1,10);
+            var water=new Part("item/114/water","water",1,24);
+            var berry=new Part("item/401/wine_berry","wine_berry");
+            b.Gift("received",empty);
+            int received=b.Journal.Count-1;
+            b.Buy("paid-water",24,water); b.Gift("fruit",berry);
+            b.Close(8,b.Cash);
+            int fill=b.Journal.Count;
+            b.BottleInputs(b.Id("wine.water"),empty,new[]{water},false);
+            int start=b.Journal.Count;
+            b.BottleInputs(b.Id("wine.start"),empty,new[]{berry},true);
+            b.Close(9,b.Cash);
+            int done=b.Journal.Count;
+            b.Finish(b.Id("wine.finish"),bottle.Key,bottle);
+            b.Close(10,b.Cash);
+            string branch=Storage.Encode(b,(_,__)=>throw new Exception("expected inline"),_=>null);
+            int sale=b.Journal.Count;
+            b.Sell(b.Id("customer"),116,bottle);
+            b.Buy("same-number-again",4,empty);
+            L.Language="简体中文"; Prepare();
+            string Caption(int i) => At(b,bottle.Key,i);
+            Equal("酒瓶  #398",Caption(received));
+            Equal("装水酒瓶  #398",Caption(fill));
+            Equal("发酵中  #398",Caption(start));
+            Equal("成品酒  #398",Caption(done));
+            Equal("发酵中  #398 -> 成品酒  #398 ×1",Details(b.Journal[done].Item,b,done));
+            Equal("成品酒  #398 ×1",Details(b.Journal[sale].Item,b,sale));
+            Equal("酒瓶  #398",At(b,bottle.Key));
+            Equal("酒瓶  #398",Caption(sale+1));
+            Check(b.Journal[sale].SaleGross==92,"Historical labels affected gross profit");
+            L.Language="English"; Prepare();
+            Equal("Finished wine  #398",Caption(sale));
+            Equal("Wine bottle  #398",Caption(received));
+            Equal("Wine bottle  #39",At(b,"item/39/wine_bottle",sale));
+            Equal("Wine bottle",At(b,"pool/wine_bottle",sale));
+            b=Storage.Decode(branch,"sale-trace",_=>null);
+            Equal("Finished wine  #398",At(b,bottle.Key));
+            Check(b.Drink(b.Id("personal.drink"),bottle,empty),"Drink on a different branch");
+            Equal("Empty wine bottle  #398",At(b,bottle.Key));
+            Equal("Finished wine  #398",Caption(done));
+            b=Storage.Decode(branch,"sale-trace",_=>null);
+            for(int i=0;i<80;i++) b.Post(b.Id("other"),A.Cash,A.Capital,1,Flow.Financing);
+            Equal("Finished wine  #398",At(b,bottle.Key));
+            b.Issue(b.Id("wine.check"),bottle.Key);
+            Equal("Wine bottle  #398",At(b,bottle.Key));
+            b=Storage.Decode(branch,"sale-trace",_=>null);
+            b.ResumeAfterGap(13);
+            b.Import(empty,10);
+            b.Sell(b.Id("sale-again"),10,empty);
+            Equal("Wine bottle  #398",At(b,bottle.Key));
+            Equal("Finished wine  #398",Caption(done));
+        }
+
         public static void Run(string enCsv,string zhCsv)
         {
             const string id="topical_bandage_item", lot="item/42/"+id;
@@ -29,6 +87,8 @@ namespace ProbablyAccountant
             zh.Table.Add("item_topical_bandage_name","测试绷带");
             en.Table.Add("item_topical_bandage_name","Sample wrap");
             ja.Table.Add("item_topical_bandage_name","テスト");
+            zh.UI.Add("ui_aug_guide_name","测试指南");
+            en.UI.Add("ui_aug_guide_name","Sample guide");
             zh.Table.Add("item_hemostatic_bandage_name","第二种");
             zh.Table.Add("item_bandage_name","第一种");
             zh.Table.Add("item_genetic_scanner_name","样例设备");
@@ -44,6 +104,7 @@ namespace ProbablyAccountant
             Equal("测试绷带  #42",Lot(lot));
             Equal("测试绷带  #43",Lot("item/43/"+id));
             Check(zh.Table.Queries==2,"Repeated lookups of one identifier in a single render");
+            Equal("测试指南  #744",Lot("item/744/aug_id_guide"));
             Equal("第二种",Lot("pool/hemostatic_bandage_item"));
             Equal("第一种",Lot("pool/bandage_item"));
             Equal("样例设备  #7",Lot("item/7/gene_scanner"));
@@ -58,6 +119,7 @@ namespace ProbablyAccountant
             L.Language="English";
             Prepare();
             Equal("Sample wrap  #42",Lot(lot));
+            Equal("Sample guide  #744",Lot("item/744/aug_id_guide"));
             Equal("Sample wrap  #42 ×2 -> Commissary credit ×5",Details(lot+" ×2 → "+Book.CommissaryKey+" ×5"));
             Equal("Charge · Sample wrap  #42",Lot("power/"+lot));
             Equal("Tape 3D  #5",Lot("item/5/cassette3d"));
@@ -119,6 +181,7 @@ namespace ProbablyAccountant
                 "Unknown item lost its ID when cropped");
             Equal("item/42/",Lot("item/42/"));
             Equal("",Lot(null));
+            BottleTrail();
             Console.WriteLine("PASS: {0} offline item label checks.",checks);
         }
     }

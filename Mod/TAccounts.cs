@@ -35,6 +35,35 @@ namespace ProbablyAccountant
             var stroke=child.GetComponent<Image>();
             stroke.color=line.color; stroke.raycastTarget=false;
         }
+        // Split the sheet into two inked headings. The central rule stays at
+        // the same x position as the opening balance and every posting.
+        static void THeader(bool cash)
+        {
+            Row();
+            var parent=ui.CurrentContainer;
+            var band=parent.gameObject.AddComponent<Image>();
+            band.raycastTarget=false; band.color=Paper.Rust;
+            var left=new GameObject("CSA.Debit",typeof(RectTransform),typeof(Image),typeof(LayoutElement));
+            left.transform.SetParent(parent,false);
+            left.GetComponent<LayoutElement>().ignoreLayout=true;
+            var rect=(RectTransform)left.transform;
+            rect.anchorMin=Vector2.zero; rect.anchorMax=new Vector2(.5f,1);
+            rect.offsetMin=Vector2.zero; rect.offsetMax=Vector2.zero;
+            var ink=left.GetComponent<Image>();
+            ink.color=Paper.Sea; ink.raycastTarget=false;
+            void Side(string key)
+            {
+                Compact("  "+T(key),322);
+                ui.Last.SetPreferredSize(322,32);
+                ui.Last.text.name="CSA.Band";
+                ui.Last.text.fontStyle=TMPro.FontStyles.Bold;
+                RightLabel(T("amount")+"  ",118);
+                ui.Last.text.name="CSA.Band";
+            }
+            Side(cash?"tDrCash":"debit"); Rule(2,32); Side(cash?"tCrCash":"credit");
+            End();
+        }
+
         static void DailyT()
         {
             int chosen=v.From;
@@ -80,16 +109,25 @@ namespace ProbablyAccountant
                 Amounts(T(key),balance<0?-balance:(decimal?)null,true);
                 End();
             }
-            void Cell(List<(int Index,A Against,decimal Amount)> side,int j)
+            void Cell(List<TAccount.Posting> side,int j)
             {
                 if(j>=side.Count) {Text(" ",Side);return;}
                 var item=side[j]; var e=Book.Journal[item.Index];
-                string info=Summary(e)+"   "+ItemNames.Details(e.Item)+"   "+Status(e);
+                string details=ItemNames.Details(e.Item,Book,item.Index);
+                string name=string.IsNullOrEmpty(item.Item)?details:ItemNames.At(Book,item.Item,item.Index);
+                string dateTag=v.From==v.To?"":T("day",e.Day);
+                string account=T("a"+item.Against);
+                string header=T("tPaired",VoucherId(item.Index),dateTag,account);
+                string label=string.IsNullOrEmpty(name)?Summary(e):ItemNames.Brief(name,30);
+                string info=(T("day",e.Day)+"   "+Summary(e)+"   "+Status(e)+"\n"+details)
+                    .Trim().Replace("<","(").Replace(">",")");
                 void OpenLine()=>Navigate("voucher",x=>x.Selected=item.Index);
-                Link(T("tPaired",VoucherId(item.Index),T("day",e.Day),T("a"+item.Against)),OpenLine,Caption);
-                ui.WithTooltip(info.Replace("<","(").Replace(">",")"));
-                Amount(item.Amount,OpenLine,Number);
-                ui.WithTooltip(info.Replace("<","(").Replace(">",")"));
+                Button(header+"\n"+label,OpenLine,Caption,height:46);
+                ui.Last.button.name="CSA.Posting";
+                ui.WithTooltip(info);
+                Button(N(item.Amount),OpenLine,Number,height:46);
+                ui.Last.button.name="CSA.Number";
+                ui.WithTooltip(info);
             }
             ui.AddSpace(6);
             Row();
@@ -97,13 +135,7 @@ namespace ProbablyAccountant
             ui.Last.text.fontSize=22; ui.Last.text.fontStyle=TMPro.FontStyles.Bold;
             RightLabel(T("tHow"),350);
             End();
-            Row();
-            Shade(false);
-            Text("  "+T("debit"),Caption,true);RightLabel(T("amount")+"  ",Number,true);
-            Rule(2,24);
-            Text("  "+T("credit"),Caption,true);RightLabel(T("amount")+"  ",Number,true);
-            End();
-            Rule(Side*2+14,3);
+            THeader(a==A.Cash);
             Pair("begin",t.Open);
             int n=Math.Max(t.Left.Count,t.Right.Count);
             v.Offset=Math.Min(v.Offset,Math.Max(0,(n-1)/pageSize));
@@ -115,7 +147,7 @@ namespace ProbablyAccountant
                 if((k&1)!=0) Shade(false);
                 if(n==0 && k==0) Text(T("tNo"),Side);
                 else Cell(t.Left,j);
-                Spine(34); Cell(t.Right,j); End();
+                Spine(n==0?34:46); Cell(t.Right,j); End();
             }
             Rule(Side*2+14,1);
             Row();
@@ -124,11 +156,25 @@ namespace ProbablyAccountant
             Amounts(posted,t.Dr,false);Spine(28);Amounts(posted,t.Cr,false);
             End();
             Pair("end",t.Closing);
-            if(v.From-v.Span>=Book.First && Book.IsClosed(v.To-v.Span))
+            if(v.From-v.Span>=Book.First && Book.IsClosed(v.To-v.Span) && v.To-v.Span!=v.From-1)
                 Pair("tPrevious",Book.LastClose(v.To-v.Span).End[a]);
             int pages=Math.Max(1,(n+pageSize-1)/pageSize);
             Row();
             PageControls(pages);
+            End();
+            ui.AddSpace(4);
+            Rule(Side*2+14,1);
+            Row();
+            if(a==A.Cash && t.NonCash>0)
+            {
+                Button(T("tNonCash",t.NonCash),()=>Navigate("journal",x=>x.CashFlow=Flow.None),Side);
+                ui.WithTooltip(T("tNonCashTip"));
+            }
+            else Compact(" ",Side);
+            decimal diff=t.Dr-t.Cr;
+            RightLabel(T(a==A.Cash?"tNetCash":diff>0?"tNetDr":diff<0?"tNetCr":"tNeutral"),Caption+8);
+            Figure((a==A.Cash && diff>0?"+":"")+N(a==A.Cash?diff:Math.Abs(diff)),Number,true);
+            if(a==A.Cash) ui.WithTooltip(T("tDeltaHint"));
             End();
         }
     }

@@ -1,0 +1,43 @@
+using System;
+using System.Globalization;
+
+namespace ProbablyAccountant
+{
+    internal enum BottleStage { Unknown, Empty, Filled, Fermenting, Finished }
+
+    internal sealed partial class Book
+    {
+        // Display the last evidenced stage of this numbered bottle at the
+        // voucher, never its current in-game tags. Unknown is deliberately
+        // neutral: a receipt alone does not tell us what was inside.
+        internal BottleStage BottleAt(string key, int index)
+        {
+            const string suffix = "/wine_bottle";
+            if (index < 0 || index >= Journal.Count || string.IsNullOrEmpty(key)
+                || !key.StartsWith("item/", StringComparison.Ordinal) || !key.EndsWith(suffix, StringComparison.Ordinal)
+                || key.Length <= 5 + suffix.Length
+                || !int.TryParse(key.Substring(5, key.Length - 5 - suffix.Length),
+                    NumberStyles.None, CultureInfo.InvariantCulture, out int id) || id <= 0)
+                return BottleStage.Unknown;
+
+            // PreviousMentions stops at a gap and also checks exact keys after
+            // the hash lookup. A sale shows the item delivered on that line.
+            foreach (int i in PreviousMentions(key, index + 1))
+            {
+                var e = Journal[i];
+                if (e.Kind == Kind.Impairment || (i == index && e.Kind == Kind.Sell)) continue;
+                bool Is(string tag) => e.Id.StartsWith(tag + "#", StringComparison.Ordinal);
+                if (e.Kind == Kind.Start && Is("wine.start") && e.Item.EndsWith(" → " + key, StringComparison.Ordinal))
+                    return BottleStage.Fermenting;
+                if (e.Kind == Kind.Move && Is("wine.water") && e.Item.EndsWith(" → " + key, StringComparison.Ordinal))
+                    return BottleStage.Filled;
+                if ((e.Kind == Kind.Finish || e.Kind == Kind.Base) && Is("wine.finish")
+                    && e.Item == key + " → " + key + " ×1") return BottleStage.Finished;
+                if (e.Kind == Kind.Use && (Is("wine.discard") || Is("personal.drink"))
+                    && e.Item == key + " ×1") return BottleStage.Empty;
+                break;
+            }
+            return BottleStage.Unknown;
+        }
+    }
+}

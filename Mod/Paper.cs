@@ -182,7 +182,8 @@ namespace ProbablyAccountant
             bool selected=btn.name=="CSA.Active" || good || alert;
             bool red=alert || daily && !good;
             bool index=btn.name=="CSA.Index";
-            bool link=btn.name=="CSA.Link" || btn.name=="CSA.Number";
+            bool posting=btn.name=="CSA.Posting";
+            bool link=btn.name=="CSA.Link" || btn.name=="CSA.Number" || posting;
             bool amount=btn.name=="CSA.Number";
             bg.sprite=link?null:Ticket();
             bg.type=link?Image.Type.Simple:Image.Type.Sliced;
@@ -209,7 +210,7 @@ namespace ProbablyAccountant
                     rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;
                     rect.offsetMin=new Vector2(5,1);rect.offsetMax=new Vector2(-3,-1);
                     txt.alignment=amount?TextAlignmentOptions.MidlineRight:TextAlignmentOptions.MidlineLeft;
-                    txt.enableWordWrapping=!amount;
+                    txt.enableWordWrapping=!amount && !posting;
                     txt.margin=Vector4.zero;
                 }
                 txt.overflowMode=TextOverflowModes.Ellipsis;
@@ -245,7 +246,7 @@ namespace ProbablyAccountant
                 if(txt.name=="CSA.Print" || txt.name=="Label" && ((Color32)txt.color).r==55) continue;
                 Color32 color=txt.color;
                 Color32 ink=color.r==253 && color.g==210?(daily?Rust:Sea):Ink;
-                txt.color=txt.name=="CSA.Figure"?ValueInk(txt.text,ink):ink;
+                txt.color=txt.name=="CSA.Band"?Cream:txt.name=="CSA.Figure"?ValueInk(txt.text,ink):ink;
                 Typeface(txt,txt.name=="CSA.Figure");
             }
             foreach(var btn in root.GetComponentsInChildren<Button>(true))

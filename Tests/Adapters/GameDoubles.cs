@@ -58,6 +58,10 @@ namespace ProbablyAccountant
     {
         internal static PlayerStore Instance;
         internal StoreClient currentClientInstance = new StoreClient();
+        internal bool dumpingGroundStashFound;
+        internal sealed class AfterhourData { internal int serpicoFoodKcal; }
+        readonly AfterhourData afterhourData = new AfterhourData();
+        internal static AfterhourData GetStoreClientData() => Instance.afterhourData;
         internal int playerCash;
         internal int loanOfferedToGeorgio, dayWhenLoanOfferedGeorgio;
         internal RunStats runStats = new RunStats();
@@ -80,6 +84,7 @@ namespace ProbablyAccountant
         internal int drJacksonSpent => 0;
         public void OnItemBought() { }
         public void OnItemSold() { }
+        public void OnScavengedItems() { }
         public void OnVendingSale() { }
         public void OnFountainSale() { }
         public void OnRentPaid() { }
@@ -127,6 +132,7 @@ namespace ProbablyAccountant
         }
         internal int unitBaseValue => 0;
         internal object mayStackItemFunc { get; set; }
+        internal bool ownedWhenDetached;
         internal GameInventory parentInventory;
         internal readonly GameInventory children;
         internal GameItem() { children = new GameInventory { parent = this }; }
@@ -149,6 +155,8 @@ namespace ProbablyAccountant
             ? MachineProgressHelper.STATE_WORKING : "";
         internal GameSlotInventory batterySlot;
         internal bool IsGameItemType(string type) => type == TypeHelper.MACHINE ? machine :
+            type == TypeHelper.DOCUMENT ? IsTag(TypeHelper.DOCUMENT) :
+            type == TypeHelper.FOOD ? identifier == "snack" :
             type == TypeHelper.MATERIAL && identifier == "wood";
         internal int GetComplexeItemValue() => 0;
         internal int GetItemMiscValue(bool a, bool b, bool c, bool d, bool e) => 0;
@@ -159,8 +167,12 @@ namespace ProbablyAccountant
     {
         internal static EmporiumEntry Instance;
         internal readonly GameInventory stock = new GameInventory();
+        public void ClearFrontInv() { }
         internal readonly GameInventory hidden = new GameInventory();
-        internal readonly GameInventory afterHours = new GameInventory();
+        internal readonly GameGridInventory afterhourInventory = new GameGridInventory();
+        internal GameInventory afterHours => afterhourInventory;
+        internal readonly GameInventory carry = new GameInventory();
+        public void TransferAfterhourToInv() { }
         internal readonly GameInventory offsite = new GameInventory();
         internal readonly List<GameItem> aliases = new List<GameItem>();
         internal GameItem cassettePlayer;
@@ -168,8 +180,9 @@ namespace ProbablyAccountant
         internal List<GameItem> GetAllOwnedItems(bool isBurglary, bool includeAfterhour)
         {
             var result = stock.Contents().ToList();
+            result.AddRange(frontInvinvElement.Contents());
             if (!isBurglary) result.AddRange(hidden.Contents());
-            if (includeAfterhour) result.AddRange(afterHours.Contents());
+            if (includeAfterhour) result.AddRange(afterHours.Contents().Concat(carry.Contents()));
             result.AddRange(vendingMachineElement.Contents());
             result.AddRange(vendingFountainElement.Contents());
             result.AddRange(aliases);
@@ -180,14 +193,16 @@ namespace ProbablyAccountant
     static partial class HiddenStashHelper
     {
         internal static IEnumerable<GameItem> GetParkedItems() => EmporiumEntry.Instance.offsite.Contents();
+        internal static int GetRepairs(GameItem stash) => stash.ReadTagInt("repairs");
     }
 
     static partial class GeneralHelper
     {
         internal const string IMPORTANT_TAG = "important";
         internal static bool IsItemEffectivelyOwned(GameItem item) =>
-            IsItemOwned(item) && (item.parentInventory.parent == null || IsItemEffectivelyOwned(item.parentInventory.parent));
-        internal static bool IsItemOwned(GameItem item) => item.parentInventory != null && item.identifier != "foreign";
+            IsItemOwned(item) && (item.parentInventory?.parent == null || IsItemEffectivelyOwned(item.parentInventory.parent));
+        internal static bool IsItemOwned(GameItem item) =>
+            (item.parentInventory != null || item.ownedWhenDetached) && item.identifier != "foreign";
     }
 
     class PowerHelper
@@ -235,8 +250,10 @@ namespace ProbablyAccountant
     static class TypeHelper
     {
         internal const string MATERIAL = "raw", BASIC_MATERIAL = "basic", REFINED_MATERIAL = "refined",
-            MACHINE = "machine", DOCUMENT = "document";
+            MACHINE = "machine", DOCUMENT = "document", FOOD = "food";
     }
+    static class FoodItemHelper { internal const string CALORIE_VALUE_TAG = "calories"; }
+    static class SerpicoStoryline { public static void OnLeaveDumpingGround() { } }
     static class HypertechBatteryHelper { internal static bool IsHypertechBattery(GameItem item) => false; }
     class StoreService
     {
@@ -249,13 +266,15 @@ namespace ProbablyAccountant
         internal const string COMPACTED_TAG = "pack";
         internal string materialId { get; private set; }
         internal static MaterialCompactorHelper KindOfCompacted(GameItem item) =>
-            item?.identifier == "wood_pack" && item.IsTag(COMPACTED_TAG)
-                ? new MaterialCompactorHelper { materialId = "wood" } : null;
+            item?.IsTag(COMPACTED_TAG) != true ? null :
+            item.identifier == "wood_pack" ? new MaterialCompactorHelper { materialId = "wood" } :
+            item.identifier == "compacted_scrap_metal" ? new MaterialCompactorHelper { materialId = "scrap_metal" } : null;
         internal static int GetCount(GameItem item) => Math.Max(1, item.tags.TryGetValue("packed", out int n) ? n : item.unitCount);
         internal static GameInventory GetGrid(GameItem item) => item.children;
         public void AddLooseTo() { }
         public void TryAbsorb() { }
         public void TakeOneOut() { }
+        public void UseUnitOn() { }
     }
     class MachineProgressHelper
     {

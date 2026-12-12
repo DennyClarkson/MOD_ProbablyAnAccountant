@@ -60,7 +60,17 @@ namespace ProbablyAccountant
             e.Kind!=Kind.Transfer && e.Kind!=Kind.Opening && e.Kind!=Kind.Gap;
         internal static bool InFlow(Book book,Entry e,Flow flow,bool includeToday=false) =>
             ActivityEntry(e) && (includeToday && e.Day==book.Day || book.IsClosed(e.Day)) &&
-            e.Lines.Any(l=>l.Flow==flow);
+            (flow==Flow.None?NonCashEvent(e):e.Lines.Any(l=>l.Flow==flow));
+        // A sale includes a cost line without cash. It is still a cash sale.
+        // Include zero-price deliveries and other operational quantity-only
+        // records, even when no debit or credit was required.
+        static bool NonCashEvent(Entry e)
+        {
+            if(e.Kind==Kind.Seal || e.Kind==Kind.Policy || e.Kind==Kind.Issue) return false;
+            foreach(var l in e.Lines)
+                if(l.Debit==A.Cash || l.Credit==A.Cash) return false;
+            return true;
+        }
         // Opening lines on the first observed day can be intermixed with
         // import warnings. Never include activity later on that same day.
         internal int OpeningLimit(Book book) => Math.Min(FirstPosting,book.Journal.Count);

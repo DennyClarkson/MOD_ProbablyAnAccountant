@@ -21,9 +21,11 @@ namespace ProbablyAccountant
             internal readonly HashSet<GameItem> Seen = new HashSet<GameItem>();
         }
         static WholesaleReceipt wholesale;
+        [ThreadStatic] static Book nightOwner;
         internal static void Reset()
         {
             wholesale = null;
+            nightOwner = null;
             freeTrades = new ConditionalWeakTable<GameItem,FreeTrade>();
             ResetPower();
             ResetGrowing();
@@ -110,6 +112,10 @@ namespace ProbablyAccountant
             int charge = Charge(item);
             if (charge > 0) yield return Energy(item, charge);
         }
+
+        static Dictionary<string, decimal> ComponentCounts(IEnumerable<GameItem> stock, HashSet<string> keys) =>
+            stock.Where(i => keys.Contains(Key(i))).SelectMany(Components)
+                .GroupBy(p => p.Key).ToDictionary(g => g.Key, g => g.Sum(p => p.Qty));
 
         internal static decimal Quantity(GameItem item) => Math.Max(1,
             item.IsTag(MaterialCompactorHelper.COMPACTED_TAG) ? MaterialCompactorHelper.GetCount(item) : item.unitCount);
@@ -768,16 +774,101 @@ namespace ProbablyAccountant
             });
         }
 
+        // ClearFrontInv also runs when leaving the store. Only actual destruction
+        // during EndNight disposes of stock. The back counter is unaffected.
+        [HarmonyPatch(typeof(EmporiumEntry), nameof(EmporiumEntry.ClearFrontInv))]
+        static class FrontClear
+        {
+            sealed class State
+            {
+                internal readonly Book Owner = Main.Current;
+                internal readonly int StartCash = Cash;
+                internal readonly decimal Posted = Main.Current.Cash;
+                internal readonly Dictionary<GameItem, (GameItem Root, Part[] Parts)> Items =
+                    new Dictionary<GameItem, (GameItem, Part[])>();
+                internal Dictionary<string, decimal> Before, Booked;
+                internal bool Settled;
+            }
+
+            static decimal QuantityOnBook(Book b, string key) => b.Lots.TryGetValue(key, out var lot) ? lot.Qty : 0;
+
+            static void Prefix(EmporiumEntry __instance, out State __state)
+            {
+                __state = null;
+                if (nightOwner == null || nightOwner != Main.Current || !ReferenceEquals(__instance, EmporiumEntry.Instance)) return;
+                __state = Capture("front.clear.start", () =>
+                {
+                    var front = __instance.frontInvinvElement;
+                    if (front == null || front.childItems.Count == 0) return null;
+                    var owned = new HashSet<GameItem>(Stock());
+                    var state = new State();
+                    foreach (var root in front.childItems.Where(i => owned.Contains(i) && Held(i)))
+                        foreach (var item in Bundle(root).Where(owned.Contains))
+                            state.Items[item] = (root, Components(item).ToArray());
+                    if (state.Items.Count == 0) return null;
+                    state.Before = ComponentCounts(owned, new HashSet<string>(state.Items.Keys.Select(Key)));
+                    state.Booked = state.Before.Keys.ToDictionary(k => k, k => QuantityOnBook(state.Owner, k));
+                    return state;
+                });
+            }
+
+            static void Postfix(State __state)
+            {
+                if (__state == null || __state.Settled || __state.Owner != nightOwner) return;
+                __state.Settled = true;
+                Observe("front.clear", b =>
+                {
+                    if (__state.Owner != b) return;
+                    if (__state.StartCash != Cash || __state.Posted != b.Cash)
+                    {
+                        b.Issue(b.Id("front.clear.mismatch"));
+                        return;
+                    }
+                    var owned = new HashSet<GameItem>(Stock());
+                    var after = ComponentCounts(owned, new HashSet<string>(__state.Before.Keys));
+                    var gone = __state.Items.Where(p => Destroyed(p.Value.Root) && !owned.Contains(p.Key));
+                    foreach (var group in gone.SelectMany(p => p.Value.Parts).GroupBy(p => p.Key))
+                    {
+                        after.TryGetValue(group.Key, out decimal left);
+                        decimal decline = __state.Before[group.Key] - left;
+                        if (decline <= 0) continue;
+                        decimal prior = __state.Booked[group.Key];
+                        decimal booked = QuantityOnBook(b, group.Key);
+                        if (prior - booked == decline) continue;
+                        if (decline > group.Sum(p => p.Qty) || prior != __state.Before[group.Key] || booked != prior)
+                        {
+                            b.Issue(b.Id("front.clear.mismatch"), group.Key);
+                            continue;
+                        }
+                        var part = group.First();
+                        part.Qty = decline;
+                        b.Use(b.Id("front.clear"), part, A.Loss);
+                    }
+                });
+            }
+        }
+
         [HarmonyPatch(typeof(ScavHelper), nameof(ScavHelper.ScavengeDumpingGrounds))]
         static class Scavenging
         {
-            static void Prefix(out List<GameItem> __state) => __state = Capture("scavenge.start", Stock);
-            static void Postfix(List<GameItem> __state) => Observe("scavenge", b =>
+            internal static List<Merge> For(GameItem item) =>
+                search != null && search.Owner == Main.Current && item != null && search.Rolled.ContainsKey(item)
+                    ? search.Merges : null;
+
+            static void Prefix(out Search __state) =>
+                __state = search = Capture("scavenge.start", () => new Search());
+
+            static void Postfix(Search __state) => Observe("scavenge", b =>
             {
-                if (__state == null) return;
-                foreach (var part in Stock().Except(__state).SelectMany(Components))
-                    b.Gift(b.Id("scavenge"), part);
+                if (search != __state || __state?.Owner != b) return;
+                search = null;
+                __state.Receive(b);
             });
+
+            static void Finalizer(Search __state)
+            {
+                if (search == __state) search = null;
+            }
         }
 
         [HarmonyPatch(typeof(RunStats), nameof(RunStats.OnItemSold))]

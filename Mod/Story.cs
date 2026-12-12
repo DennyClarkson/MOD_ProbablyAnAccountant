@@ -122,6 +122,10 @@ namespace ProbablyAccountant
                 "pink_injector");
             Add("StoreClientDialogList+<>c", "<MentorAfterhoursDialog>b__13_0", "mentor", A.Other, null,
                 "topical_bandage_item", "fanny_pack");
+            // This dialogue can still run with the introduction skipped. The
+            // accompanying tutorial page is a zero-value memorandum.
+            Add("StoreClientDialogList+<>c", "<MentorShotgunDialog>b__42_1", "mentor", A.Other, null,
+                "aug_id_guide");
             Add("StoreClientListStory+<>c", "<CreateMentorClientVisualInspection>b__3_0", "mentor", A.Other, null,
                 "cigarette_guide", "cigarette_color", "magnifier");
             Add("StoreClientListStory+<>c", "<CreateMentorDisplayCase>b__5_0", "mentor", A.Other, null,

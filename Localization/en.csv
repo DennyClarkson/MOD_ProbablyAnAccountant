@@ -391,6 +391,8 @@ txn46,Permit fee
 txn47,Repair supplies
 txn48,Theft
 txn49,Discard
+txnFrontClear,Overnight front counter disposal
+txnFrontCheck,Check front counter disposal
 txn50,Confiscation
 txn51,Owner meal
 txn52,Scavenged goods
@@ -658,3 +660,47 @@ restartEquity,Equity reset on reopening
 restartChanges,The reopening changed cash by {0} and equity by {1}. The missing days have no breakdown. These changes are excluded from cash flows and profit.
 restartTrace,View restart vouchers
 traceActivity,The result above excludes month-end transfers. The trial balance below includes them.
+txnDismantle,Salvage inputs
+txnDismantled,Salvage received
+txnDismantleCheck,Check salvage
+txnAbandon,Left behind
+txnSerpicoFood,Food donation
+txnAfterHoursCheck,Check outing
+bottleEmpty,Empty wine bottle
+bottleFilled,Water in bottle
+bottleWip,Fermenting wine
+bottleDone,Finished wine
+bottlePlain,Wine bottle
+fNone,Noncash activity
+tNonCash,Noncash activity  ·  {0}
+tNonCashTip,View vouchers with no cash posting, including production, gifts and free deliveries.
+tDrCash,Debit    Cash in
+tCrCash,Credit    Cash out
+tNetDr,Net debit
+tNetCr,Net credit
+tNetCash,Net cash change
+tNeutral,Net movement
+tDeltaHint,Cash debits less credits. Includes opening entries and adjustments.
+explainOuting,Check items left behind, the backpack balance and any story handoff.
+explainDismantle,Some salvage could not be matched to a delivery. Check the closing stocktake.
+apSampleEstimate,The sample includes estimates. Review the sample for estimated costs, allocations or rent accruals.
+apCutoffDays,Days {0}–{1} form a partial week. They update closing balances only.
+apCutoffEstimate,The partial week includes estimates.
+apInputs,Base case calculation
+apInputSales,Sales over {0} full weeks total {1} and average {2} per week. Total EBIT is {3} and actual FCFF is {4}.
+apInputTrend,(Last week sales {0} − first week sales {1}) ÷ mean weekly sales ÷ (weeks − 1, here {2}) = {3}. The ±3% cap gives {4}.
+apInputCapex,Cash capital spending {0} plus refunds for earlier purchases {1} gives {2} for the forecast.
+apInputWorking,Working capital changed by {0}. Use only the increase of {1}. After deducting noncash adjustments of {2}, net investment is {3}.
+apInputRates,Dividing EBIT and net investment by sample sales gives an EBIT margin of {0} and a net investment rate of {1}.
+apInputCash,Operating payments total {0}. Reserve the weekly average of {1} from closing cash of {2}. Excess cash is {3}, with a floor of zero.
+apInputForecast,Start with mean weekly sales. Multiply by (1 + weekly growth) each week before computing FCFF. Weekly FCFF in order is {0}.
+apInputPV,Divide each week's FCFF by (1 + weekly discount rate) raised to the week number. The present values of the weekly flows ({0}) and terminal value ({1}) add up to enterprise value {2}.
+apInputRounding,Displayed figures are rounded. Calculations use the underlying values.
+apLegacyCapex,Cash capital spending under the original model is {0}.
+traceUnit,Lot cost
+traceCash,All cash
+traceCostHelp,Costs follow this lot through each step. Do not add them. Cash covers the entire voucher.
+traceBlank,A dash means not applicable or unavailable. Open the voucher for original details.
+explainFront,Stock or cash changed unexpectedly during counter clearance. Check the closing stocktake.
+quantityTrace,Select a lot to trace its history
+zeroExitNote,Only the quantity of zero-cost stock changed. Cash and profit are unchanged.

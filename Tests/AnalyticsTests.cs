@@ -64,6 +64,11 @@ namespace ProbablyAccountant
                 Math.Abs(baseline.TerminalShare - .46650738m) < .00001m, "terminal discount");
             Check(d.ExcessCash == 106 && d.Debt == 20 && Math.Abs(d.Equity.Value - 386) < .00001m,
                 "cash and debt as of cutoff");
+            Check(d.Weeks == 2 && d.Sales == 200 && d.WeeklySales == 100 && d.Free == 60 &&
+                d.EBIT == 70 && d.Capex == 10 && d.NetInvestment == 10 && d.WorkingChange == 0 &&
+                d.Payments == 136 && d.Reserve == 68 && d.Cash == 174 && !d.SampleEstimated &&
+                d.Cases.All(c => c.ForecastPV + c.TerminalPV == c.Enterprise),
+                "inputs reconcile to the original model and include gross operating payments");
             Check(d.Cases[0].Equity < d.Equity && d.Cases[2].Equity > d.Equity &&
                 d.SensitivityDown > d.Equity && d.SensitivityUp < d.Equity, "scenarios and sensitivity");
             var mid = Dcf.Evaluate(book, 15, rate);
@@ -110,7 +115,57 @@ namespace ProbablyAccountant
             restored.Model--;
             restored.Valuation+=1;
             Check(Dcf.AtClose(live,restored)==null,"unreproducible forecast");
+            SmallRatios();
+            SampleEvidence(rate);
             EquipmentBridge(rate);
+        }
+
+        static void SmallRatios()
+        {
+            var b = new Book("small", 1);
+            b.Opening(A.Cash, 1000);
+            var goods = new Part("unit", "unit", 1, 1);
+            b.Buy("bundle", 1, goods, new Part("machine", "machine", 1, 99, A.Equipment));
+            b.Close(1, 999);
+            b.Sell("sold", 2, goods);
+            while (b.Day <= 7) b.Close(b.Day, 1001);
+            var week = new Report(b, 1, 7);
+            var turn = week.Ratios().Single(x => x.Key == "turnover");
+            var daily = Reconciliation.Daily(b, week, t => t.Inventory);
+            Check(turn.Num == .01m && turn.Den == daily.Average(x => x.Mean) &&
+                AnalysisFormat.Number(turn.Den) == "0.001428571" &&
+                AnalysisFormat.Number(daily[0].Mean) == "0.005" &&
+                AnalysisFormat.Number(turn.Value.Value) == "7" &&
+                AnalysisFormat.Number(0) == "0" && AnalysisFormat.Number(-.000000001m) != "0",
+                "display fractional averages and turnover without a zero denominator");
+        }
+
+        static void SampleEvidence(decimal rate)
+        {
+            var b = new Book("evidence", 1) { Rate = rate };
+            b.Opening(A.Cash, 1000);
+            var goods = new Part("opening", "goods");
+            b.Import(goods, 13, true);
+            b.Sell("sold", 20, goods);
+            for (int day = 1; day <= 15; day++)
+            {
+                b.Post(b.Id("sale"), A.Cash, A.Sales, 20, Flow.Operating);
+                if (day == 15) b.LeaseClose(true, 101, 0);
+                b.Close(day, b.Cash);
+            }
+            b = Storage.Decode(Storage.Encode(b, null, null), b.Run, null);
+            var closed = Dcf.AtClose(b, b.LastClose(14).Seal);
+            var mid = Dcf.AtClose(b, b.LastClose(15).Seal);
+            Check(!new Report(b, 8, 14).Estimated && closed.SampleEstimated && !closed.PartialEstimated &&
+                mid.SampleEstimated && mid.PartialEstimated && mid.From == 1 && mid.To == 14 &&
+                mid.Cash == 1320 && mid.Equity == closed.Equity + 20 &&
+                mid.Cases[1].Forecast.SequenceEqual(closed.Cases[1].Forecast),
+                "sample estimates survive a clean second week and remain distinct from the partial week");
+            Check(closed.FirstSales == 160 && closed.LastSales == 140 && closed.WeeklySales == 150 &&
+                closed.RawGrowth == -20m / 150 && closed.Cases[1].Growth == -.03m &&
+                closed.Sales == 300 && closed.EBIT == 287 && closed.WorkingChange == -13 &&
+                closed.NetInvestment == 0 && closed.Cases[1].Forecast[0] == 139.195m,
+                "raw trend, cap and excluded inventory release reproduce the first forecast");
         }
 
         static void EquipmentBridge(decimal rate)

@@ -371,6 +371,12 @@ namespace ProbablyAccountant
                 case "commissary.out": return T("txnStampOut");
                 case "commissary.mismatch": return T("txnStampMismatch");
                 case "recycle.orphan": return T("txnRecycleOrphan");
+                case "dismantle.start": return T("txnDismantle");
+                case "dismantle.finish": return T("txnDismantled");
+                case "dismantle.review": return T("txnDismantleCheck");
+                case "afterhours.abandon": return T("txnAbandon");
+                case "story.serpico.food": return T("txnSerpicoFood");
+                case "afterhours.unmatched": return T("txnAfterHoursCheck");
                 case "power.batch": return T("txnBatchPower");
                 case "barter.reward": return T("txnRewardChoice");
                 case "story.eleanor.food": return T("txnMeals");
@@ -433,6 +439,8 @@ namespace ProbablyAccountant
                 case "repair": return T("txn47");
                 case "theft": return T("txn48");
                 case "trash": return T("txn49");
+                case "front.clear": return T("txnFrontClear");
+                case "front.clear.mismatch": return T("txnFrontCheck");
                 case "seizure": return T("txn50");
                 case "meal": return T("txn51");
                 case "scavenge": return T("txn52");
@@ -449,8 +457,10 @@ namespace ProbablyAccountant
             if(v.Type>0 && e.Kind!=Kinds[v.Type-1]) return false;
             string q=v.Filter;
             if(v.Exact) return ProbablyAccountant.Book.Mentions(e,q);
-            return q=="" || Has(e.Id,q) || Has(e.Item,q) || Has(ItemNames.Details(e.Item),q) || Has(VoucherId(i),q) || Has(Summary(e),q) ||
-                e.Lines.Any(l=>Has(l.Item,q) || Has(ItemNames.Lot(l.Item),q) || Has(T("a"+l.Debit),q) || Has(T("a"+l.Credit),q));
+            return q=="" || Has(e.Id,q) || Has(e.Item,q) || Has(ItemNames.Details(e.Item),q) ||
+                Has(e.Item,"/wine_bottle") && Has(ItemNames.Details(e.Item,Book,i),q) || Has(VoucherId(i),q) || Has(Summary(e),q) ||
+                e.Lines.Any(l=>Has(l.Item,q) || Has(ItemNames.Lot(l.Item),q) ||
+                    Has(l.Item,"/wine_bottle") && Has(ItemNames.At(Book,l.Item,i),q) || Has(T("a"+l.Debit),q) || Has(T("a"+l.Credit),q));
         }
         static void Voucher(int i)
         {
@@ -468,6 +478,7 @@ namespace ProbablyAccountant
                 Button(T("commissaryBalance"),()=>Find(ProbablyAccountant.Book.CommissaryKey),280);
             }
             if(e.Kind==Kind.Gift && e.Lines.Count==0) Text(T("giftNote"),895,true);
+            if(ZeroExit(e)) Text(T("zeroExitNote"),895,true);
             if(e.Kind==Kind.Sell && !e.Lines.Any(l=>l.Debit==A.Cash)) Text(T("noProceeds"),895,true);
             if(e.Kind==Kind.Gap) Text(T("gapNote"),895);
             if(e.Id.StartsWith("stock.correction/",StringComparison.Ordinal))
@@ -481,7 +492,7 @@ namespace ProbablyAccountant
             Text(T("source")+"   "+e.Id);
             if(!string.IsNullOrEmpty(e.Item))
             {
-                var names=ItemNames.Details(e.Item);
+                var names=ItemNames.Details(e.Item,Book,i);
                 Text(names);
                 var raw=e.Item.Replace("←","<-").Replace("→","->");
                 if(names!=raw) { Text(T("sourceItem")+"   "+raw); ui.Last.text.fontSize=15; }
@@ -492,6 +503,7 @@ namespace ProbablyAccountant
                 if(split>0) Button(T("productionTrace"),()=>Find(e.Id.StartsWith("wine.start",StringComparison.Ordinal)
                     ?e.Item.Substring(split+1).Trim():e.Item.Substring(0,split).Trim()),290);
             }
+            QuantityLinks(e,i);
             if(e.Kind==Kind.Policy || e.Kind==Kind.Seal) Text(T("policynow")+"   "+T(e.Impairment?"on":"off"));
             TransferNote(i);
             if(e.Lines.Count!=0)
@@ -504,7 +516,7 @@ namespace ProbablyAccountant
                 Button(T("a"+l.Debit),()=>TraceDay(e.Day,l.Debit),238);
                 Button(T("a"+l.Credit),()=>TraceDay(e.Day,l.Credit),238);
                 Figure(N(l.Amount),130);
-                if(!string.IsNullOrEmpty(l.Item)) LotLink(l.Item,262);
+                if(!string.IsNullOrEmpty(l.Item)) LotLink(l.Item,262,i);
                 End();
                 if(l.Flow!=Flow.None) Text(T("f"+l.Flow));
             }
@@ -527,9 +539,9 @@ namespace ProbablyAccountant
         }
         static void TraceDay(int day,A a) => Navigate("journal",x=>{x.From=x.To=day;x.Span=1;x.Account=Array.IndexOf(Accounts,a)+1;});
         static void Find(string term) => Navigate("journal",x=>{x.From=Book.First;x.To=Book.Day;x.Span=x.To-x.From+1;x.Filter=term;x.Exact=true;});
-        static void LotLink(string key,float width)
+        static void LotLink(string key,float width,int index=-1)
         {
-            string label=ItemNames.Lot(key);
+            string label=ItemNames.At(Book,key,index);
             Link(ItemNames.Short(label,width>260?36:28),()=>Find(key),width);
             ui.WithTooltip((label==key?key:label+"\n"+key).Replace("<","(").Replace(">",")"));
         }

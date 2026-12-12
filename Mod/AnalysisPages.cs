@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using UnityEngine;
+using static ProbablyAccountant.AnalysisFormat;
 using static ProbablyAccountant.L;
 
 namespace ProbablyAccountant
@@ -31,7 +31,6 @@ namespace ProbablyAccountant
                 ["cashProfit"] = (new[] { A.Cash }, Book.Income)
             };
 
-        private static string Number(decimal n) => n.ToString("0.####", CultureInfo.InvariantCulture);
         private static string Percent(decimal n) => T("apUnitpct", Number(100m * n));
         private static string Value(Ratio x) => x.Value.HasValue
             ? x.Unit == "pct" ? Percent(x.Value.Value) : T("apUnit" + x.Unit, Number(x.Value.Value))
@@ -51,7 +50,18 @@ namespace ProbablyAccountant
             var e=b.AddLabel(title).Last.SetFixedWidth(880);
             e.text.fontStyle=TMPro.FontStyles.Bold;
             e.text.fontSize=22;
+            e.text.enableWordWrapping=true;
+            e.text.richText=false;
             e.SetTextColor(new Color32(253,210,135,255));
+        }
+
+        private static void RatioButton(CustomUIBuilder b, string label, Action click)
+        {
+            var text = b.AddButton(label, click).Last.SetPreferredSize(432, 44).text;
+            text.enableAutoSizing = true;
+            text.fontSizeMin = 13;
+            text.fontSizeMax = 19;
+            text.enableWordWrapping = true;
         }
 
         public static void Ratios(CustomUIBuilder b, Report r, Report prior, Action<string,bool,A[]> details,int expanded,Action<int> expand)
@@ -97,18 +107,41 @@ namespace ProbablyAccountant
                 if (r.Days > 0)
                 {
                     bool days = x.Key == "inventoryDays";
-                    string num = days ? T("apUnitdays", Number(x.Num)) : Reader.N(x.Num);
+                    string num = days ? T("apUnitdays", Number(x.Num)) : Number(x.Num);
                     string den = days ? r.Turnover.HasValue ? T("apUnittimes", Number(r.Turnover.Value)) : T("none")
-                        : Reader.N(x.Den);
+                        : Number(x.Den);
                     b.BeginRow(8);
-                    b.AddButton(T("apNumerator", num), () => details(x.Key,true,accounts.Top)).Last.SetPreferredSize(410, 42);
-                    b.AddButton(T("apDenominator", den), () => details(x.Key,false,accounts.Bottom)).Last.SetPreferredSize(410, 42);
+                    RatioButton(b, T("apNumerator", num), () => details(x.Key,true,accounts.Top));
+                    RatioButton(b, T("apDenominator", den), () => details(x.Key,false,accounts.Bottom));
                     b.End();
                 }
                 b.End();
                 fold.gameObject.SetActive(index==expanded);
                 if(index==expanded) opened=fold;
             }
+        }
+
+        static void Calculation(CustomUIBuilder b, Dcf model, int version, Action<int,int> review)
+        {
+            var middle = model.Cases[1];
+            Title(b, T("apInputs"));
+            Text(b, "apInputSales", model.Weeks, Number(model.Sales), Number(model.WeeklySales),
+                Number(model.EBIT), Number(model.Free));
+            Text(b, "apInputTrend", Number(model.LastSales), Number(model.FirstSales),
+                model.Weeks - 1, Percent(model.RawGrowth), Percent(middle.Growth));
+            if (version >= 4)
+                Text(b, "apInputCapex", Number(model.Capex), Number(model.OutsideRefunds),
+                    Number(model.Capex + model.OutsideRefunds));
+            else Text(b, "apLegacyCapex", Number(model.Capex));
+            Text(b, "apInputWorking", Number(model.WorkingChange), Number(Math.Max(0, model.WorkingChange)),
+                Number(model.NonCash), Number(model.NetInvestment));
+            Text(b, "apInputRates", Percent(middle.Margin), Percent(middle.Reinvestment));
+            Text(b, "apInputForecast", string.Join(" · ", middle.Forecast.Select(Number)));
+            Text(b, "apInputPV", Number(middle.ForecastPV), Number(middle.TerminalPV), Number(middle.Enterprise));
+            Text(b, "apInputRounding");
+            if (version < Dcf.CurrentModel) Text(b, "historicCheck");
+            b.AddButton(T("reviewDcf", model.From, model.To), () => review(model.From, model.To))
+                .Last.SetPreferredSize(470, 38);
         }
 
         public static void Valuation(CustomUIBuilder b, Book book, Report r, Action<int,int> review)
@@ -138,6 +171,9 @@ namespace ProbablyAccountant
             var cases = model.Cases;
             var middle = cases[1];
             Text(b, "apSample", model.From, model.To, middle.Forecast.Length, Percent(model.WeeklyRate));
+            if (model.SampleEstimated) Text(b, "apSampleEstimate");
+            if (cutoff > model.To) Text(b, "apCutoffDays", model.To + 1, cutoff);
+            if (model.PartialEstimated) Text(b, "apCutoffEstimate");
             Text(b, "apRange", Reader.N(cases.Min(c => c.Equity)), Reader.N(cases.Max(c => c.Equity)));
             if(model.NonOperating>0)
             {
@@ -147,7 +183,8 @@ namespace ProbablyAccountant
             }
             else Text(b, "apBridge", Reader.N(middle.Enterprise), Reader.N(model.ExcessCash), Reader.N(model.Debt),
                 Reader.N(seal.Valuation.Value));
-            Text(b, "apReserve");
+            Text(b, "apInputCash", Number(model.Payments), Number(model.Reserve),
+                Number(model.Cash), Number(model.ExcessCash));
             for (int i = 0; i < cases.Length; i++)
             {
                 var c = cases[i];
@@ -159,6 +196,7 @@ namespace ProbablyAccountant
             Title(b,T("apSensitivity"));
             Text(b, "apShock", Percent(seal.Rate * .9m), Reader.N(model.SensitivityDown),
                 Percent(seal.Rate * 1.1m), Reader.N(model.SensitivityUp));
+            Calculation(b, model, seal.Model, review);
             Title(b,T("apMethod"));
             Text(b, "apSampleRule");
             Text(b, "apTrend");

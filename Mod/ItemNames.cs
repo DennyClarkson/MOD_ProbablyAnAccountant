@@ -14,7 +14,7 @@ namespace ProbablyAccountant
     {
         static readonly Dictionary<string,string> Labels=new Dictionary<string,string>(StringComparer.Ordinal);
         static readonly Dictionary<string,string> Sold=new Dictionary<string,string>(StringComparer.Ordinal);
-        static StringTable table;
+        static StringTable table, uiNames;
         static Locale locale;
         static string code;
         static bool readSales, warned;
@@ -23,7 +23,7 @@ namespace ProbablyAccountant
 
         internal static void Clear()
         {
-            code=null; table=null; locale=null; warned=false;
+            code=null; table=uiNames=null; locale=null; warned=false;
             Labels.Clear(); Sold.Clear(); readSales=false;
         }
 
@@ -47,12 +47,13 @@ namespace ProbablyAccountant
                 if(target!=null) code=target.Identifier.Code;
                 if(target!=null && table && locale==target) return;
                 locale=target;
+                uiNames=null;
                 table=target==null?null:LocalizationSettings.StringDatabase.GetTable("Item",target);
                 warned=false;
             }
             catch(Exception ex)
             {
-                locale=null; table=null;
+                locale=null; table=uiNames=null;
                 if(!warned) Main.Warn("Item labels: "+ex.Message);
                 warned=true;
             }
@@ -99,6 +100,14 @@ namespace ProbablyAccountant
                     ?? (code=="en"?null:Read("en"));
             }
             if(!table) return null;
+            // This document is named by LocHelper.GetLocalizedUI. Read
+            // the selected locale's table directly, without changing it.
+            if(id=="aug_id_guide")
+            {
+                if(!uiNames) uiNames=LocalizationSettings.StringDatabase.GetTable("UI",locale);
+                var guide=uiNames?uiNames.GetEntry("ui_aug_guide_name"):null;
+                if(guide!=null && !guide.IsSmart && Plain(guide.LocalizedValue) is string title) return title;
+            }
             var entry=table.GetEntry(key);
             if(entry==null && Alias(id) is string alias) entry=table.GetEntry("item_"+alias+"_name");
             return entry==null || entry.IsSmart ? null : Plain(entry.LocalizedValue);
@@ -112,6 +121,9 @@ namespace ProbablyAccountant
                 catch(Exception) { value=null; }
                 Labels[id]=value;
             }
+            // A later sale may use the filled product name. Do not apply
+            // that snapshot to a receipt whose contents are unknown.
+            if(value==null && id=="wine_bottle") return T("bottlePlain");
             if(value!=null || Language!="Auto" || !PlayerStore.HasInstance) return value;
 
             // These snapshots have no locale tag. Use them only in Follow game
@@ -155,6 +167,23 @@ namespace ProbablyAccountant
             // preserve it. The raw key stays available for search and audit.
             if(name==null) name=id.Replace('_',' ');
             return pool?name:name+"  #"+key.Substring(5,split-5);
+        }
+
+        internal static string At(Book book,string key,int index=-1)
+        {
+            if(book==null || string.IsNullOrEmpty(key) || !key.EndsWith("/wine_bottle",StringComparison.Ordinal))
+                return Lot(key);
+            var stage=book.BottleAt(key,index<0?book.Journal.Count-1:index);
+            string name;
+            switch(stage)
+            {
+                case BottleStage.Empty: name=T("bottleEmpty"); break;
+                case BottleStage.Filled: name=T("bottleFilled"); break;
+                case BottleStage.Fermenting: name=T("bottleWip"); break;
+                case BottleStage.Finished: name=T("bottleDone"); break;
+                default: return Lot(key);
+            }
+            return name+"  #"+key.Substring(5,key.IndexOf('/',5)-5);
         }
 
         internal static string Short(string text,int max=21)
@@ -204,7 +233,7 @@ namespace ProbablyAccountant
             return Side(details,width);
         }
 
-        internal static string Details(string raw)
+        internal static string Details(string raw,Book book=null,int index=-1)
         {
             if(string.IsNullOrEmpty(raw)) return "";
             var parts=raw.Split(Separators,StringSplitOptions.None);
@@ -219,7 +248,15 @@ namespace ProbablyAccountant
                     offset+=3;
                 }
                 int n=p.LastIndexOf(" ×",StringComparison.Ordinal);
-                result.Append(n<0?Lot(p):Lot(p.Substring(0,n))+p.Substring(n));
+                string key=n<0?p:p.Substring(0,n);
+                // Finish uses the same key as job and output. Show the
+                // previous state on the input side of this one voucher.
+                int at=index;
+                if(book!=null && index>=0 && index<book.Journal.Count && offset==0 &&
+                    book.Journal[index].Id.StartsWith("wine.finish#",StringComparison.Ordinal)
+                    && raw==key+" → "+key+" ×1") at--;
+                result.Append(at<0?Lot(key):At(book,key,at));
+                if(n>=0) result.Append(p.Substring(n));
                 offset+=p.Length;
             }
             return result.ToString();

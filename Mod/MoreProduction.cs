@@ -224,6 +224,7 @@ namespace ProbablyAccountant
         {
             internal GameItem Input;
             internal Part From;
+            internal bool Dismantling;
             internal Func<IEnumerable<GameItem>> Targets;
             internal Dictionary<GameItem, decimal> Before;
         }
@@ -269,6 +270,48 @@ namespace ProbablyAccountant
             static void Postfix(Transfer __state) => Move(__state);
         }
 
+        [HarmonyPatch(typeof(MaterialCompactorHelper), nameof(MaterialCompactorHelper.UseUnitOn))]
+        static class PackedStashRepair
+        {
+            sealed class Repair : Scope
+            {
+                internal GameItem Pack, Stash;
+                internal GameInventory Origin;
+                internal Part Before;
+                internal int Repairs;
+            }
+
+            static void Prefix(GameItem __0, GameItem __1, out Repair __state) =>
+                __state = Economy.Capture("stash.packed", () =>
+                {
+                    if (__1 == null || !HiddenStashHelper.IsStash(__1) || !Owned(__1) || !Owned(__0)
+                        || MaterialCompactorHelper.KindOfCompacted(__0)?.materialId != "scrap_metal") return null;
+                    return new Repair {
+                        Pack = __0, Stash = __1, Origin = __0.parentInventory, Before = Economy.Describe(__0),
+                        Repairs = HiddenStashHelper.GetRepairs(__1)
+                    };
+                });
+
+            static void Postfix(Repair __state) => Economy.Observe("stash.packed", b =>
+            {
+                var s = __state;
+                if (s == null || !s.Current(b)) return;
+                // The final unit destroys the pack with its count tag intact.
+                decimal left = Gone(s.Pack) ? 0 : Owned(s.Pack) && s.Pack.parentInventory == s.Origin
+                    && Economy.Key(s.Pack) == s.Before.Key && s.Pack.IsTag(MaterialCompactorHelper.COMPACTED_TAG)
+                    ? MaterialCompactorHelper.GetCount(s.Pack) : -1;
+                if (left == s.Before.Qty) return; // No repair or Tinkerer retained the material.
+                if (left < 0 || left != s.Before.Qty - 1 || !Owned(s.Stash)
+                    || HiddenStashHelper.GetRepairs(s.Stash) != s.Repairs + 1 || !Tracked(b, new[] { s.Before }))
+                {
+                    b.Issue(b.Id("afterhours.unmatched"), s.Before.Key);
+                    return;
+                }
+                s.Before.Qty = 1;
+                b.Use(b.Id("repair"), s.Before, A.Expense);
+            });
+        }
+
         static Transfer IntoTool(GameItem tool, GameItem input) =>
             Economy.Capture("material.absorb", () =>
             {
@@ -294,8 +337,12 @@ namespace ProbablyAccountant
         static class Absorb
         {
             static void Prefix(GameItem __0, GameItem __1, out Transfer __state) =>
-                __state = IntoTool(__0, __1);
-            static void Postfix(bool __result, Transfer __state) { if (__result) Move(__state); }
+                __state = Economy.DismantleUnit(__0, __1) ? new Transfer { Dismantling = true } : IntoTool(__0, __1);
+            static void Postfix(bool __result, Transfer __state)
+            {
+                if (__state?.Dismantling == true) Economy.DismantlePacked(__result);
+                else if (__result) Move(__state);
+            }
         }
 
         [HarmonyPatch(typeof(MaterialCompactorHelper), nameof(MaterialCompactorHelper.TakeOneOut))]

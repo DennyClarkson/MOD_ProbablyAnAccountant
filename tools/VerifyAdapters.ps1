@@ -12,7 +12,7 @@ foreach ($name in 'Microsoft.CodeAnalysis', 'Microsoft.CodeAnalysis.CSharp') {
 # Compile the full adapter files. The synthetic API lives outside the top-level Core tests.
 $sources = @(
     Get-ChildItem -LiteralPath (Join-Path $root 'Core') -File -Filter '*.cs'
-    foreach ($name in 'Economy', 'Power', 'Crafting', 'ExtraEconomy', 'Drink', 'Fermentation', 'Consumption', 'Commissary', 'VendingLease', 'Story', 'OtherProduction', 'MoreProduction', 'Growing') {
+    foreach ($name in 'Economy', 'Power', 'Crafting', 'ExtraEconomy', 'Drink', 'Fermentation', 'Consumption', 'Commissary', 'VendingLease', 'Story', 'OtherProduction', 'MoreProduction', 'ManualDismantling', 'AfterHours', 'Growing') {
         Get-Item -LiteralPath (Join-Path $root "Mod/$name.cs")
     }
     Get-ChildItem -LiteralPath (Join-Path $root 'Tests/Adapters') -File -Filter '*.cs'

@@ -238,7 +238,8 @@ namespace ProbablyAccountant
             {
                 __state = null;
                 var batch = delivery?.Recipe?.Products?.For(__0)
-                    ?? printing?.Products?.For(__0) ?? Barter.For(__0);
+                    ?? printing?.Products?.For(__0) ?? DismantleMerges(__0)
+                    ?? Barter.For(__0) ?? Scavenging.For(__0);
                 if (batch == null) return;
                 __state = Capture("stack.receipt", () =>
                 {

@@ -104,7 +104,7 @@ namespace ProbablyAccountant
                 i=>{v.Type=i;ApplyQuery();});
             Choice(new[]{T("anyQuality"),T("missingShort"),T("estShort"),T("corrections")},v.Quality,172,
                 i=>{v.Quality=i;ApplyQuery();});
-            var flows=new[]{Flow.Operating,Flow.Investing,Flow.Financing,Flow.Unclassified};
+            var flows=new[]{Flow.Operating,Flow.Investing,Flow.Financing,Flow.Unclassified,Flow.None};
             Choice(new[]{T("anyFlow")}.Concat(flows.Select(f=>T("f"+f))).ToArray(),
                 v.CashFlow.HasValue?Array.IndexOf(flows,v.CashFlow.Value)+1:0,244,
                 i=>{v.CashFlow=i==0?(Flow?)null:flows[i-1];ApplyQuery();});
@@ -123,10 +123,18 @@ namespace ProbablyAccountant
             int count=matches?.Count??Math.Max(0,hi-lo);
             var display=PageIndices(count);
             if(count==0) return;
+            int summary=v.Exact?175:SummaryWidth, detail=v.Exact?207:DetailWidth;
+            int money=v.Exact?107:128, quality=v.Exact?89:118;
+            if(v.Exact)
+            {
+                Compact(T("traceCostHelp"),896);
+                ui.WithTooltip(T("traceBlank"));
+            }
             Row();
             Compact(T("voucher"),104,true);Compact(T("date"),77,true);
-            Compact(T("entrySummary"),SummaryWidth,true);Compact(T("lot"),DetailWidth,true);
-            RightLabel(T("cashActivity"),128,true);Compact("  "+T("quality"),118,true);
+            Compact(T("entrySummary"),summary,true);Compact(T("lot"),detail,true);
+            if(v.Exact) RightLabel(T("traceUnit"),96,true);
+            RightLabel(T(v.Exact?"traceCash":"cashActivity"),money,true);Compact("  "+T("quality"),quality,true);
             End();
             Rule(888,1);
             int stripe=0;
@@ -135,21 +143,33 @@ namespace ProbablyAccountant
                 int i=matches==null?hi-1-row:matches[count-1-row];
                 var e=Book.Journal[i];
                 string id=VoucherId(i), label=Summary(e);
-                string details=string.IsNullOrEmpty(e.Item)?"":ItemNames.Details(e.Item);
+                string details=string.IsNullOrEmpty(e.Item)?"":ItemNames.Details(e.Item,Book,i);
                 string tooltip=(label+"\n"+(details==""?"":details+"\n")+e.Id).Replace("<","(").Replace(">",")");
                 void Open()=>Navigate("voucher",x=>x.Selected=i);
                 Row();
                 if((stripe++&1)!=0) Shade(false);
                 Button(id,Open,104); ui.WithTooltip(tooltip);
                 Compact(T("day",e.Day),77);
-                Link(label,Open,SummaryWidth); ui.WithTooltip(tooltip);
-                if(details!=""){Link(ItemNames.Brief(details),Open,DetailWidth);ui.WithTooltip(tooltip);}
-                else Compact("—",DetailWidth);
+                Link(label,Open,summary); ui.WithTooltip(tooltip);
+                string shown=v.Exact?ItemNames.At(Book,v.Filter,i):details;
+                if(!string.IsNullOrEmpty(shown))
+                {
+                    Link(ItemNames.Brief(shown,v.Exact?24:29),Open,detail);
+                    ui.WithTooltip(tooltip);
+                }
+                else Compact("—",detail);
+                if(v.Exact)
+                {
+                    decimal? cost=Book.TraceCost(i,v.Filter);
+                    if(cost.HasValue) Amount(cost.Value,Open,96);
+                    else Figure("—",96);
+                    ui.WithTooltip(cost.HasValue?T("traceCostHelp"):T("traceBlank"));
+                }
                 decimal cash=e.Lines.Where(l=>!v.CashFlow.HasValue || l.Flow==v.CashFlow.Value).Sum(l=>l.Delta(A.Cash));
-                if(cash!=0 || e.Kind==Kind.Sell || e.Kind==Kind.Buy) Amount(cash,Open,128); else Figure("—",128);
+                if(cash!=0 || e.Kind==Kind.Sell || e.Kind==Kind.Buy) Amount(cash,Open,money); else Figure("—",money);
                 string state=e.Missing?T(e.Estimated?"estBoth":"missingShort"):e.Estimated?T("estShort"):
-                    e.Kind==Kind.Gift?T("freeShort"):e.Kind==Kind.Seal?T("closedShort"):"";
-                Compact("  "+state,118,e.Missing);
+                    e.Kind==Kind.Gift || ZeroExit(e)?T("freeShort"):e.Kind==Kind.Seal?T("closedShort"):"";
+                Compact("  "+state,quality,e.Missing);
                 End();
             }
             if(Sibling(-1)>0) Button(T("compareItems"),()=>{Push();v.Matched=v.To-v.From+1;Browse(-1);},221);
@@ -186,7 +206,7 @@ namespace ProbablyAccountant
                 if(v.Quality==1 && !l.Missing || v.Quality==2 && !l.HasEstimatedCost ||
                     v.Quality==3 && (l.Missing || l.Cost!=0)) return false;
                 return v.Filter=="" || Has(x.Key,v.Filter) || Has(l.Type,v.Filter)
-                    || Has(ItemNames.Lot(x.Key),v.Filter) || Has(T("a"+l.Account),v.Filter);
+                    || Has(ItemNames.At(Book,x.Key),v.Filter) || Has(ItemNames.Lot(x.Key),v.Filter) || Has(T("a"+l.Account),v.Filter);
             }).OrderBy(x=>x.Key,StringComparer.Ordinal).ToList();
             var display=Paginate(lots);
             if(lots.Count==0) return;

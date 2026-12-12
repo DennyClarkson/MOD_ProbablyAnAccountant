@@ -5,8 +5,25 @@ namespace ProbablyAccountant
 {
     internal sealed class TAccount
     {
-        public readonly List<(int Index,A Against,decimal Amount)> Left=new List<(int,A,decimal)>();
-        public readonly List<(int Index,A Against,decimal Amount)> Right=new List<(int,A,decimal)>();
+        // Different goods on the same voucher can carry the very same
+        // amount. Keep the originating line rather than matching on amount.
+        internal readonly struct Posting
+        {
+            public readonly int Index;
+            public readonly A Against;
+            readonly Line source;
+            public string Item => source.Item;
+            public decimal Amount => source.Amount;
+            public Posting(int index, A against, Line line)
+            {
+                Index=index;
+                Against=against;
+                source=line;
+            }
+        }
+        public readonly List<Posting> Left=new List<Posting>();
+        public readonly List<Posting> Right=new List<Posting>();
+        internal int NonCash;
         public decimal Open,Dr,Cr;
         public decimal Closing=>Open+Dr-Cr;
 
@@ -20,11 +37,12 @@ namespace ProbablyAccountant
             {
                 var e=b.Journal[i];
                 if(e.Day>to) break;
+                if(account==A.Cash && e.Day>=from && Report.InFlow(b,e,Flow.None,true)) NonCash++;
                 foreach(var l in e.Lines)
                 {
                     if(e.Day<from) Open+=l.Delta(account);
-                    else if(l.Debit==account) { Dr+=l.Amount; Left.Add((i,l.Credit,l.Amount)); }
-                    else if(l.Credit==account) { Cr+=l.Amount; Right.Add((i,l.Debit,l.Amount)); }
+                    else if(l.Debit==account) { Dr+=l.Amount; Left.Add(new Posting(i,l.Credit,l)); }
+                    else if(l.Credit==account) { Cr+=l.Amount; Right.Add(new Posting(i,l.Debit,l)); }
                 }
             }
         }

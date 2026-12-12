@@ -148,7 +148,13 @@ namespace ProbablyAccountant
         [HarmonyPatch(typeof(PlayerStore), nameof(PlayerStore.EndNight))]
         static class ConverterNight
         {
-            static void Finalizer() => ResetPower();
+            // Share the existing EndNight patch with the front counter observer.
+            static void Prefix() => nightOwner = Main.Current;
+            static void Finalizer()
+            {
+                nightOwner = null;
+                ResetPower();
+            }
         }
 
         static void ResetPower() => quoting = quoted = paidPower = null;

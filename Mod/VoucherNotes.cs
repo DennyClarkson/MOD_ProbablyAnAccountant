@@ -33,6 +33,31 @@ namespace ProbablyAccountant
             }
         }
 
+        static bool ZeroExit(Entry e) => e.Kind==Kind.Use && e.Lines.Count==0 && !e.Missing &&
+            (e.Id.StartsWith("afterhours.abandon#",StringComparison.Ordinal)
+            || e.Id.StartsWith("story.serpico.food#",StringComparison.Ordinal)
+            || e.Id.StartsWith("front.clear#",StringComparison.Ordinal));
+
+        // Zero-value items do not have a debit or credit to click. Link
+        // their keys without manufacturing an amount for the T-account.
+        static void QuantityLinks(Entry e,int index)
+        {
+            if(e.Kind!=Kind.Gift && e.Kind!=Kind.Move && e.Kind!=Kind.Use && e.Kind!=Kind.Sell &&
+                e.Kind!=Kind.Buy && e.Kind!=Kind.Opening) return;
+            var keys=ProbablyAccountant.Book.DetailKeys(e).Where(key=>
+                (key.StartsWith("item/",StringComparison.Ordinal) || key.StartsWith("pool/",StringComparison.Ordinal)
+                || key.StartsWith("power/",StringComparison.Ordinal)) && !e.Lines.Any(l=>l.Item==key))
+                .Distinct().ToList();
+            if(keys.Count==0) return;
+            Compact(T("quantityTrace"),889,true);
+            for(int j=0;j<keys.Count;j+=3)
+            {
+                Row();
+                foreach(string key in keys.Skip(j).Take(3)) LotLink(key,291,index);
+                End();
+            }
+        }
+
         static void TransferNote(int index)
         {
             var e=Book.Journal[index];
@@ -64,11 +89,11 @@ namespace ProbablyAccountant
                 Button(VoucherId(n),Open,110);
                 Compact(T("day",source.Day),96);
                 Link(Summary(source),Open,226);
-                var names=ItemNames.Details(source.Item);
+                var names=ItemNames.Details(source.Item,Book,n);
                 Compact(ItemNames.Brief(names,37),312);
                 ui.WithTooltip(names.Replace("<","(").Replace(">",")"));
                 Compact(source.Missing?T("missingShort"):source.Estimated?T("estShort"):
-                    source.Kind==Kind.Gift?T("freeShort"):"",112,source.Missing);
+                    source.Kind==Kind.Gift || ZeroExit(source)?T("freeShort"):"",112,source.Missing);
                 End();
             }
         }

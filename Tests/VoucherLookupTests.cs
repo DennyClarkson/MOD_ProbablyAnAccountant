@@ -104,9 +104,54 @@ namespace ProbablyAccountant
                 Console.WriteLine($"Legacy CSV: {count} fills, {bytes.Length} bytes, {watch.Elapsed.TotalMilliseconds:F2} ms");
         }
 
+        static void EventCost()
+        {
+            var b=new Book("trace-cost",1);
+            var bottle=new Part("item/398/wine_bottle","wine_bottle");
+            var water=new Part("item/114/water","water",1,24);
+            var other=new Part("item/115/water","water",1,12);
+            var fruit=new Part("item/760/wine_berry","wine_berry");
+            var culture=new Part("item/395/yeast","yeast");
+            b.Opening(A.Cash,249);
+            b.Gift("bottle",bottle);
+            b.Buy("two",36,water,other);
+            b.Buy("fruit",16,fruit);
+            b.Gift("gift",culture);
+            b.BottleInputs(b.Id("wine.water"),bottle,new[]{water},false);
+            b.BottleInputs(b.Id("wine.start"),bottle,new[]{culture,fruit},true);
+            b.Finish(b.Id("wine.finish"),bottle.Key,bottle);
+            b.Sell("sale",128,bottle,other);
+            Check(b.TraceCost(1,bottle.Key)==0 && b.TraceCost(2,water.Key)==24 && b.TraceCost(2,other.Key)==12
+                && b.TraceCost(2,bottle.Key)==null, "receipt and other exact shares");
+            Check(b.TraceCost(5,bottle.Key)==24 && b.TraceCost(5,water.Key)==24 &&
+                b.TraceCost(6,culture.Key)==0 && b.TraceCost(6,fruit.Key)==16 && b.TraceCost(6,bottle.Key)==40,
+                "wine input costs stay distinct from batch cost");
+            Check(b.TraceCost(7,bottle.Key)==40 && b.TraceCost(8,bottle.Key)==40 && b.TraceCost(8,other.Key)==12 &&
+                b.Journal[8].SaleGross==76, "cost and receipt differ in multi-item sale");
+            var meal=new Part("meal","food",1,3);
+            b.Buy("food",10,meal);
+            b.Start("start","job",meal);
+            b.Finish("finish","job",water,other);
+            Check(b.TraceCost(10,"job")==10 && b.TraceCost(10,meal.Key)==10 && b.TraceCost(11,"job")==10 &&
+                b.TraceCost(11,water.Key)==6.67m && b.TraceCost(11,other.Key)==3.33m, "batch and products");
+            b.Gift("gift2",fruit);
+            b.Use(b.Id("afterhours.abandon"),fruit,A.Loss);
+            Check(b.TraceCost(13,fruit.Key)==0 && b.TraceCost(13,"item/76")==null,"confirmed abandonment");
+            b.Import(culture,null);
+            b.Sell("unknown",42,culture);
+            Check(b.TraceCost(14,culture.Key)==null && b.TraceCost(15,culture.Key)==null &&
+                b.TraceCost(-1,culture.Key)==null && b.TraceCost(99,fruit.Key)==null,"no invented zero");
+            var device=new Part("device","device",1,40,A.Equipment);
+            b.Buy("device",39,device);
+            b.Sell("dispose",38,device);
+            Check(b.TraceCost(16,device.Key)==39 && b.TraceCost(17,device.Key)==null,
+                "asset disposal is outside commodity cost");
+        }
+
         internal static void Run()
         {
             History();
+            EventCost();
             Archive(100, "D8240713B6FDDB60D71655404BB5EA65CA823B0E2E6A5D1FA1E393BB52EFE4E0", false);
             if (Environment.GetEnvironmentVariable("PA_VOUCHER_BENCHMARK") == "1")
                 Archive(3000, "F272C994033489BF554139C4131447DD1CEC4AAC19865178F10FA3F5D704349C", true);

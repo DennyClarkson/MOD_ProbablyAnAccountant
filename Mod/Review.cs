@@ -123,6 +123,9 @@ namespace ProbablyAccountant
             if(e.Kind==Kind.Gap) return T("explainGap");
             if(e.Kind==Kind.Seal) return T("explainSeal");
             if(e.Id.StartsWith("commissary.",StringComparison.Ordinal)) return T("explainStamp");
+            if(e.Id.StartsWith("front.clear.",StringComparison.Ordinal)) return T("explainFront");
+            if(e.Id.StartsWith("afterhours.",StringComparison.Ordinal)) return T("explainOuting");
+            if(e.Id.StartsWith("dismantle.",StringComparison.Ordinal)) return T("explainDismantle");
             if(e.Id.StartsWith("recycle.orphan",StringComparison.Ordinal)) return T("explainRecycle");
             if(e.Id.StartsWith("mortgage.",StringComparison.Ordinal)) return T("explainMortgage");
             if(e.Id.StartsWith("power.unmatched",StringComparison.Ordinal)) return T("explainPower");

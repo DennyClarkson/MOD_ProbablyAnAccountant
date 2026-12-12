@@ -1,13 +1,23 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace ProbablyAccountant
 {
+    // Daily averages and turnover can be much smaller than one cent.
+    // Keep significant digits for small values on both sides of the drilldown.
+    internal static class AnalysisFormat
+    {
+        internal static string Number(decimal value) => value.ToString(
+            value != 0 && Math.Abs(value) < .01m ? "G7" : "#,##0.######", CultureInfo.InvariantCulture);
+    }
+
     internal sealed class Case
     {
         public decimal[] Forecast = new decimal[8];
         public decimal Growth, Margin, Reinvestment, Enterprise, Equity, TerminalShare;
+        internal decimal ForecastPV, TerminalPV;
     }
 
     // Rates are fractions. From and To describe the historical sample,
@@ -20,6 +30,14 @@ namespace ProbablyAccountant
         public int From, To;
         public decimal WeeklyRate, ExcessCash, NonOperating, Debt, SensitivityUp, SensitivityDown;
         public Case[] Cases = Array.Empty<Case>();
+
+        // Reconstructed with the original model from the verified reports.
+        // No extra data is stored on a seal or carried into another day.
+        internal bool SampleEstimated, PartialEstimated;
+        internal int Weeks;
+        internal decimal Sales, WeeklySales, FirstSales, LastSales, RawGrowth, EBIT, Free;
+        internal decimal Capex, OutsideRefunds, WorkingChange, NonCash, NetInvestment;
+        internal decimal Payments, Reserve, Cash;
 
         public static Dcf Evaluate(Book book, int cutoff, decimal monthlyRate) =>
             Evaluate(book, cutoff, monthlyRate, CurrentModel);
@@ -92,30 +110,41 @@ namespace ProbablyAccountant
             if (!current.Complete || !current.Verified || model >= 3 && current.BridgeCheck != 0)
             { Reason = "dcfGap"; return; }
 
-            decimal sales = weeks.Sum(w => w.Revenue);
-            if (sales <= 0 || weeks.Sum(w => w.Free) <= 0) { Reason = "dcfUnstable"; return; }
+            Weeks = n;
+            SampleEstimated = weeks.Any(w => w.Estimated);
+            PartialEstimated = cutoff > To && current.Estimated;
+            Sales = weeks.Sum(w => w.Revenue);
+            Free = weeks.Sum(w => w.Free);
+            if (Sales <= 0 || Free <= 0) { Reason = "dcfUnstable"; return; }
             // A short history cannot establish an enduring trend. Limit the weekly
             // revenue change to +/-3% before applying the one-point scenario spread.
-            decimal weeklySales = sales / n;
-            decimal trend = (weeks[n - 1].Revenue - weeks[0].Revenue) / weeklySales / (n - 1);
-            trend = Math.Max(-.03m, Math.Min(.03m, trend));
+            WeeklySales = Sales / n;
+            FirstSales = weeks[0].Revenue;
+            LastSales = weeks[n - 1].Revenue;
+            RawGrowth = (LastSales - FirstSales) / WeeklySales / (n - 1);
+            decimal trend = Math.Max(-.03m, Math.Min(.03m, RawGrowth));
             // Realised rewards change cash, but are not recurring sales or
             // a reason to raise the forecast operating margin.
-            decimal margin = weeks.Sum(w => w.EBIT) / sales;
+            EBIT = weeks.Sum(w => w.EBIT);
+            decimal margin = EBIT / Sales;
             // Only paid capex. Never manufacture a replacement schedule or
             // extrapolate temporary liquidations into perpetual inflows.
-            decimal capex = weeks.Sum(w => w.Capex);
-            if (model >= 4) capex += OutsidePurchaseRefunds(book, From, To);
-            decimal investment = (capex + Math.Max(0, weeks.Sum(w => w.WorkingChange))
-                - weeks.Sum(w => w.NonCash)) / sales;
+            Capex = weeks.Sum(w => w.Capex);
+            if (model >= 4) OutsideRefunds = OutsidePurchaseRefunds(book, From, To);
+            WorkingChange = weeks.Sum(w => w.WorkingChange);
+            NonCash = weeks.Sum(w => w.NonCash);
+            NetInvestment = Capex + OutsideRefunds + Math.Max(0, WorkingChange) - NonCash;
+            decimal investment = NetInvestment / Sales;
             if (margin <= investment) { Reason = "dcfUnstable"; return; }
 
             // Only cash beyond one sample week's gross operating payments is excess.
-            decimal reserve = book.Entries(From, To)
+            Payments = book.Entries(From, To)
                 .SelectMany(e => e.Lines)
                 .Where(line => line.Credit == A.Cash && line.Flow == Flow.Operating)
-                .Sum(line => line.Amount) / n;
-            ExcessCash = Math.Max(0, current.Cash - reserve);
+                .Sum(line => line.Amount);
+            Reserve = Payments / n;
+            Cash = current.Cash;
+            ExcessCash = Math.Max(0, Cash - Reserve);
             // Principal is carried at face value. Do not capitalise future
             // returns, vending receivables, or ambiguous legacy opening amounts.
             if (model >= 3 && current.End[A.Receivable] > 0)
@@ -129,35 +158,35 @@ namespace ProbablyAccountant
                 // income tax, FCFF = revenue * (EBIT margin - net investment / sales).
                 var c = new Case { Growth = trend + k * .01m, Margin = margin + k * .02m,
                     Reinvestment = investment };
-                decimal revenue = weeklySales;
+                decimal revenue = WeeklySales;
                 for (int i = 0; i < c.Forecast.Length; i++)
                 {
                     revenue *= 1 + c.Growth;
                     c.Forecast[i] = revenue * (c.Margin - c.Reinvestment);
                 }
-                c.Enterprise = PresentValue(c.Forecast, WeeklyRate, out c.TerminalShare);
+                c.Enterprise = PresentValue(c.Forecast, WeeklyRate, out c.ForecastPV, out c.TerminalPV);
+                c.TerminalShare = c.Enterprise > 0 ? c.TerminalPV / c.Enterprise : 0;
                 c.Equity = OwnerValue(c.Enterprise);
                 Cases[k + 1] = c;
             }
             Equity = Cases[1].Equity;
             // A relative 10% shock to the monthly rate, with the same baseline cash flows.
-            SensitivityUp = OwnerValue(PresentValue(Cases[1].Forecast, Weekly(monthlyRate * 1.1m), out _));
-            SensitivityDown = OwnerValue(PresentValue(Cases[1].Forecast, Weekly(monthlyRate * .9m), out _));
+            SensitivityUp = OwnerValue(PresentValue(Cases[1].Forecast, Weekly(monthlyRate * 1.1m), out _, out _));
+            SensitivityDown = OwnerValue(PresentValue(Cases[1].Forecast, Weekly(monthlyRate * .9m), out _, out _));
         }
 
-        static decimal PresentValue(decimal[] forecast, decimal rate, out decimal terminalShare)
+        static decimal PresentValue(decimal[] forecast, decimal rate, out decimal explicitValue, out decimal terminal)
         {
-            decimal explicitValue = 0, factor = 1;
+            explicitValue = 0;
+            decimal factor = 1;
             foreach (decimal flow in forecast)
             {
                 factor /= 1 + rate;
                 explicitValue += flow * factor;
             }
             // Zero perpetual growth. A loss-making downside has only a finite horizon.
-            decimal terminal = Math.Max(0, forecast[forecast.Length - 1]) / rate * factor;
-            decimal total = explicitValue + terminal;
-            terminalShare = total > 0 ? terminal / total : 0;
-            return total;
+            terminal = Math.Max(0, forecast[forecast.Length - 1]) / rate * factor;
+            return explicitValue + terminal;
         }
     }
 }

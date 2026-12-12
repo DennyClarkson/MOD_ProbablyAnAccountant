@@ -32,7 +32,7 @@ namespace ProbablyAccountant
             var test=new Book("synthetic-reader-check",1);
             test.Opening(A.Cash,100000m);
             test.Import(new Part("test/coffee","beans",5),100m);
-            int fill=-1, sale=-1, missing=-1, rental=-1, giftSale=-1, redeem=-1, purchase=-1;
+            int fill=-1, sale=-1, missing=-1, rental=-1, giftSale=-1, redeem=-1, purchase=-1, guide=-1, left=-1;
             for(int d=1;d<=57;d++)
             {
                 var p=new Part("printed.sample.item.0000000000000000000000000000000000000","probe");
@@ -50,8 +50,20 @@ namespace ProbablyAccountant
                     test.Buy("bulk",36,new Part(water.Key,water.Type,1,2),new Part("item/116/water_ration","water_ration",1,1));
                     fill=test.Journal.Count;
                     test.BottleInputs(test.Id("wine.water"),bottle,new[]{water},false);
+                    var berry=new Part("item/401/wine_berry","wine_berry");
+                    test.Gift(test.Id("gift"),berry);
+                    test.BottleInputs(test.Id("wine.start"),bottle,new[]{berry},true);
+                    test.Finish(test.Id("wine.finish"),bottle.Key,bottle);
                     sale=test.Journal.Count;
-                    test.Sell(test.Id("test.sale"),15,bottle);
+                    test.Sell(test.Id("test.sale"),116,bottle);
+                    test.Buy(test.Id("bulk"),48,new Part("item/760/wine_berry","wine_berry"),
+                        new Part("item/761/wine_berry","wine_berry"),new Part("item/762/wine_berry","wine_berry"));
+                    guide=test.Journal.Count;
+                    test.Gift(test.Id("story.mentor.grant"),new Part("item/744/aug_id_guide","aug_id_guide"));
+                    var found=new Part("pool/junk","junk");
+                    test.Gift(test.Id("scavenge"),found);
+                    left=test.Journal.Count;
+                    test.Use(test.Id("afterhours.abandon"),found,A.Loss);
                     missing=test.Journal.Count;
                     test.Issue(test.Id("power.unmatched"),"print/item/501/printer");
                     rental=test.Journal.Count;
@@ -121,8 +133,15 @@ namespace ProbablyAccountant
                 Add("journal",1,62,x=>{x.Filter=ProbablyAccountant.Book.CommissaryKey;x.Exact=true;});
                 Add("journal",1,62,x=>x.Offset=3);
                 Add("tDaily",1,62,x=>x.Offset=2);
-                foreach(int selected in new[]{fill,sale,missing,rental}) Add("voucher",57,57,x=>x.Selected=selected);
+                foreach(int selected in new[]{fill,sale,missing,rental,guide,left}) Add("voucher",57,57,x=>x.Selected=selected);
                 Add("tDaily",8,21);
+                Add("tDaily",57,57);
+                Add("tDaily",57,57,x=>x.Account=Array.IndexOf(Accounts,A.Goods));
+                Add("tDaily",1,1);
+                Add("tDaily",58,58);
+                Add("journal",57,57,x=>x.CashFlow=Flow.None);
+                Add("journal",1,62,x=>{x.Filter="item/398/wine_bottle";x.Exact=true;});
+                Add("voucher",57,57,x=>x.Selected=sale-1);
                 for(int j=0;j<summaryKeys.Length;j+=Rows) Add("journal",1,56,x=>x.Selected=j);
             }
             bool restored=false;

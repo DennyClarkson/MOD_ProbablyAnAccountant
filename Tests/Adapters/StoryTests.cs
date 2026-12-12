@@ -148,6 +148,7 @@ namespace ProbablyAccountant
             Check((bool)Call(typeof(Story), null, "Prepare"), "synthetic story targets registered");
             GeorgioGifts();
             TrainingGifts();
+            MentorDocuments();
             SupplierGifts();
             LunInspection();
             LouCustody();

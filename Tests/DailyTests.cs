@@ -27,7 +27,7 @@ namespace ProbablyAccountant
         }
 
         // The reader displays the one-based journal position, including intervening day seals.
-        static void Row(Book book, (int Index, A Against, decimal Amount) row, int voucher,
+        static void Row(Book book, TAccount.Posting row, int voucher,
             string source, int day, A against, decimal amount)
         {
             Check(row.Index + 1 == voucher, source + " voucher number");
@@ -69,6 +69,25 @@ namespace ProbablyAccountant
 
         static void Dates()
         {
+            var mixed = new Book("mixed", 1);
+            mixed.Opening(A.Cash, 200);
+            Part Item(int n) => new Part("item/"+n+"/fruit","fruit",1,16);
+            mixed.Buy("three",48,Item(760),Item(761),Item(762));
+            mixed.Gift("gift",Item(763));
+            mixed.Sell("paid",21,Item(760));
+            mixed.Sell("free",0,Item(761));
+            mixed.Issue("test");
+            var t = new TAccount(mixed,A.Cash,1,1);
+            Check(t.Right.Select(x=>x.Item).SequenceEqual(new[]{Item(760).Key,Item(761).Key,Item(762).Key})
+                && t.Right.All(x=>x.Amount==16 && x.Index==1),"distinguish identical split amounts");
+            Check(t.NonCash==2 && mixed.Journal.Where(e=>Report.InFlow(mixed,e,Flow.None,true))
+                .Select(e=>e.Id).SequenceEqual(new[]{"gift","free"}),"two stock moves without a cash posting");
+            mixed.Close(1,mixed.Cash);
+            var frozen=RoundTrip(mixed);
+            Check(new TAccount(frozen,A.Cash,1,1).NonCash==2 &&
+                frozen.Journal.Count(e=>Report.InFlow(frozen,e,Flow.None))==2,
+                "noncash filter excludes seals and cash sale cost entries");
+
             var b = new Book("daily", 6);
             var unit = new Part("stock", "goods");
             b.Opening(A.Cash, 500);
