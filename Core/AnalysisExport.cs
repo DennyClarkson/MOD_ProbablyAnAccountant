@@ -82,22 +82,43 @@ namespace ProbablyAccountant
                 Add("csvModel",seal.Model);
                 Rate("rate",seal.Rate);
             }
-            string why=seal==null?cutoff<book.First?"dcfHistory":"dcfGap":
-                d==null?"apDifferentModel":d.Equity.HasValue?null:d.Reason;
+            string why=Dcf.Status(book.First,cutoff,seal,d);
             Add("csvValue",seal?.Valuation,T("csvCredits"),why==null?null:T(why));
+            if(why=="dcfHistory") Add("xFirstCheck",Dcf.EarliestClose(book.First));
             if(d==null) return;
+            if(d.BlockFrom>0)
+            {
+                Add("xCheckFrom",d.BlockFrom);
+                Add("xCheckTo",d.BlockTo);
+            }
+            void WeeklyActuals(bool priced)
+            {
+                foreach(var w in d.ActualWeeks(book))
+                {
+                    string note=T("actualWeeks")+" / "+Quality(w)+(w.Estimated?" / "+T("estimated"):"");
+                    void Actual(string name,decimal amount)=>row(w.To,T(name),w.Complete?(decimal?)amount:null,
+                        T("csvCredits"),note);
+                    Actual(priced?"xObservedSales":"aSales",w.Revenue);
+                    Actual(priced?"xObservedFCF":"fcff",w.Free);
+                }
+            }
             if(!d.Equity.HasValue)
             {
                 if(d.From>0 && d.From<=d.To && d.To<book.Day)
                 {
                     Add("xSampleStart",d.From);
                     Add("xSampleEnd",d.To);
-                    for(int day=d.From;day<=d.To-Period.Week+1;day+=Period.Week)
+                    WeeklyActuals(false);
+                    if(d.Weeks>0)
                     {
-                        var w=new Report(book,day,day+Period.Week-1);
-                        foreach(string key in new[]{"aSales","fcff"})
-                            row(w.To,T(key),w.Complete?(decimal?)(key=="aSales"?w.Revenue:w.Free):null,
-                                T("csvCredits"),T("actualWeeks")+" / "+Quality(w));
+                        Add("xWeeks",d.Weeks);
+                        Money("xSampleSales",d.Sales);
+                        Money("xSampleFree",d.Free);
+                        if(d.Explanation=="dcfInvestLow")
+                        {
+                            Money("ebit",d.EBIT);
+                            Money("xNetInvestment",d.NetInvestment);
+                        }
                     }
                 }
                 return;
@@ -128,6 +149,7 @@ namespace ProbablyAccountant
             Money("aDebt",d.Debt);
             Money("xLowRate",d.SensitivityDown);
             Money("xHighRate",d.SensitivityUp);
+            WeeklyActuals(true);
         }
         void Scenarios(Row row,Dcf d)
         {

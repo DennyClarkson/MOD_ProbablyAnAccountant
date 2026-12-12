@@ -106,7 +106,7 @@ trial,Trial balance
 statements,Statements
 history,Report archive
 ratios,Ratios
-valuation,DCF
+valuation,Shop value
 charts,Charts
 notes,Policies
 lots,Costs
@@ -270,7 +270,7 @@ dcfGap,Missing days, costs or unclassified changes prevent a reliable valuation.
 dcfRate,The monthly discount rate and its weekly equivalent must be positive.
 dcfUnstable,The sample does not support a stable value after reinvestment.
 apSnapshot,Close of day {0} · Model {1} · Monthly discount rate {2}
-apValue,Estimated equity   {0}
+apValue,Base case · Owner’s equity   {0}
 apDCFIntro,Future cash takes time and carries risk. Its present value estimates a running shop's worth. This estimate creates no journal entry or guaranteed sale price.
 apDifferentModel,The current calculation cannot reproduce this close. Only the saved result is shown.
 apSample,Sample days {0}–{1} · {2} forecast weeks · Weekly discount rate {3}
@@ -1278,3 +1278,45 @@ slipT,Day’s T-accounts
 slipNet,Change
 slipOpen,Select for this day’s account details.
 slipRestart,The book restarted that day. Changes use the new opening balances.
+dcfSalesLow,Sales across the full weeks are zero or less. There is no sales base for a forecast.
+dcfFreeLow,There is no positive free cash flow to base an estimate on.
+dcfInvestLow,Trading earnings do not cover the investment needed to keep running.
+dcfLimit,The calculation exceeded the model’s numeric range. No estimate is available.
+xFirstCheck,First possible close with two full weeks
+xCheckFrom,First day to check
+xCheckTo,Last day to check
+xSampleSales,Combined sales in full weeks
+xSampleFree,Combined free cash flow in full weeks
+xObservedSales,Observed weekly sales
+xObservedFCF,Observed weekly free cash flow
+quoteBack,Value at a glance
+quoteOpen,See shop value and its inputs
+quoteTitle,What is the shop worth to you?
+quoteNone,No estimate for this date
+quoteFirst,Records start on day {0}. The first two full weeks end on day {1}, another {2} closes from this date.
+quoteThen,See the result on day {0}
+quoteLatest,Latest close · Day {0}
+quoteInspect,Check the records · {0}
+quoteSpend,Operating profit was {0}. The business needed {1} in net investment.
+quoteTotals,Over {0} full weeks, sales were {1} and free cash after investment was {2}.
+quotePartial,{0} updates cash, receivables and debt only. It is outside the weekly averages.
+quoteOutside,{0} is a partial week and is outside the table.
+quoteForecast,8-week forecast
+quoteBase,How the base case works
+quoteWeeks,Weekly cash trends
+quoteHow,Select for assumptions and projected weekly amounts.
+quoteExplain,This estimate discounts future cash to the selected day. It does not change your balance or set a sale price. Select a value for the math.
+quoteBelow,In the base case the value left after debt is negative.
+quoteWeek,Full week
+quoteCheck,Sources
+quoteSee,View
+quoteHint,Select dates for shop results, sales for transactions or free cash flow for its calculation.
+quoteFree,Free cash flow is what remains for owners and lenders after buying equipment or property, net of refunds. Interest is added back.
+quotePath,Weekly free cash flow for this case, starting in week 1    {0}
+dcfMissingClose,This day has no closing record. An earlier balance cannot replace it.
+dcfBreak,A break or restart interrupts the records needed for this estimate.
+dcfSource,All days closed, but some transactions have an unknown source or cost. Actual amounts are shown without a projection.
+dcfBalance,All days closed, but a balance differs or an amount is unclassified. The estimate is on hold.
+dcfBridge,Profit and cash do not reconcile under this close’s rules. The estimate is on hold.
+quoteShort,Over {0} full weeks, sales were {1} and free cash after investment was short by {2}.
+quoteEven,Over {0} full weeks, sales were {1} and free cash after investment broke even.

@@ -1,6 +1,6 @@
 # 深空当铺：可能是会计 / Probably an Accountant
 
-**0.27.0 试验版 · Windows · Probably Stolen 1.0.1.5（101-REV5）**
+**0.28.0 试验版 · Windows · Probably Stolen 1.0.1.5（101-REV5）**
 
 模组自动记录店铺交易，睡觉时日结。红本查今天的 T 账，青本先看本周已结的赚亏和现金变化。周初就看今天的钱和上周小结。玩家无需录入分录。点击收款、付款、余额或赚亏就能看明细。制作与拆解可按批次追溯，交付不明时会标出估算。
 
@@ -13,7 +13,7 @@
 GitHub 的 **Code → Download ZIP** 只含源码。要从源码生成安装包，请按[构建与打包步骤](CONTRIBUTING.md)使用本机游戏程序集编译。
 
 1. 退出游戏。先将游戏存档与已有的 `ModData\probably_accountant` 目录一起备份。建议先用独立测试档核对。
-2. 解压 `ProbablyAccountant-0.27.0.zip`，把整个 `probably_accountant` 文件夹放进游戏目录的 `Mods` 下。确认 `Mods\probably_accountant\manifest.xml` 与 `ProbablyAccountant.dll`、`Localization` 同级。
+2. 解压 `ProbablyAccountant-0.28.0.zip`，把整个 `probably_accountant` 文件夹放进游戏目录的 `Mods` 下。确认 `Mods\probably_accountant\manifest.xml` 与 `ProbablyAccountant.dll`、`Localization` 同级。
 3. 进入「改装件」启用模组并重启游戏。中途启用会按当前可见资产和负债建账，先前交易无法补录。若已安装本地版本，直接检查启用状态即可。
 
 **降版提醒**　从 0.10 起，已有瓶身分拆的存档带附加成本记录。0.9 可读的旧档能在新版打开，0.9 无法打开已写入新分拆的账簿。回退旧版时请同时还原升级前的游戏存档与模组数据，详见[存档格式](docs/data.md)。
@@ -35,7 +35,8 @@ GitHub 的 **Code → Download ZIP** 只含源码。要从源码生成安装包�
 | 一笔交易的成本 | 打开「交易明细」→「筛选」，按科目、事项类型、待核或估计标记、现金流类别筛选，可用物品的当前语言名称、原编号、凭证号或摘要搜索。「库存成本」显示含今天的现存批次，可按编号、净额、名称或数量排序，合计覆盖筛选结果的所有页。单件显示类别，多件显示单位成本，有减值时显示抵减和净额。悬停看原编号，点名称看各步成本与整张凭证现金，点右侧看批次明细、瓶身与内容物、最近五张凭证及本科目今日 T 账。制作各步的成本可能相同，不能相加。四页起可去首页或末页，八页起也可输入页码回车直达。 |
 | 本周房租够不够 | 红本 →「房租与买店」。红本首页分开显示现有现金够不够交租、今晚扣完服务费还剩多少。点「查看租约」看交租前几晚的合计、交租时和当晚预计余款或缺口。若现金不足并已解锁宽限，会提示可以找房东。白天参考昨晚实付，关店后优先使用本晚报价。昨晚没扣服务费时先按现有现金算房租。付租或获宽限后，点该行直达凭证，今晚只估服务费。点「昨晚账单」查计算依据。从历史简报进入时，可点「回到本周」查看现行合同。付款日补提差额和实际付款分列。 |
 | 上周和上月经营情况 | 青本 →「周报与月报」。周月合看时一页一个月，月报已含下方各周。先看赚亏，再看收入、毛利和经营现金流。点期间看简报，点金额看对应交易，点右侧「三大报表」查报表。点三表中的科目查本期，点上期金额查上期。利润表直达交易，资产负债表点单个科目查 T 账。点「显示全部科目」可查看空行，统一导出一直保留完整报表。默认按相同天数比较。选择「对比完整上期」看整个上期，再选「改比相同天数」切回。 |
-| 指标怎么算 | 展开「更多报表」可查三表、总账、比率和估值。点「财务比率」中的一行，看每卖出 100 能留下多少、库存够卖几天等解释。再点毛利、收入等金额看来源。点日均余额查每天的期初和期末，再点金额看当天账户，点凭证号看日结。「现金流折现」有[估值复算示例](docs/valuation.md)。「趋势图」点「看全部走势」，可逐日查看或按周汇总。标 * 的周只含部分天数。只有一组读数时看横条，实心是本期，空心是上期。选择「对比上期」看同点差额，毛利率和净利率用百分点。点日期查期末 T 账，返回后仍在刚才的读数。 |
+| 指标怎么算 | 展开「更多报表」可查三表、总账、比率和估值。点「财务比率」中的一行，看每卖出 100 能留下多少、库存够卖几天等解释。再点毛利、收入等金额看来源。点日均余额查每天的期初和期末，再点金额看当天账户，点凭证号看日结。「趋势图」点「看全部走势」，可逐日查看或按周汇总。标 * 的周只含部分天数。只有一组读数时看横条，实心是本期，空心是上期。选择「对比上期」看同点差额，毛利率和净利率用百分点。点日期查期末 T 账，返回后仍在刚才的读数。 |
+| 店铺值多少 | 青本 →「更多报表」→「店铺估值」。点保守、基准或乐观金额看未来八周预测和[估值算法](docs/valuation.md)。没有估值时，先看缺几天、哪段记录有问题或经营还差多少。点日期看周报，点销售收入查交易，点自由现金流查利润怎样变成现金。 |
 | 昨天关店时留下什么 | 红本 →「昨天」→「日结单」。对照现金、库存和未付房租的期初、变化与期末。点一行查对应的账。月末还可直接看结转凭证。 |
 | 留住查询条件 | 打开「书签」，点「加书签」保存当前查询，点「读书签」恢复。「返回」回到上一层。书签在重新载入账簿时清空。 |
 
@@ -68,14 +69,14 @@ GitHub 的 **Code → Download ZIP** 只含源码。要从源码生成安装包�
 
 ## English
 
-**Preview 0.27.0 for Probably Stolen 1.0.1.5 on Windows.** The mod records shop transactions automatically. Open a sale to see its gross profit, estimate notes and earlier vouchers for the same items. Sleep closes the day. The book tracks confirmed deliveries, partial tool use, fermentation and verified night salvage across saves. Select a total for its underlying transactions. Unexplained differences remain flagged. Daily Books shows live T-accounts. Ledger & Reports opens with this week’s closed shop results. On the first day of the week, it shows today’s money above last week’s results.
+**Preview 0.28.0 for Probably Stolen 1.0.1.5 on Windows.** The mod records shop transactions automatically. Open a sale to see its gross profit, estimate notes and earlier vouchers for the same items. Sleep closes the day. The book tracks confirmed deliveries, partial tool use, fermentation and verified night salvage across saves. Select a total for its underlying transactions. Unexplained differences remain flagged. Daily Books shows live T-accounts. Ledger & Reports opens with this week’s closed shop results. On the first day of the week, it shows today’s money above last week’s results.
 
 ### Install and recover
 
 GitHub’s **Code → Download ZIP** contains source files. [Build from source](#build-from-source) using your local game installation to create an installable mod.
 
 1. Close the game. Back up the save files and any existing `ModData\probably_accountant` folder together. Start with a test save.
-2. Extract `ProbablyAccountant-0.27.0.zip` into the game's `Mods` folder. Check that `Mods\probably_accountant\manifest.xml` sits alongside `ProbablyAccountant.dll` and `Localization`.
+2. Extract `ProbablyAccountant-0.28.0.zip` into the game's `Mods` folder. Check that `Mods\probably_accountant\manifest.xml` sits alongside `ProbablyAccountant.dll` and `Localization`.
 3. Enable the mod in the mod menu and restart. Enabling mid-run creates opening balances from available assets and liabilities. Earlier trades cannot be reconstructed.
 
 **Downgrades.** Starting in 0.10, the ledger can store a split between a container and its contents. This build reads 0.9 ledgers. Version 0.9 cannot open a ledger containing the new split. Restore the pre-upgrade game save and mod data together before using 0.9 again.
@@ -98,6 +99,7 @@ Open **Accounts** in the shop calendar. To use the two books below the phone on 
 - **Rent & property** follows the selected date. The live book shows the rent date and how much you can cover now. The home page separates rent coverage from tonight's costs. Select **View lease** for the nights until rent, the projected balance at payment and the balance after that night's services. If cash is short and grace is unlocked, the page explains how it works. After payment or a deferral, select the rent row to open its voucher. The estimate uses last night's payment during trading and prefers the current quote after closing. If no service payment was recorded last night, it does not repeat an earlier bill. After payment the estimate covers services only. The settings and export notes show the rent paid today, even when next week’s price has changed. **Last bill** opens the invoices. Check the current quote against cash, open a rent entry or inspect the T-account. The last day's accrual and the full cash settlement appear separately. Historical balances use the amounts booked at the time.
 - In the red book, choose **Yesterday**, then open the closing voucher. See how cash, stock, rent due and any debt changed from opening to closing. Select a row for the underlying accounts. On the last day of a month, you can also open the month-end transfer.
 - In **Ledger & Reports → Report archive**, compare revenue, gross profit, net income and operating cash flow by week or month. The combined view keeps a month and its weeks together. Select a period for shop results, an amount for its transactions or **Statements** on the right for the three reports. Select a row for the current period or its prior amount for the earlier dates. Income statement rows open the transactions and individual balance sheet accounts open their T-accounts. **Show all rows** reveals inactive lines. The export always includes the full statement. Compare like days or the full prior period. Select the prior label to investigate gaps. Changes require two equal periods with no missing days. Provisional changes are labelled.
+- Under **More reports → Shop value**, select a conservative, base or optimistic estimate for the assumptions and eight weekly projections. When an estimate is unavailable, check the earliest possible close, the affected dates or the actual cash shortfall. Select a week for shop results, sales for transactions or free cash flow to see how it was calculated.
 - Select a row in **Ratios** for a plain explanation using your figures, such as how much you keep per 100 in sales. Select an input like gross profit or sales for supporting entries or daily averages. On the daily breakdown, select a balance for that day’s accounts or the voucher ID for the closing entry. In **Charts**, select **By day** or **By week**, then **Compare prior**. One observation uses bars on a shared zero axis. Solid bars show this period, outlines show the prior period. Select a bar for the closing T-accounts. Choose **Full history** for the entire ledger. An asterisk identifies weeks with fewer than seven selected days. The change row shows current less prior, in percentage points for margins. Select a date to open its T-accounts. Returning restores the selected point. **Bookmark** and **Recall** keep one query until the ledger reloads. **Back** restores the previous view.
 
 Statements show sales, net profit and closing cash automatically. Select the status to see the reasons for any differences. Totals exclude missing days. When all days are present, ratios based on uncertain costs or unclassified entries are marked provisional. The valuation still requires reliable weekly data.

@@ -32,6 +32,44 @@ namespace ProbablyAccountant
         internal const int CurrentModel = 4;
         public string Reason = "";
         public decimal? Equity;
+
+        // Keep the original public reason for compatibility. Describe the
+        // failed condition separately, without producing an invented price.
+        internal string Explanation=>blockReason??(Reason!="dcfUnstable"?Reason:
+            Weeks==0?"dcfLimit":Sales<=0?"dcfSalesLow":Free<=0?"dcfFreeLow":"dcfInvestLow");
+        string blockReason;
+        internal static string Status(int first,int cutoff,Entry seal,Dcf d)=>
+            seal==null?cutoff<first?"dcfHistory":"dcfMissingClose":
+            d==null?"apDifferentModel":d.Equity.HasValue?null:d.Explanation;
+        internal int BlockFrom,BlockTo;
+        int version;
+        List<Report> sample;
+        static int FirstWholeWeek(int first)=>
+            Period.Start(first-1+Period.Week,Period.Week);
+        internal static int EarliestClose(int first)=>FirstWholeWeek(first)+2*Period.Week-1;
+
+        // Reuse the exact reports evaluated for this one replay. For short
+        // histories and rejected samples, disclose other observed weeks with
+        // the saved model as well. These reports never live on a book or seal.
+        internal IEnumerable<Report> ActualWeeks(Book book)
+        {
+            if(From<1 || To>=book.Day) yield break;
+            int i=0;
+            for(int day=From;day<=To-Period.Week+1;day+=Period.Week,i++)
+            {
+                if(sample!=null && i<sample.Count) yield return sample[i];
+                else yield return new Report(book,day,day+Period.Week-1,version);
+            }
+        }
+
+        void Reject(Report bad)
+        {
+            Reason="dcfGap";
+            blockReason=!bad.Complete?"dcfBreak":bad.Missing?"dcfSource":
+                !bad.Balanced?"dcfBalance":"dcfBridge";
+            BlockFrom=bad.From;
+            BlockTo=bad.To;
+        }
         public int From, To;
         public decimal WeeklyRate, ExcessCash, NonOperating, Debt, SensitivityUp, SensitivityDown;
         public Case[] Cases = Array.Empty<Case>();
@@ -49,7 +87,7 @@ namespace ProbablyAccountant
 
         static Dcf Evaluate(Book book, int cutoff, decimal monthlyRate, int model)
         {
-            var d = new Dcf();
+            var d = new Dcf { version=model };
             try { d.Calculate(book, cutoff, monthlyRate, model); }
             catch (OverflowException) { return new Dcf { Reason = "dcfUnstable" }; }
             return d;
@@ -94,26 +132,24 @@ namespace ProbablyAccountant
             if (cutoff < book.First) { Reason = "dcfHistory"; return; }
             if (cutoff > book.Day) { Reason = "dcfGap"; return; }
             To = cutoff - cutoff % Period.Week;
-            int first = Period.Start(book.First, Period.Week);
-            if (first < book.First) first += Period.Week;
+            int first = FirstWholeWeek(book.First);
             From = Math.Max(first, To - 4 * Period.Week + 1);
             int n = (To - From + 1) / Period.Week;
             if (n < 2) { Reason = "dcfHistory"; return; }
             if (monthlyRate <= 0 || Weekly(monthlyRate * .9m) <= 0) { Reason = "dcfRate"; return; }
             WeeklyRate = Weekly(monthlyRate);
 
-            var weeks = new List<Report>();
+            var weeks = sample = new List<Report>(n);
             for (int i = 0; i < n; i++)
             {
                 int start = From + i * Period.Week;
                 var w = new Report(book, start, start + Period.Week - 1, model);
-                if (!w.Complete || !w.Verified || w.BridgeCheck != 0)
-                { Reason = "dcfGap"; return; }
                 weeks.Add(w);
+                if (!w.Verified || w.BridgeCheck != 0) { Reject(w); return; }
             }
             var current = cutoff == To ? weeks[n - 1] : new Report(book, To + 1, cutoff, model);
-            if (!current.Complete || !current.Verified || model >= 3 && current.BridgeCheck != 0)
-            { Reason = "dcfGap"; return; }
+            if (!current.Verified || model >= 3 && current.BridgeCheck != 0)
+            { Reject(current); return; }
 
             Weeks = n;
             SampleEstimated = weeks.Any(w => w.Estimated);

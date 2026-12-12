@@ -106,7 +106,7 @@ trial,总账与试算
 statements,三大报表
 history,周报与月报
 ratios,财务比率
-valuation,现金流折现
+valuation,店铺估值
 charts,趋势图
 notes,政策与设置
 lots,成本台账
@@ -270,7 +270,7 @@ dcfGap,样本周有缺档、成本缺失或来源差额，无法可靠估值。
 dcfRate,折现率无效。月折现率及换算后的周折现率必须为正。
 dcfUnstable,样本收入、现金流或再投资后的利润不足以支持稳定估值。
 apSnapshot,截至第 {0} 天日结 · 模型 {1} · 月折现率 {2}
-apValue,店主权益估值   {0}
+apValue,基准店主权益估值   {0}
 apDCFIntro,未来的钱要等，也有收不到的风险。将未来现金折算到今天，可以估算持续经营价值。估值不入账，也不保证能按此卖出。
 apDifferentModel,当前计算无法复现该日日结快照，仅显示原来保存的结果。
 apSample,历史样本第 {0}–{1} 天 · 预测未来 {2} 周 · 周折现率 {3}
@@ -1278,3 +1278,45 @@ slipT,当天 T 账
 slipNet,余额变化
 slipOpen,点击查看这一天的账目明细。
 slipRestart,这天重新建账，余额变化从新期初算起。
+dcfSalesLow,完整周的销售收入合计还没超过零，无法推算以后的销售。
+dcfFreeLow,店铺暂时没有多余现金支撑估值。
+dcfInvestLow,扣掉继续经营需要的投入后，靠日常买卖还没有盈余。
+dcfLimit,数值超出模型的计算范围，本次未估价。
+xFirstCheck,最早可能满足两整周的日结日
+xCheckFrom,需检查的起日
+xCheckTo,需检查的止日
+xSampleSales,完整周收入合计
+xSampleFree,完整周自由现金流合计
+xObservedSales,样本周销售收入
+xObservedFCF,样本周自由现金流
+quoteBack,估值概览
+quoteOpen,查看店铺估值和依据
+quoteTitle,这家店对你值多少？
+quoteNone,暂时算不出店铺价值
+quoteFirst,第 {0} 天开始记账，最早到第 {1} 天关店才有两个完整周。从所选日期起还差 {2} 次日结。
+quoteThen,看第 {0} 天的结果
+quoteLatest,最近日结 · 第 {0} 天
+quoteInspect,查看问题所在 · {0}
+quoteSpend,日常买卖的营业利润为 {0}，维持经营所需净投入为 {1}。
+quoteTotals,最近 {0} 个完整周共卖出 {1}，经营和投资后能留下 {2}。
+quotePartial,{0} 只更新手头现金和债权债务，不计入周平均。
+quoteOutside,{0} 还不满一周，没算进上表。
+quoteForecast,未来 8 周现金预测
+quoteBase,基准估值怎么算
+quoteWeeks,查看每周现金走势
+quoteHow,点开看这组假设和每周预测。
+quoteExplain,把未来能留下的钱折算到这天，得到店主权益估值。它不会增加余额，也不代表实际售价。点金额看算法。
+quoteBelow,按基准估计，扣掉借款后价值为负。
+quoteWeek,按周查账
+quoteCheck,依据
+quoteSee,查看
+quoteHint,点日期查经营简报，点收入查销售，点自由现金流看计算过程。
+quoteFree,自由现金流就是经营收支扣掉设备、店铺等净投入后，留给店主和债主的钱。计算时把利息加回来。
+quotePath,这组假设下的逐周自由现金流（从第 1 周起）    {0}
+dcfMissingClose,这天没有日结记录，不能用其他日期的余额代替。
+dcfBreak,估值用到的记录有中断或重新建账，所以不能按连续经营估算。
+dcfSource,这段日结齐全，但有些交易的来源或成本不明。先保留实际收支，暂不估价。
+dcfBalance,日结齐全，账上还有未归类金额或余额差异，暂不估价。
+dcfBridge,这段的利润和现金按当时的规则还对不上，暂不估价。
+quoteShort,最近 {0} 个完整周共卖出 {1}，经营和投资后还有 {2} 的现金缺口。
+quoteEven,最近 {0} 个完整周共卖出 {1}，经营和投资后刚好收支相抵。

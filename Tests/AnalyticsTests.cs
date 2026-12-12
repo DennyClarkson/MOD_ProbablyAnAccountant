@@ -83,7 +83,41 @@ namespace ProbablyAccountant
             Check(Dcf.Evaluate(book, 14, 0).Reason == "dcfRate" &&
                 Dcf.Evaluate(book, 14, -.1m).Equity == null, "perpetuity denominator");
             Check(Dcf.Evaluate(History(expense: 120), 14, rate).Reason == "dcfUnstable", "negative FCFF");
-            Check(Dcf.Evaluate(History(sales: 0), 14, rate).Equity == null, "no sales");
+            for(int first=1;first<=Period.Month;first++)
+            {
+                int earliest=Dcf.EarliestClose(first);
+                var b=History(first,earliest+1);
+                var tooEarly=Dcf.Evaluate(b,earliest-1,rate);
+                var ready=Dcf.Evaluate(b,earliest,rate);
+                Check(tooEarly.Reason=="dcfHistory" && tooEarly.ActualWeeks(b).Single().From>=first &&
+                    ready.Equity.HasValue && ready.To==earliest && ready.ActualWeeks(b).Count()==2 &&
+                    ready.ActualWeeks(b).Sum(w=>w.Free)==ready.Free,
+                    "first two full weeks after opening on day "+first);
+            }
+            var weekGap=History(last:19,missingSeal:12);
+            var failed=Dcf.Evaluate(weekGap,19,rate);
+            Check(failed.BlockFrom==8 && failed.BlockTo==14 && failed.Explanation=="dcfBreak" &&
+                failed.ActualWeeks(weekGap).Count(w=>!w.Complete)==1,"locate failed sample week");
+            var partial=Dcf.Evaluate(History(last:19,issue:17),19,rate);
+            Check(partial.BlockFrom==15 && partial.BlockTo==19 && partial.To==14 && partial.Explanation=="dcfSource",
+                "partial week after the sample blocks only the cutoff");
+            Check(Dcf.Evaluate(History(sales:0),14,rate).Explanation=="dcfSalesLow" &&
+                Dcf.Evaluate(History(expense:95),14,rate).Explanation=="dcfFreeLow" &&
+                Dcf.Evaluate(History(expense:120),14,rate).Explanation=="dcfFreeLow",
+                "distinguish sales, zero and negative free cash");
+            var reward=new Book("reward",1){Rate=rate};
+            reward.Opening(A.Cash,100);
+            for(int day=1;day<=14;day++)
+            {
+                reward.Post(reward.Id("sale"),A.Cash,A.Sales,2,Flow.Operating);
+                reward.Post(reward.Id("bill"),A.Expense,A.Cash,3,Flow.Operating);
+                reward.Post(reward.Id("reward"),A.Cash,A.Other,5,Flow.Operating);
+                reward.Close(day,reward.Cash);
+            }
+            var low=Dcf.AtClose(reward,reward.LastClose(14).Seal);
+            Check(low.Explanation=="dcfInvestLow" && !low.Equity.HasValue &&
+                low.Free==56 && low.EBIT==-14 && low.NetInvestment==0,
+                "one-off rewards cover payments but cannot sustain operations");
             var noInvestment = Dcf.Evaluate(History(capex: 0), 14, rate).Cases[1];
             Check(noInvestment.Reinvestment == 0 && noInvestment.Forecast.All(v => v == 35),
                 "no imputed maintenance or depreciation");

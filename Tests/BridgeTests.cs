@@ -106,6 +106,11 @@ namespace ProbablyAccountant
             var old = new Entry { Day = 14, Kind = Kind.Seal, Rate = close.Rate, Model = 2 };
             Check(new Report(b, 1, 7, 2).BridgeCheck == 100 && Dcf.AtClose(b, old)?.Reason == "dcfGap",
                 "historical model 2 keeps its original reason");
+            var legacySample=Dcf.AtClose(b,old);
+            Check(legacySample.BlockFrom==1 && legacySample.BlockTo==7 && legacySample.Explanation=="dcfBridge" &&
+                legacySample.ActualWeeks(b).First().BridgeCheck==100 &&
+                legacySample.ActualWeeks(b).Last().From==8,
+                "archived evidence and gap explanation both use the archived model");
             old.Valuation = baseline.Equity;
             Check(Dcf.AtClose(clean, old)?.Equity == old.Valuation, "model 2 archival value");
             var prize = TwoWeeks(true, true);

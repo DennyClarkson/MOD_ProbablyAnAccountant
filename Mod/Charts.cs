@@ -41,8 +41,12 @@ namespace ProbablyAccountant
             ("chartForecast", Array.Empty<Metric>())
         };
 
+        internal static readonly int ValueHistory=Array.FindIndex(Views,v=>v.Key=="chartHistory");
+        internal static readonly int ProjectionChart=Array.FindIndex(Views,v=>v.Key=="chartForecast");
+        internal static readonly int FreeHistory=Array.FindIndex(Views,v=>v.Key=="chartFlows");
+
         internal static void Show(CustomUIBuilder b, Book book, int from, int to, int shift, Action<int> openDay,
-            int view, bool weekly, bool compare, Action<int, bool, bool> changed, int focus, Action<int> remember)
+            int view, bool weekly, bool compare, Action<int, bool, bool> changed, int focus, Action<int> remember, Action openQuote)
         {
             int cutoff = Math.Min(to, book.Day - 1);
             if (cutoff < from || cutoff < book.First) { Caption(b, T("noClose")); return; }
@@ -108,7 +112,7 @@ namespace ProbablyAccountant
                 Select(singleButton,!compare);
                 Select(compareButton,compare);
                 forecastNote.SetVisible(forecast);
-                if (forecast) Projection(content, book, cutoff);
+                if (forecast) Projection(content, book, cutoff, openQuote);
                 else History(content, book, new ChartPage(from, cutoff, weekly, focus), shift, view, compare, Focus, openDay, remember);
                 // Reader applies the paper style to the entire page on first render.
                 if (!initial) Paper.Letter(host, false);
@@ -260,16 +264,15 @@ namespace ProbablyAccountant
             return string.Join(" · ", events);
         }
 
-        private static void Projection(CustomUIBuilder b, Book book, int cutoff)
+        private static void Projection(CustomUIBuilder b, Book book, int cutoff, Action openQuote)
         {
             var seal = book.IsClosed(cutoff) ? book.LastClose(cutoff).Seal : null;
-            if (seal == null) { Caption(b, T("dcfGap")); return; }
             var model = Dcf.AtClose(book, seal);
-            if (model == null) { Caption(b, T("apDifferentModel")); return; }
-            if (model.Cases == null || model.Cases.Length != 3 || model.Cases[0].Forecast.Length == 0)
+            void Details()=>b.AddButton(T("quoteOpen"),openQuote).Last.SetPreferredSize(478,40);
+            if (model==null || !model.Equity.HasValue)
             {
-                Caption(b, T(string.IsNullOrEmpty(model.Reason) ? "dcfUnstable" : model.Reason));
-                AnalysisPages.ObservedWeeks(b,book,model);
+                Caption(b,T(Dcf.Status(book.First,cutoff,seal,model)));
+                Details();
                 return;
             }
             var names = new[] { T("chartDown"), T("chartBase"), T("chartUp") };
@@ -284,6 +287,7 @@ namespace ProbablyAccountant
             Caption(b, T("chartProjection", cutoff, Percent(seal.Rate)));
             Plot.Draw(b, names, new[] { row }, true);
             Caption(b, T("chartForecastHint"));
+            Details();
         }
     }
 }

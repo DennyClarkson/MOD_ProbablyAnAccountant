@@ -148,6 +148,10 @@ namespace ProbablyAccountant
                 Rows("10-scenarios").Single(x=>x["xScenario"]=="apScenario1")["xEquity"]==Number(d.Equity.Value) &&
                 Rows("11-forecast").Select(x=>x["chartForecast"]).SequenceEqual(
                     d.Cases.SelectMany(c=>c.Forecast).Select(Number)),"saved rate, three scenarios, eight weeks each");
+            Check(Rows("09-valuation").Where(x=>x["metric"]=="xObservedFCF")
+                .Select(x=>x["xResult"]).SequenceEqual(d.ActualWeeks(b).Select(w=>Number(w.Free))) &&
+                Rows("09-valuation").Where(x=>x["metric"]=="xObservedSales")
+                .Select(x=>x["date"]).SequenceEqual(new[]{"7","14"}),"priced sample and original weeks");
             Check(Rows("12-charts").Count==16 &&
                 Rows("12-charts").Count(x=>x["chartValue"]==Number(d.Equity.Value))==2,"daily, weekly and earlier chart points");
             Check(Rows("13-property").Single()["rentPaid"]=="7" &&
@@ -191,6 +195,8 @@ namespace ProbablyAccountant
             files=Files(new Book("new",1),1,1);
             Check(Rows("05-statements").All(x=>x["current"]=="") && Rows("07-ratios").All(x=>x["xReason"]=="apWhynoDays")
                 && Rows("12-charts").Count==0 && Rows("17-checks").Single()["bridge"]=="","empty first day");
+            Check(Rows("09-valuation").Single(x=>x["metric"]=="xFirstCheck")["xResult"]=="14",
+                "first possible close before first seal");
             var gap=new Book("gap",1);
             gap.Opening(A.Cash,100);
             gap.Close(1,100);
@@ -202,6 +208,16 @@ namespace ProbablyAccountant
             Check(daily.Length==31 && daily[1]["chartSales"]=="" && daily[2]["quality"]=="chartMissing" &&
                 daily[30]["chartSales"]=="0" && Rows("17-checks").Single()["xGapEnd"]=="3",
                 "all pages, gaps distinct from recorded zero");
+            Check(Rows("09-valuation").Single(x=>x["metric"]=="csvValue")["xReason"]=="dcfBreak" &&
+                Rows("09-valuation").Single(x=>x["metric"]=="xCheckFrom")["xResult"]=="1" &&
+                Rows("09-valuation").Single(x=>x["metric"]=="xCheckTo")["xResult"]=="7" &&
+                Rows("09-valuation").First(x=>x["metric"]=="fcff")["xResult"]=="" &&
+                Rows("11-forecast").Count==0,"unobserved week has no free cash figure");
+            while(gap.Day<=35) gap.Close(gap.Day,gap.Cash);
+            files=Files(gap,35,35,1);
+            Check(Rows("09-valuation").Single(x=>x["metric"]=="csvValue")["xReason"]=="dcfSalesLow" &&
+                Rows("09-valuation").Single(x=>x["metric"]=="xSampleFree")["xResult"]=="0" &&
+                Rows("10-scenarios").Count==0,"observed zero without a price");
             var opened=new Book("started-late",2);
             opened.Opening(A.Cash,100);
             for(int day=2;day<=56;day++)
@@ -209,6 +225,10 @@ namespace ProbablyAccountant
                 opened.Post(opened.Id("sale"),A.Cash,A.Sales,2,Flow.Operating);
                 opened.Close(day,opened.Cash);
             }
+            files=Files(opened,20,20,1);
+            Check(Rows("09-valuation").Single(x=>x["metric"]=="xFirstCheck")["xResult"]=="21" &&
+                Rows("09-valuation").Single(x=>x["metric"]=="aSales")["date"]=="14" &&
+                Rows("11-forecast").Count==0,"short opening week is excluded from the estimate");
             files=Files(opened,1,28,28);
             const string first="bookFrom 2 · verified";
             var measured=Rows("17-checks").Single();

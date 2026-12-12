@@ -51,7 +51,8 @@ namespace ProbablyAccountant
             bool live=Live(v.Page);
             bool shop=v.Page=="premises";
             int cut=live?v.To:to;
-            bool empty=cut<v.From;
+            bool empty=cut<v.From || (!live && cut<Book.First && Book.First==Book.Day &&
+                Navigation.OpeningPeriod(v.From,cut,v.Span,Book.First,Book.Day));
             int anchor=v.Anchor>0?v.Anchor:Math.Max(cut,v.From);
             int unit=v.Span;
             string dates=empty?T(unit==Period.Month?"emptyMonth":unit==Period.Week?"emptyWeek":"noClose"):
@@ -98,7 +99,7 @@ namespace ProbablyAccountant
                     End();
                 }
             }
-            else if(!live && v.Page!="overview" && r!=null && r.Days>0)
+            else if(!live && v.Page!="overview" && v.Page!="valuation" && r!=null && r.Days>0)
             {
                 Row();
                 if(v.Page!="review") AuditLink(r,unit,225);
@@ -120,7 +121,7 @@ namespace ProbablyAccountant
                         Refresh();
                     },227,enabled:!whole || Period.Start(to,Period.Week)>Book.First);
                 }
-                else if(v.Page!="review" && v.Page!="valuation")
+                else if(v.Page!="review")
                 {
                     if((unit==Period.Week || unit==Period.Month) && v.From>unit && r.Expected<unit)
                         Button(T(v.Full?"useLikeDays":"useFullPeriod"),()=>{Remember();v.Full=!v.Full;Render();},196);
@@ -134,6 +135,9 @@ namespace ProbablyAccountant
                 }
                 End();
             }
+            // The value is a point at the cutoff. Earlier selected dates
+            // can be outside the model's sample, including a real gap.
+            if(v.Page=="valuation") {Rule(940,1);return;}
             if(v.From<Book.First && cut>=Book.First) Compact(T("startsLate",Book.First),920);
             if(r==null?Book.HasCloseGap(v.From,to):r.Gap && r.Expected>0)
                 Text(T("partialWarning"),920,true);

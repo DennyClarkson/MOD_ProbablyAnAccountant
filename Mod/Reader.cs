@@ -210,7 +210,7 @@ namespace ProbablyAccountant
             Vector2? pos=ui?.Handle?.root ? ((RectTransform)ui.Handle.root.transform).anchoredPosition : (Vector2?)null;
             int to=Math.Min(v.To,Book.Day-1);
             bool needsReport=(Dated(v.Page) || v.Page=="notes" && v.Sheet==1) && v.Page!="journal" &&
-                v.Page!="premises" && !(Live(v.Page) && v.To==Book.Day);
+                v.Page!="premises" && v.Page!="valuation" && !(Live(v.Page) && v.To==Book.Day);
             bool compare=v.Page!="tDaily" && v.Page!="notes" && v.Page!="review" && v.Page!="valuation" && v.Page!="charts";
             reports=needsReport?new ReportWindow(Book,v.From,to,v.Span,v.Full,compare,reports):default;
             bool daily=v.Page=="tDaily" || v.Page=="journal" || v.Page=="voucher" || v.Page=="memoGroup" || v.Page=="lots" || v.Page=="lotCard" || v.Page=="premises";
@@ -255,9 +255,9 @@ namespace ProbablyAccountant
                 case "statements": Statements(); break;
                 case "ratios": RatioPage(); break;
                 case "evidence": Evidence(); break;
-                case "valuation": AnalysisPages.Valuation(ui,Book,r,(start,end)=>ReviewSpan(start,end,end-start+1)); break;
+                case "valuation": ValuationPage(to); break;
                 case "charts": Charts.Show(ui,Book,v.From,to,reports.Shift,d=>Jump(d,1,"tDaily"),
-                    v.Chart,v.Weekly,v.Compare,(i,w,c)=>{v.Chart=i;v.Weekly=w;v.Compare=c;},v.ChartDay,d=>v.ChartDay=d); break;
+                    v.Chart,v.Weekly,v.Compare,(i,w,c)=>{v.Chart=i;v.Weekly=w;v.Compare=c;},v.ChartDay,d=>v.ChartDay=d,()=>Section("valuation")); break;
                 case "notes": Settings(); break;
             }
             End();

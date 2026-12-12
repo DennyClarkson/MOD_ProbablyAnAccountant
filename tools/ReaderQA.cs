@@ -190,6 +190,13 @@ namespace ProbablyAccountant
                     special.Add(f,opening);
                     pages.Add((lang,f));
                 }
+                Start(firstSession,"valuation",7);
+                foreach(int cutoff in new[]{7,14,20,21,28})
+                {
+                    var sample=new View{Page="valuation",From=1,To=cutoff,Span=28};
+                    special.Add(sample,monday);
+                    pages.Add((lang,sample));
+                }
                 Start(firstSession,"overview",7);
                 Start(firstSession,"overview",28,true);
                 Start(monday,"overview",7);
@@ -289,6 +296,10 @@ namespace ProbablyAccountant
                 foreach(int day in new[]{2,21,28,56,57,60,61})
                     Add("voucher",1,61,x=>x.Selected=test.LastClose(day).Next-1);
                 Add("valuation",57,57,x=>x.Span=7);
+                foreach(int day in new[]{2,14,17,56,59,61}) Add("valuation",day,day);
+                for(int n=0;n<3;n++) Add("valuation",29,56,x=>{x.Sheet=1;x.Selected=n;});
+                Add("charts",50,56,x=>x.Chart=Charts.ProjectionChart);
+                Add("charts",57,57,x=>x.Chart=Charts.ProjectionChart);
                 Add("charts",1,57,x=>x.ChartDay=22);
                 Add("charts",1,57,x=>x.ChartDay=57);
                 Add("charts",2,23,x=>x.Weekly=true);
@@ -710,6 +721,87 @@ namespace ProbablyAccountant
                 }
             }
 
+            void CheckQuote(string at)
+            {
+                int cut=Math.Min(v.To,Book.Day-1);
+                var seal=Book.IsClosed(cut)?Book.LastClose(cut).Seal:null;
+                var d=Dcf.AtClose(Book,seal);
+                bool priced=d?.Equity.HasValue==true;
+                var texts=scroll.content.GetComponentsInChildren<TextMeshProUGUI>(false).Select(t=>t.text).ToArray();
+                if(priced && v.Sheet==1)
+                {
+                    var path=d.Cases[v.Selected].Forecast.Select(AnalysisFormat.Number);
+                    if(!texts.Contains(T("quotePath",string.Join(" · ",path)))) Emit(at+" wrong scenario");
+                    return;
+                }
+                if(!priced)
+                {
+                    string why=Dcf.Status(Book.First,cut,seal,d);
+                    if(!texts.Contains(T(why))) Emit(at+" missing reason "+why);
+                    if(why=="dcfHistory")
+                    {
+                        int first=Dcf.EarliestClose(Book.First);
+                        if(!texts.Contains(T("quoteFirst",Book.First,first,first-Math.Max(cut,Book.First-1)))) Emit(at+" readiness");
+                    }
+                    if(why=="dcfMissingClose" || d?.BlockFrom>0)
+                    {
+                        int start=d?.BlockFrom>0?d.BlockFrom:cut;
+                        int end=d?.BlockTo>0?d.BlockTo:cut;
+                        Tap(Find(T("quoteInspect",Range(start,end))),()=>v.Page=="review" && v.From==start && v.To==end);
+                    }
+                }
+                Button Find(string key)=>scroll.content.GetComponentsInChildren<Button>(false)
+                    .FirstOrDefault(b=>b.GetComponentInChildren<TextMeshProUGUI>(false)?.text==key);
+                Button[] RowsHere()=>scroll.content.GetComponentsInChildren<Button>(false).Where(b=>b.name=="CSA.Record").ToArray();
+                void Tap(Button action,Func<bool> success)
+                {
+                    if(action==null) { Emit(at+" missing button "+cut);return; }
+                    int depth=Back.Count;
+                    action.onClick.Invoke();
+                    if(depth+1!=Back.Count) {Emit(at+" inactive quote link");return;}
+                    if(!success()) Emit(at+" incorrect quote destination "+v.Page+"/"+v.From+"-"+v.To);
+                    v=Back.Pop(); Render(); Canvas.ForceUpdateCanvases();
+                }
+                var sample=d?.ActualWeeks(Book).ToArray()??Array.Empty<Report>();
+                int offset=priced?3:0;
+                var rows=RowsHere();
+                if(rows.Length!=offset+sample.Length) { Emit(at+" unexpected sample size "+cut);return; }
+                for(int i=0;i<sample.Length;i++)
+                {
+                    var p=sample[i];
+                    var cells=rows[offset+i].GetComponentsInChildren<TextMeshProUGUI>(false);
+                    if(cells.Length!=5 || cells[0].text!=Range(p.From,p.To)+"   ›" ||
+                        cells[1].text!=(p.Complete?AnalysisFormat.Reading(p.Revenue):"—") ||
+                        cells[2].text!=(p.Complete?AnalysisFormat.Reading(p.Free):"—")) Emit(at+" stale observation "+p.From);
+                }
+                if(priced)
+                {
+                    for(int i=0;i<3;i++)
+                        if(rows[i].GetComponentsInChildren<TextMeshProUGUI>(false).Last().text!=AnalysisFormat.Reading(d.Cases[i].Equity))
+                            Emit(at+" wrong saved value "+cut);
+                }
+                if(cut==56 && priced)
+                {
+                    for(int i=0;i<3;i++)
+                        Tap(RowsHere()[i],()=>v.Page=="valuation" && v.Sheet==1 && v.Selected==i && v.To==cut);
+                    Tap(Find(T("quoteForecast")),()=>v.Page=="charts" && v.Chart==Charts.ProjectionChart && v.To==cut);
+                    Tap(Find(T("chartHistory")),()=>v.Page=="charts" && v.From==29 && v.To==cut && v.Chart==Charts.ValueHistory);
+                }
+                if(d?.Weeks>0 && (cut==56 || cut==21))
+                {
+                    var w=sample[0];
+                    Button First()=>RowsHere()[offset];
+                    Button Cell(int part)=>First().GetComponentsInChildren<Button>(false)
+                        .Where(b=>b.name=="CSA.Link").OrderBy(b=>b.transform.position.x).ElementAt(part);
+                    bool Week()=>v.From==w.From && v.To==w.To && v.Span==7;
+                    Tap(First(),()=>Week() && v.Page=="overview");
+                    Tap(Cell(0),()=>Week() && v.Page=="journal" && v.Metric=="aSales" && v.SealedOnly);
+                    Tap(Cell(1),()=>Week() && v.Page=="statements" && v.Sheet==3);
+                    Tap(Cell(2),()=>Week() && v.Page=="review");
+                    if(!priced) Tap(Find(T("quoteWeeks")),()=>v.From==d.From && v.To==d.To && v.Weekly && v.Chart==Charts.FreeHistory);
+                }
+            }
+
             void CheckSlip(string at)
             {
                 int day=Book.Journal[v.Selected].Day;
@@ -1068,7 +1160,7 @@ namespace ProbablyAccountant
                         if(v.Page=="statements" && v.From==8 && !copy.Contains(T("compareOpening")))
                             Emit(at+" compared partial opening week");
                     }
-                    else if(fixture!=test && fixture!=grace && fixture!=settled && fixture!=loss && fixture!=crate && v.Page!="premises")
+                    else if(fixture!=test && fixture!=grace && fixture!=settled && fixture!=loss && fixture!=crate && v.Page!="premises" && v.Page!="valuation")
                     {
                         var copy=page.GetComponentsInChildren<TextMeshProUGUI>(false).Select(label=>label.text).ToArray();
                         if(v.Page=="ratios")
@@ -1171,6 +1263,7 @@ namespace ProbablyAccountant
                             }
                             if(v.Page=="statements" || v.Page=="trial") CheckReportRows(scroll.content,at);
                             if(v.Page=="history") CheckArchive(at);
+                            if(v.Page=="valuation") CheckQuote(at);
                             if(v.Page=="voucher" && v.Selected>=0 && Book.Journal[v.Selected].Kind==Kind.Seal) CheckSlip(at);
                             if(v.Page=="notes") CheckSettings(at);
                             if(v.Page=="ratios") CheckRatios(scroll.content,at);
