@@ -90,6 +90,41 @@ namespace ProbablyAccountant
             }
         }
 
+        // A live quote compares cash on hand with this week's bill. The
+        // comparison is informational only and does not post a payment.
+        static void RentReminder()
+        {
+            if(v.To!=Book.Day || Main.Blocked) return;
+#if READER_QA
+            if(fixture!=null)
+            {
+                if(v.Page=="preview" || v.Span==1) RentStrip(2,111234.56m,1234.56m);
+                return;
+            }
+#endif
+            if(!ReferenceEquals(Book,Main.Current) || !PlayerStore.HasInstance) return;
+            var store=PlayerStore.Instance;
+            if(store==null || !store.IsPayingRent()) return;
+            int days=store.GetRentDayCounter();
+            decimal quote=store.GetRentValue();
+            if(quote<=0 || (days!=0 && Book.Cash>=quote)) return;
+            foreach(var item in Book.Entries(Book.Day,Book.Day))
+                if(item.Kind==Kind.RentPayment || item.Kind==Kind.Grace) return;
+            RentStrip(days,quote,Book.Cash);
+        }
+
+        static void RentStrip(int days,decimal quote,decimal cash)
+        {
+            string date=days==0?T("rentToday"):T("day",Book.Day+days);
+            string text=T(cash<quote?"upcomingShort":"upcomingDue",date,N(quote),N(Math.Abs(quote-cash)));
+            Row();
+            var line=OpenRow(TWidth,39,()=>OpenShop(Book.Day),T("rentReminderHint"),true);
+            line.Cell("  "+text,TWidth-196,ink:cash<quote?Paper.Rust:Paper.Ink,gap:0,bold:true);
+            line.Cell(T("viewLease")+"  ›",196,true,Paper.Sea,gap:0,bold:true);
+            line.Show();
+            End();
+        }
+
         // Today's contract is quoted only on the live page. The amounts in
         // the receipt and its timeline are always computed from journal lines.
         static void LiveQuote(ShopTrace s)
@@ -118,7 +153,7 @@ namespace ProbablyAccountant
                 ui.Last.text.name="CSA.Warning";
             }
             else Text(T("rentNext",date,N(quote),N(Book.Cash),SignedAmount(remaining)),890,true);
-            ui.WithTooltip(T("rentStatus",store.rentValue,store.temporaryRent,days));
+            Hint(T("rentStatus",store.rentValue,store.temporaryRent,days));
         }
 
         static void Premises()
@@ -138,7 +173,7 @@ namespace ProbablyAccountant
             foreach(var a in owns?new[]{A.RentDue,A.Rent,A.Shop,A.Debt,A.Interest}:new[]{A.RentDue,A.Rent,A.Cash})
             {
                 Button(T("a"+a),()=>ShopT(a),owns?173:292);
-                ui.WithTooltip(T("tView"));
+                Hint(T("tView"));
             }
             End();
             if(s.Rows.Count==0)
@@ -169,7 +204,7 @@ namespace ProbablyAccountant
                 Link(T("day",e.Day)+"  "+VoucherId(x.Index),Show,188);
                 string name=Summary(e);
                 Link(name,Show,233);
-                ui.WithTooltip(name+"  "+Status(e));
+                Hint(name+"  "+Status(e));
                 Figure(x.Expense==0?"—":N(x.Expense),143);
                 decimal settled=x.Paid+x.Outlay+x.Principal+x.Interest;
                 Figure(settled==0?"—":N(settled),147);

@@ -148,8 +148,35 @@ namespace ProbablyAccountant
             yield return Table(Name("19-policy","notes","xWorking"),
                 "date voucher csvKind csvStatus policynow rate csvModel csvValue csvEstimate csvMissing",Policy);
             yield return Table(Name("20-notes","apScope","xSnapshot"),"date reports notes",Notes);
+            yield return Table(Name("21-overview","overview","xWorking"),
+                "xFrom xTo csvStatus quality csvEstimate xRecorded overview metric amount",Overview);
             yield return Table("00-index.csv","xFile reports apScope xFrom xTo xClosed quality xPriorStart xPriorEnd xComparison",
                 row=>index.ForEach(values=>row(values)));
+        }
+
+        void Overview(Row row)
+        {
+            var s=new ShopSummary(book,from,to,current);
+            var a=s.Activity;
+            string status=T(s.Open?"today":s.Gap?"coverageGap":"csvClosed");
+            string quality=s.Gap && s.Provisional?T("coverageGap")+" · "+T("provisional"):
+                T(s.Gap?"coverageGap":s.Provisional?"provisional":s.Open?"open":s.Estimated?"estShort":"verified");
+            void Value(string group,string label,decimal? amount)=>
+                row(from,to,status,quality,Flag(s.Estimated),s.Days,T(group),T(label),s.Days==0?null:amount);
+            Value("overview","shopReceived",s.Moves.Received);
+            Value("overview","shopPaid",s.Moves.Paid);
+            Value("overview","xUnknownIn",s.Moves.Unknown.Received);
+            Value("overview","xUnknownOut",s.Moves.Unknown.Paid);
+            Value("overview","cashEnd",s.Cash);
+            Value("howProfit","shopSales",s.Revenue);
+            Value("howProfit","shopSoldCost",-a[A.Cost]);
+            Value("howProfit","shopGross",s.Gross);
+            foreach(var account in new[]{A.Expense,A.Rent,A.Interest,A.Loss,A.Depreciation,A.Other})
+                if(a[account]!=0) Value("howProfit","a"+account,-a[account]);
+            Value("howProfit","net",s.Profit);
+            foreach(var effect in s.Differences())
+                if(effect.Effect!=0) Value("howCash",effect.Key+(effect.Effect>0?"Up":"Down"),effect.Effect);
+            Value("howCash","knownChange",s.CashChange);
         }
 
         void General(Row row)

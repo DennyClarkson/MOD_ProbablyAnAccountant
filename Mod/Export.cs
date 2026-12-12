@@ -12,9 +12,10 @@ namespace ProbablyAccountant
         static void OpenExport()
         {
             int from=v.From, to=v.To, span=v.Span;
-            if((v.Page=="voucher" || v.Page=="memoGroup") && v.Selected>=0 && v.Selected<Book.Journal.Count)
+            int day=EntryDay(v);
+            if(day!=0)
             {
-                from=to=Book.Journal[v.Selected].Day;
+                from=to=day;
                 span=1;
             }
             else if(v.Page=="lots" || v.Page=="lotCard" || v.Page=="history" || v.Page=="notes")

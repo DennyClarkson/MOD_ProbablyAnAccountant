@@ -41,12 +41,12 @@ namespace ProbablyAccountant
                 void Number(decimal value, Action trace)
                 {
                     if(report.Days==0) Figure("—",169);
-                    else { Amount(value,trace,169); ui.WithTooltip(T("trace")); }
+                    else { Amount(value,trace,169); Hint(T("trace")); }
                 }
                 Row(); Shade(month);
                 Button(T(month?"monthly":"weekly",Period.Number(p.From,p.Span)),
                     ()=>Jump(p.From,p.Span,"statements"),166,height:36,enabled:report.Days>0);
-                ui.WithTooltip(T("reviewBooks"));
+                Hint(T("reviewBooks"));
                 Number(report.Revenue,()=>Focus(new[]{A.Sales},report,"aSales",s=>s.Revenue,p.Span));
                 Number(report.Gross,()=>Focus(new[]{A.Sales,A.Cost},report,"gross",s=>s.Gross,p.Span));
                 Number(report.Profit,()=>Focus(ProbablyAccountant.Book.Income,report,"net",s=>s.Profit,p.Span));

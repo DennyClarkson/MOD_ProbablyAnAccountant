@@ -95,7 +95,7 @@ namespace ProbablyAccountant
                 Link(Summary(source),Open,226);
                 var names=ItemNames.Details(source.Item,Book,n);
                 Compact(ItemNames.Brief(names,37),312);
-                ui.WithTooltip(names.Replace("<","(").Replace(">",")"));
+                Hint(names.Replace("<","(").Replace(">",")"));
                 Compact(source.Missing?T("missingShort"):source.Estimated?T("estShort"):
                     source.Kind==Kind.Gift || ZeroExit(source)?T("freeShort"):"",112,source.Missing);
                 End();

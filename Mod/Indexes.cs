@@ -45,6 +45,7 @@ namespace ProbablyAccountant
         static void ClearFilters()
         {
             v.Filter=""; v.Account=v.Type=v.Quality=v.Offset=v.Until=0; v.CashFlow=null;v.Exact=false;
+            v.Focus=null;v.Metric=null;v.Adjustment=false;v.Activity=ActivityFilter.All;v.Filters=false;
             Refresh();
         }
 
@@ -56,6 +57,10 @@ namespace ProbablyAccountant
             text.enableWordWrapping=false;
         }
 
+        static bool ComponentDetail=>v.Focus!=null && v.Activity==ActivityFilter.Activity;
+        static decimal DetailAmount(Entry e)=>ComponentDetail?ShopSummary.Contribution(e,v.Focus):
+            CashMovements.Amount(e,v.Activity,v.CashFlow);
+
         static void Journal()
         {
             if(v.Until>0) Text(T("sourceLimit",VoucherId(v.Until-1)),896,true);
@@ -65,71 +70,93 @@ namespace ProbablyAccountant
                 bool available=Book.Lots.ContainsKey(key);
                 Row();
                 Text(T("exactLot",ItemNames.Lot(key)),available?627:896,true);
-                ui.WithTooltip(key.Replace("<","(").Replace(">",")"));
+                Hint(key.Replace("<","(").Replace(">",")"));
                 if(available) Button(T("openLotCard"),()=>OpenLot(key),260);
                 End();
             }
-            int day=v.From;
             string query=v.Filter;
             void ApplyQuery()
             {
                 v.Exact=v.Exact && v.Filter==query;
                 v.Filter=query;
             }
-            void Filter()
-            {
-                if(day<1 || day>Book.Day){notice=T("invalidDay",Book.Day);Render();return;}
-                if(day!=v.From)
-                {
-                    v.From=v.To=day;v.Span=1;v.Until=v.Matched=0;v.SealedOnly=false;
-                }
-                ApplyQuery();v.Offset=0;Refresh();
-            }
-            Row();
-            Compact(T("date"),46);
-            Action<string> date=s=>day=int.TryParse(s,out int d)?d:-1;
-            ui.AddInput(T("date"),day.ToString(),date,onTyping:date);
-            ui.Last.SetPreferredSize(73,34).SetFixedWidth(73);
-            OnReturn(Filter);
-            Search(query,284,s=>query=s,Filter);
-            Button(T("query"),Filter,90);
-            Button(T("everyDate"),()=>{
-                ApplyQuery();v.Until=v.Matched=0;v.SealedOnly=false;
-                v.From=Book.First;v.To=Book.Day;v.Span=Book.Day-Book.First+1;
-                v.Offset=0;Refresh();
-            },122);
-            Button(T("clearFilter"),ClearFilters,122);
-            Button(T("tView"),()=>{
-                var state=v;
-                Navigate("tDaily",x=>{x.From=state.From;x.To=state.To;x.Span=state.Span;
-                    x.SingleAccount=state.Account>0;
-                    x.Account=state.Account>0?state.Account-1:Array.IndexOf(Accounts,A.Cash);});
-            },139);
-            End();
-
-            Row();
-            Choice(new[]{T("anyAccount")}.Concat(Accounts.Select(a=>T("a"+a))).ToArray(),v.Account,239,
-                i=>{v.Account=i;ApplyQuery();});
-            Choice(new[]{T("anyKind")}.Concat(Kinds.Select(k=>T("k"+k))).ToArray(),v.Type,221,
-                i=>{v.Type=i;ApplyQuery();});
-            Choice(new[]{T("anyQuality"),T("missingShort"),T("estShort"),T("corrections"),T("tMemoFilter")},v.Quality,172,
-                i=>{v.Quality=i;ApplyQuery();});
-            var flows=new[]{Flow.Operating,Flow.Investing,Flow.Financing,Flow.Unclassified,Flow.None};
-            Choice(new[]{T("anyFlow")}.Concat(flows.Select(f=>T("f"+f))).ToArray(),
-                v.CashFlow.HasValue?Array.IndexOf(flows,v.CashFlow.Value)+1:0,244,
-                i=>{v.CashFlow=i==0?(Flow?)null:flows[i-1];ApplyQuery();});
-            End();
-
+            void Filter() { ApplyQuery();v.Offset=0;Refresh(); }
+            bool filtered=v.Exact || v.Filter!="" || v.CashFlow.HasValue || v.Account!=0 || v.Type!=0 ||
+                v.Quality!=0 || v.Activity!=ActivityFilter.All || v.Focus!=null;
             int lo=Book.FirstIndex(v.From),hi=v.Until>0?v.Until:
                 v.To==int.MaxValue?Book.Journal.Count:Book.FirstIndex(v.To+1);
-            // The unfiltered journal is contiguous. Do not allocate an array
-            // for every voucher just to display the newest ten.
+            // The unfiltered journal is contiguous. Avoid enumerating it
+            // just to display the newest ten vouchers.
             List<int> matches=null;
-            if(v.Exact || v.Filter!="" || v.CashFlow.HasValue || v.Account!=0 || v.Type!=0 || v.Quality!=0)
+            decimal total=0;
+            bool sum=ComponentDetail || v.Activity==ActivityFilter.Received || v.Activity==ActivityFilter.Paid ||
+                v.CashFlow.HasValue && v.CashFlow.Value!=Flow.None;
+            if(filtered)
             {
+                matches=new List<int>();
                 var candidates=v.Exact?Book.MentionIndices(v.Filter,lo,hi):Enumerable.Range(lo,Math.Max(0,hi-lo));
-                matches=candidates.Where(i=>Match(Book.Journal[i],i)).ToList();
+                foreach(int i in candidates)
+                {
+                    var entry=Book.Journal[i];
+                    if(!Match(entry,i)) continue;
+                    matches.Add(i);
+                    if(sum) total+=DetailAmount(entry);
+                }
             }
+            bool show=v.Filters;
+            Row();
+            Search(query,310,s=>query=s,Filter);
+            Button(T("query"),Filter,91);
+            Button(T("everyDate"),()=>{
+                ApplyQuery();v.Until=v.Matched=v.Anchor=0;v.SealedOnly=false;
+                v.From=Book.First;v.To=Book.Day;v.Span=Book.Day-Book.First+1;
+                v.Offset=0;Refresh();
+            },125);
+            Button(T(show?"hideFilters":"showFilters"),()=>{ApplyQuery();v.Filters=!show;Refresh();},122,show);
+            Button(T("clearFilter"),ClearFilters,112,enabled:filtered || v.Until>0 || show);
+            Button(T("tView"),()=>Section("tDaily"),111);
+            End();
+            if(filtered || v.Until>0)
+            {
+                var names=new List<string>();
+                if(v.Activity==ActivityFilter.Received || v.Activity==ActivityFilter.Paid)
+                    names.Add(T(v.Activity==ActivityFilter.Received?"shopReceived":"shopPaid"));
+                if(v.Activity==ActivityFilter.Activity && !ComponentDetail) names.Add(T("activityOnly"));
+                if(v.Focus!=null) names.Add(T(v.Metric));
+                if(v.Account>0) names.Add(T("a"+Accounts[v.Account-1]));
+                if(v.Type>0) names.Add(T("k"+Kinds[v.Type-1]));
+                if(v.Quality>0) names.Add(T(new[]{"anyQuality","missingShort","estShort","corrections","tMemoFilter"}[v.Quality]));
+                if(v.CashFlow.HasValue) names.Add(T("f"+v.CashFlow.Value));
+                if(names.Count!=0)
+                {
+                    var label=string.Join("  ·  ",names);
+                    if(sum)
+                    {
+                        Row(); Shade(true);
+                        Compact("  "+T("filtersUsed",label),578,true);
+                        RightLabel(T(v.Adjustment?"effectSum":ComponentDetail?"profitSum":"cashSum",Signed(total)),314,true);
+                        End();
+                    }
+                    else Compact(T("filtersUsed",label),896,true);
+                }
+            }
+            if(v.Adjustment) Compact(T("effectGuide"),895);
+            if(show)
+            {
+                Row();
+                Choice(new[]{T("anyAccount")}.Concat(Accounts.Select(a=>T("a"+a))).ToArray(),v.Account,239,
+                    i=>{v.Account=i;ApplyQuery();});
+                Choice(new[]{T("anyKind")}.Concat(Kinds.Select(k=>T("k"+k))).ToArray(),v.Type,221,
+                    i=>{v.Type=i;ApplyQuery();});
+                Choice(new[]{T("anyQuality"),T("missingShort"),T("estShort"),T("corrections"),T("tMemoFilter")},v.Quality,172,
+                    i=>{v.Quality=i;ApplyQuery();});
+                var flows=new[]{Flow.Operating,Flow.Investing,Flow.Financing,Flow.Unclassified,Flow.None};
+                Choice(new[]{T("anyFlow")}.Concat(flows.Select(f=>T("f"+f))).ToArray(),
+                    v.CashFlow.HasValue?Array.IndexOf(flows,v.CashFlow.Value)+1:0,244,
+                    i=>{v.CashFlow=i==0?(Flow?)null:flows[i-1];ApplyQuery();});
+                End();
+            }
+
             var folded=new JournalRows(Book.Journal,lo,hi,matches,!v.Exact);
             var rows=v.Individual?new JournalRows(Book.Journal,lo,hi,matches,false):folded;
             JournalTable(rows,PageIndices(rows.Rows,memos:folded));
@@ -184,13 +211,13 @@ namespace ProbablyAccountant
             if(v.Exact)
             {
                 Compact(T("traceCostHelp"),896);
-                ui.WithTooltip(T("traceBlank"));
+                Hint(T("traceBlank"));
             }
             Row();
             Compact(T("voucher"),104,true);Compact(T("date"),77,true);
             Compact(T("entrySummary"),summary,true);Compact(T("lot"),detail,true);
             if(v.Exact) RightLabel(T("traceUnit"),96,true);
-            RightLabel(T(v.Exact?"traceCash":"cashActivity"),money,true);Compact("  "+T("quality"),quality,true);
+            RightLabel(T(v.Adjustment?"effectAmount":ComponentDetail?"profitImpact":v.Exact?"traceCash":"cashActivity"),money,true);Compact("  "+T("quality"),quality,true);
             End();
             Rule(v.Exact?TraceWidth:JournalWidth,1);
             int stripe=0;
@@ -204,7 +231,7 @@ namespace ProbablyAccountant
                 string details=ItemNames.Details(e.Item,Book,i,v.Exact?v.Filter:null,out string units);
                 string shown=v.Exact?ItemNames.At(Book,v.Filter,i):details;
                 string context=v.Exact && details!=shown+units?shown+units+"\n":"";
-                string tooltip=(label+"\n"+context+(details==""?"":details+"\n")+e.Id).Replace("<","(").Replace(">",")");
+                string tooltip=(id+"  "+label+"\n"+context+details).Trim().Replace("<","(").Replace(">",")");
                 void Open()=>Navigate("voucher",x=>x.Selected=i);
                 decimal? cost=v.Exact?Book.TraceCost(i,v.Filter):null;
                 if(v.Exact) tooltip+="\n"+T(cost.HasValue?"traceCostHelp":"traceBlank");
@@ -215,8 +242,8 @@ namespace ProbablyAccountant
                 line.Cell(string.IsNullOrEmpty(shown)?"—":v.Exact?ItemNames.IndexLabel(shown,units,24):ItemNames.Brief(shown),
                     detail,wrap:true);
                 if(v.Exact) line.Cell(cost.HasValue?N(cost.Value):"—",96,true);
-                decimal cash=e.Lines.Where(l=>!v.CashFlow.HasValue || l.Flow==v.CashFlow.Value).Sum(l=>l.Delta(A.Cash));
-                line.Cell(cash!=0 || e.Kind==Kind.Sell || e.Kind==Kind.Buy?N(cash):"—",money,true);
+                decimal amount=DetailAmount(e);
+                line.Cell(ComponentDetail?Signed(amount):amount!=0 || e.Kind==Kind.Sell || e.Kind==Kind.Buy?N(amount):"—",money,true);
                 string state=e.Missing?T(e.Estimated?"estBoth":"missingShort"):e.Estimated?T("estShort"):
                     e.Kind==Kind.Gift || ZeroExit(e)?T("freeShort"):e.Kind==Kind.Seal?T("closedShort"):"";
                 line.Cell(state,quality,ink:e.Missing?Paper.Rust:Paper.Ink);
@@ -240,7 +267,7 @@ namespace ProbablyAccountant
                 string cost=points.Missing && points.Net==0?"—":N(points.Net);
                 if(points.Missing || points.HasEstimatedCost) cost+=" · "+T(points.Missing?"missingShort":"estShort");
                 Link(T("stampUnits",N(Book.CommissaryBalance),cost),()=>Find(ProbablyAccountant.Book.CommissaryKey),896);
-                ui.WithTooltip(T("stampValue"));
+                Hint(T("stampValue"));
             }
             // A bookmark can outlive a spent credit balance.
             if(v.Account>accounts.Count) v.Account=0;
@@ -284,7 +311,7 @@ namespace ProbablyAccountant
                 Figure(unknown?"—":N(lot.Cost),111);Figure(unknown?"—":N(lot.Reserve),111);
                 if(unknown) Button("—",()=>OpenLot(p.Key),111);
                 else Amount(lot.Net,()=>OpenLot(p.Key),111);
-                ui.WithTooltip(T("openLotCard"));
+                Hint(T("openLotCard"));
                 Compact("  "+(lot.Missing?T("missingShort"):lot.HasEstimatedCost?T("estShort"):
                     lot.Cost==0?T("freeShort"):""),112,lot.Missing);
                 End();

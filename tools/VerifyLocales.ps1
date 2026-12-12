@@ -120,7 +120,10 @@ foreach ($file in $files) {
                     }
                 } elseif ($file.Name -eq 'AnalysisPages.cs' -and $method -eq 'Text') {
                     foreach ($key in Find-LocaleLiteral $argsList[1].Expression) { Test-LocaleReference $key $source ($argsList.Count - 2) }
-                } elseif (($file.Name -eq 'Statements.cs' -and $method -in 'Value','Heading') -or
+                } elseif ($file.Name -eq 'Overview.cs' -and $method -eq 'Slot') {
+                    foreach ($key in Find-LocaleLiteral $argsList[2].Expression) { Test-LocaleReference $key $source 0 }
+                } elseif (($file.Name -eq 'Overview.cs' -and $method -eq 'Component') -or
+                          ($file.Name -eq 'Statements.cs' -and $method -in 'Value','Heading') -or
                           ($file.Name -eq 'TAccounts.cs' -and $method -eq 'Bal')) {
                     foreach ($key in Find-LocaleLiteral $first) { Test-LocaleReference $key $source 0 }
                 } elseif ($file.Name -eq 'Reports.cs' -and $method -eq 'Metric') {
@@ -135,6 +138,9 @@ foreach ($file in $files) {
                 }
             }
             'LiteralExpressionSyntax' {
+                if ($file.Name -eq 'ShopSummary.cs' -and $node.Token.ValueText -cmatch '^why[A-Z]\w+$') {
+                    foreach ($suffix in '','Up','Down') { Test-LocaleReference ($node.Token.ValueText + $suffix) $file.Name 0 }
+                }
                 $key = $node.Token.ValueText
                 if (($file.Name -eq 'Csv.cs' -and $key -cmatch '^(csv[A-Z]\w+|date|voucher)$') -or
                     ($file.Name -eq 'Charts.cs' -and $key -cmatch '^chart[A-Z]\w+$') -or

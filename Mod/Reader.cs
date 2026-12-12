@@ -22,6 +22,9 @@ namespace ProbablyAccountant
             public string Metric;
             public Func<Report,decimal> ReadMetric;
             public Flow? CashFlow;
+            public ActivityFilter Activity;
+            public int Anchor;
+            public bool Dates,Bookmarks,Filters,Advanced,Explain,Raw,Adjustment;
             public int Quality, Matched, Until;
             public LotOrder LotSort;
             public bool SealedOnly, Exact, Individual, SingleAccount;
@@ -51,7 +54,8 @@ namespace ProbablyAccountant
         static A[] Accounts;
         static Kind[] Kinds;
         static bool legacy;
-        static readonly string[] Menu={"tDaily","journal","lots","trial","statements","history","premises","ratios","valuation","charts","notes"};
+        static readonly string[] Menu={"tDaily","journal","lots","premises","overview","history","charts",
+            "statements","trial","ratios","valuation","notes"};
         static readonly Stack<View> Back=new Stack<View>();
         static View v,mark;
 #if READER_QA
@@ -77,7 +81,7 @@ namespace ProbablyAccountant
             legacy=Book.Journal.Any(e=>e.Kind==Kind.Depreciation);
             Accounts=Enum.GetValues(typeof(A)).Cast<A>().Where(a=>legacy || a!=A.Accum && a!=A.Depreciation).ToArray();
             Kinds=Enum.GetValues(typeof(Kind)).Cast<Kind>().Where(k=>legacy || k!=Kind.Depreciation).ToArray();
-            v=new View{Page=reports?"statements":"tDaily"};
+            v=new View{Page=reports?"overview":"tDaily"};
             Current(reports?Period.Week:1);
 #if READER_QA
             RunInspection();
@@ -85,28 +89,36 @@ namespace ProbablyAccountant
         }
         static void Current(int unit)
         {
-            v.Span=unit; v.From=Period.Start(Book.Day,unit);
-            v.To=unit==1?Book.Day:Book.Day-1;
+            v.Span=unit;
+            (v.From,v.To)=Navigation.PeriodAt(Book.Day,unit,Book.Day,Live(v.Page));
             v.Offset=0; Refresh();
         }
-        static bool Live(string page)=>page=="journal" || page=="tDaily" || page=="premises";
+        static bool Live(string page)=>page=="journal" || page=="tDaily" || page=="premises" || page=="preview";
+        static bool Dated(string page)=>page!="exportBook" && page!="lotCard" && page!="history" && page!="lots" &&
+            page!="voucher" && page!="memoGroup" && page!="notes";
+        static int EntryDay(View view)=>(view.Page=="voucher" || view.Page=="memoGroup") &&
+            view.Selected>=0 && view.Selected<Book.Journal.Count?Book.Journal[view.Selected].Day:0;
         static void Navigate(string page,Action<View> init=null)
         {
             Push();
             var previous=v;
-            v=new View { Page=page,From=v.From,To=v.To,Span=v.Span,Full=v.Full };
+            v=new View { Page=page,From=v.From,To=v.To,Span=v.Span,Full=v.Full,Advanced=v.Advanced };
             if(Live(page) && !Live(previous.Page))
             {
-                int day=(previous.Page=="voucher" || previous.Page=="memoGroup") && previous.Selected>=0 && previous.Selected<Book.Journal.Count?
-                    Book.Journal[previous.Selected].Day:Book.Day;
-                v.From=v.To=day; v.Span=1;
+                if(Dated(previous.Page) && previous.To>=previous.From)
+                    v.SealedOnly=true;
+                else
+                {
+                    int day=EntryDay(previous);
+                    v.From=v.To=day>0?day:Book.Day; v.Span=1;
+                }
             }
             else if(Live(page))
             {
                 v.SealedOnly=previous.SealedOnly;
                 v.Matched=previous.Matched;
             }
-            else if(page!="voucher" && v.To==Book.Day)
+            else if(Dated(page) && v.To==Book.Day)
             {
                 // Keep the selected month or multi-day range when moving from
                 // a live ledger into the reports. Only today is still open.
@@ -118,6 +130,12 @@ namespace ProbablyAccountant
                 v.To=Book.Day-1;
             }
             init?.Invoke(v);
+            if(v.To==Book.Day || page=="premises") v.SealedOnly=false;
+            if(v.From==previous.From && v.To==previous.To && v.Span==previous.Span)
+            {
+                v.Anchor=previous.Anchor;
+                if(v.Matched==0 && Dated(previous.Page)) v.Matched=previous.Matched;
+            }
             Render();
         }
         static void Jump(int day,int length,string page,bool sealedOnly=false)
@@ -135,13 +153,13 @@ namespace ProbablyAccountant
         {
             int first=Sibling(direction);
             if(first<1) return;
-            v.ChartDay=0; v.From=first; v.To=Navigation.End(first,v.Span,LastDay,v.Matched);
+            v.ChartDay=v.Anchor=0; v.From=first; v.To=Navigation.End(first,v.Span,LastDay,v.Matched);
             v.Offset=0; Refresh();
         }
-        static void FlowJournal(Report p,Flow flow,int stride=0)
+        static void FlowJournal(Report p,Flow flow,int stride=0,ActivityFilter filter=ActivityFilter.All)
         {
             Navigate("journal",x=>{
-                x.From=p.From;x.To=p.To;x.CashFlow=flow;
+                x.From=p.From;x.To=p.To;x.CashFlow=flow;x.Activity=filter;
                 if(stride>0) x.Span=stride;
                 x.SealedOnly=true; x.Matched=x.Full?0:p.Expected;
             });
@@ -183,13 +201,13 @@ namespace ProbablyAccountant
             int to=Math.Min(v.To,Book.Day-1);
             int shift=Math.Max(v.Span,Math.Max(1,to-v.From+1));
             int pFrom=v.From-shift,pTo=v.Full?v.From-1:to-shift;
-            bool needsReport=v.Page!="exportBook" && v.Page!="lotCard" && v.Page!="lots" && v.Page!="history" && v.Page!="voucher" && v.Page!="memoGroup" &&
-                !(Live(v.Page) && v.To==Book.Day);
+            bool needsReport=(Dated(v.Page) || v.Page=="notes") && v.Page!="journal" &&
+                v.Page!="premises" && !(Live(v.Page) && v.To==Book.Day);
             r=needsReport?new Report(Book,v.From,to):null;
-            prior=needsReport && v.Page!="notes" && v.Page!="review" && v.Page!="valuation" && v.Page!="charts"
+            prior=needsReport && v.Page!="tDaily" && v.Page!="notes" && v.Page!="review" && v.Page!="valuation" && v.Page!="charts"
                 && pFrom>=1 && pTo>=Book.First && pFrom<=pTo?new Report(Book,pFrom,pTo):null;
             if(prior!=null && prior.Days==0) prior=null;
-            bool daily=v.Page=="tDaily" || v.Page=="journal" || v.Page=="voucher" || v.Page=="memoGroup" || v.Page=="lots" || v.Page=="lotCard";
+            bool daily=v.Page=="tDaily" || v.Page=="journal" || v.Page=="voucher" || v.Page=="memoGroup" || v.Page=="lots" || v.Page=="lotCard" || v.Page=="preview";
             string title="C S A     /     "+T(daily?"daily":"reports")+"     ·     "+T("day",Book.Day);
             // Creating a second window with this ID closes the first. Its old
             // frame survives until the end of the Unity frame and can flash
@@ -215,6 +233,8 @@ namespace ProbablyAccountant
             switch(v.Page)
             {
                 case "tDaily": DailyT(); break;
+                case "overview":
+                case "preview": Overview(); break;
                 case "exportBook": ExportPage(); break;
                 case "journal": Journal(); break;
                 case "memoGroup": MemoGroup(); break;
@@ -234,6 +254,8 @@ namespace ProbablyAccountant
                     v.Chart,v.Weekly,v.Compare,(i,w,c)=>{v.Chart=i;v.Weekly=w;v.Compare=c;},v.ChartDay,d=>v.ChartDay=d); break;
                 case "notes":
                     Row();
+                    Button(T("language")+" · "+(Language=="Auto"?T("auto"):Language),
+                        ()=>{Remember();Main.Switch(false);Render();},218);
                     Button(T("mode")+"  /  "+T(Main.Desktop?"calendar":"desktop"),()=>{Main.Switch(true);Render();},295);
                     Button(T("impair")+" · "+T(Main.Impair?"on":"off"),()=>{Main.ToggleImpairment();Render();},370);
                     End();
@@ -270,7 +292,7 @@ namespace ProbablyAccountant
                 Button(T(v.Individual?"memoFold":"memoExpand"),()=>{
                     v.Individual=!v.Individual; v.Offset=0; Refresh();
                 },142);
-                ui.WithTooltip(T("memoGroupHint"));
+                Hint(T("memoGroupHint"));
             }
             else Compact(T("resultsCount",total),206);
             End();
@@ -503,6 +525,9 @@ namespace ProbablyAccountant
         static bool Has(string text,string term) => text!=null && text.IndexOf(term,StringComparison.OrdinalIgnoreCase)>=0;
         static bool Match(Entry e,int i)
         {
+            if(!CashMovements.Matches(Book,e,v.Activity,v.CashFlow)) return false;
+            if(v.Adjustment && ShopSummary.Contribution(e,v.Focus)==0) return false;
+            if(v.Focus!=null && !v.Adjustment && !e.Lines.Any(l=>v.Focus.Contains(l.Debit) || v.Focus.Contains(l.Credit))) return false;
             if(v.CashFlow.HasValue && !Report.InFlow(Book,e,v.CashFlow.Value,!v.SealedOnly)) return false;
             if(!Reconciliation.Match(e,v.Quality)) return false;
             if(v.Account>0 && !e.Lines.Any(l=>l.Debit==Accounts[v.Account-1] || l.Credit==Accounts[v.Account-1])) return false;
@@ -549,14 +574,8 @@ namespace ProbablyAccountant
                     Button(VoucherId(idx),()=>Navigate("voucher",x=>x.Selected=idx),148);
                 End();
             }
-            Text(T("source")+"   "+e.Id);
-            if(!string.IsNullOrEmpty(e.Item))
-            {
-                var names=ItemNames.Details(e.Item,Book,i);
-                Text(names);
-                var raw=e.Item.Replace("←","<-").Replace("→","->");
-                if(names!=raw) { Text(T("sourceItem")+"   "+raw); ui.Last.text.fontSize=15; }
-            }
+            string names=string.IsNullOrEmpty(e.Item)?null:ItemNames.Details(e.Item,Book,i);
+            if(!string.IsNullOrEmpty(names)) Text(names);
             if(e.Kind==Kind.Start || e.Kind==Kind.Finish || e.Kind==Kind.Base)
             {
                 int split=e.Item.IndexOfAny(new[]{'←','→'});
@@ -566,6 +585,15 @@ namespace ProbablyAccountant
             QuantityLinks(e,i);
             if(e.Kind==Kind.Policy || e.Kind==Kind.Seal) Text(T("policynow")+"   "+T(e.Impairment?"on":"off"));
             TransferNote(i);
+            var flow=Flow.None;
+            bool different=false;
+            foreach(var l in e.Lines)
+            {
+                if(l.Flow==Flow.None) continue;
+                if(flow!=Flow.None && l.Flow!=flow) {different=true; break;}
+                flow=l.Flow;
+            }
+            if(flow!=Flow.None && !different) Compact(T("f"+flow),890,true);
             if(e.Lines.Count!=0)
             {
                 Row(); Text(T("debit"),238,true); Text(T("credit"),238,true); RightLabel(T("amount"),130,true); Text("  "+T("lot"),262,true); End();
@@ -578,7 +606,7 @@ namespace ProbablyAccountant
                 Figure(N(l.Amount),130);
                 if(!string.IsNullOrEmpty(l.Item)) LotLink(l.Item,262,i);
                 End();
-                if(l.Flow!=Flow.None) Text(T("f"+l.Flow));
+                if(different && l.Flow!=Flow.None) Text(T("f"+l.Flow));
             }
             if(e.Lines.Count!=0)
             {
@@ -597,14 +625,24 @@ namespace ProbablyAccountant
             }
             ShopVoucher(i);
             RelatedVouchers(i);
+            Button(T(v.Raw?"hideSource":"showSource"),()=>{Remember();v.Raw=!v.Raw;Render();},248,v.Raw);
+            if(!v.Raw) return;
+            Text(T("source")+"   "+e.Id);
+            if(!string.IsNullOrEmpty(e.Item))
+            {
+                var raw=e.Item.Replace("←","<-").Replace("→","->");
+                if(names!=raw) {Text(T("sourceItem")+"   "+raw);ui.Last.text.fontSize=15;}
+            }
         }
-        static void TraceDay(int day,A a) => Navigate("journal",x=>{x.From=x.To=day;x.Span=1;x.Account=Array.IndexOf(Accounts,a)+1;});
+        static void TraceDay(int day,A a) => Navigate("tDaily",x=>{
+            x.From=x.To=day;x.Span=1;x.Account=Array.IndexOf(Accounts,a);x.SingleAccount=x.Account>=0;
+        });
         static void Find(string term) => Navigate("journal",x=>{x.From=Book.First;x.To=Book.Day;x.Span=x.To-x.From+1;x.Filter=term;x.Exact=true;});
         static void LotLink(string key,float width,int index=-1)
         {
             string label=ItemNames.At(Book,key,index);
             Link(ItemNames.IndexLabel(label,"",width>260?36:28),()=>Find(key),width);
-            ui.WithTooltip((label==key?key:label+"\n"+key).Replace("<","(").Replace(">",")"));
+            Hint((label==key?key:label+"\n"+key).Replace("<","(").Replace(">",")"));
         }
     }
 }

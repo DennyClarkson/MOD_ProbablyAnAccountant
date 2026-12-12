@@ -9,6 +9,18 @@ namespace ProbablyAccountant
     // cut-off even when browsing a partial week from a closed statement.
     internal static class Navigation
     {
+        // Keep an explicitly chosen day when changing scale. A closed weekly
+        // view on Monday is intentionally empty, while the day button can
+        // always step back to yesterday if a prior close exists.
+        internal static (int From,int To) PeriodAt(int day,int span,int today,bool live,int firstDay=1)
+        {
+            if(day<1 || day>today || span!=1 && span!=Period.Week && span!=Period.Month)
+                throw new ArgumentOutOfRangeException();
+            if(span==1 && !live && day==today && today>firstDay) day--;
+            int first=Period.Start(day,span);
+            return (first,End(first,span,live?today:today-1,0));
+        }
+
         // A calendar-aligned range can straddle the installation date or a
         // disabled period. Keep both drilldowns, but never subtract partial sums.
         internal static Comparison Compare(Report current, Report prior)

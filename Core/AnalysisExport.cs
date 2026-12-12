@@ -46,8 +46,14 @@ namespace ProbablyAccountant
             Value("position","positionCheck",p=>p.PositionCheck);
 
             Value("flow","cashOpen",p=>p.Opening[A.Cash]);
+            Value("flow","opIn",p=>p.Moves.Operating.Received);
+            Value("flow","opOut",p=>-p.Moves.Operating.Paid);
             Value("flow","fOperating",p=>p.Operating);
+            Value("flow","invIn",p=>p.Moves.Investing.Received);
+            Value("flow","invOut",p=>-p.Moves.Investing.Paid);
             Value("flow","fInvesting",p=>p.Investing);
+            Value("flow","finIn",p=>p.Moves.Financing.Received);
+            Value("flow","finOut",p=>-p.Moves.Financing.Paid);
             Value("flow","fFinancing",p=>p.Financing);
             Value("flow","fUnclassified",p=>p.Unknown);
             Value("flow","restartCash",p=>p.GapCash);

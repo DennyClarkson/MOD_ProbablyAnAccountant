@@ -120,7 +120,6 @@ namespace ProbablyAccountant
 
         static void DailyT()
         {
-            int chosen=v.From;
             if(!v.SingleAccount || v.Account<0 || v.Account>=Accounts.Length)
             {
                 v.Account=0; v.SingleAccount=false;
@@ -128,27 +127,18 @@ namespace ProbablyAccountant
             A? account=v.SingleAccount?Accounts[v.Account]:(A?)null;
             int selected=v.SingleAccount?v.Account+1:0;
             void JournalFor(int quality=0)=>Navigate("journal",x=>{x.Account=selected;x.Quality=quality;});
+            if(v.To<Book.First) {Text(T("tOld"));return;}
+            MoneyStrip(new ShopSummary(Book,v.From,v.To,r));
             Row();
-            Choice(new[]{T("tGeneral")}.Concat(Accounts.Select(a=>T("a"+a))).ToArray(),selected,306,i=>{
+            Choice(new[]{T("tGeneral")}.Concat(Accounts.Select(a=>T("a"+a))).ToArray(),selected,294,i=>{
                 v.SingleAccount=i!=0; v.Account=Math.Max(0,i-1);
             });
-            Compact(T("date"),45);
-            Action<string> date=s=>chosen=int.TryParse(s,out int d)?d:-1;
-            ui.AddInput(T("date"),v.From.ToString(),date,onTyping:date);
-            ui.Last.SetPreferredSize(80,34).SetFixedWidth(80);
-            void Select(int step)
-            {
-                if(chosen<1 || chosen>Book.Day){notice=T("tDayError",Book.Day);Render();return;}
-                v.Span=step; v.From=Period.Start(chosen,step);
-                v.Matched=0; v.SealedOnly=false;
-                v.To=Navigation.End(v.From,step,Book.Day,0); v.Offset=0; Refresh();
-            }
-            OnReturn(()=>Select(v.Span==Period.Week || v.Span==Period.Month?v.Span:1));
-            foreach(int step in new[]{1,Period.Week,Period.Month})
-                Button(T(step==1?"tPerDay":step==Period.Week?"tPerWeek":"tPerMonth"),()=>Select(step),95,v.Span==step);
-            Button(T("journal"),()=>JournalFor(),154);
+            Hint(T(account.HasValue?"tChoose":"tBalanceHint"));
+            if(account.HasValue) Button(T("tGeneral"),()=>{v.SingleAccount=false;v.Offset=0;Refresh();},154);
+            else Button(T("cashOnly"),CashT,154);
+            Compact(T("tHow"),272);
+            Button(T("navJournal"),()=>JournalFor(),168);
             End();
-            if(v.To<Book.First) {Text(T("tOld"));return;}
             const int pageSize=5;
             var t=new PairedLedger(Book,v.From,v.To,account,v.Offset,pageSize);
             v.Offset=t.Page;
@@ -161,7 +151,7 @@ namespace ProbablyAccountant
                 string value=N(amount.Value);
                 TLabel(value,TNumber,28,true,accent);
                 ui.Last.text.name="CSA.Figure";
-                if(value.Length>11) ui.WithTooltip(label+"  "+value);
+                if(value.Length>11) Hint(label+"  "+value);
             }
             void Bal(string key,PairedLedger.Balance pair)
             {
@@ -171,15 +161,9 @@ namespace ProbablyAccountant
                 Amounts(T(key),pair.Right,true);
                 End();
             }
-            TRow();
-            TLabel((account.HasValue?T("a"+account.Value):T("tGeneral"))+"   /   "+Range(v.From,v.To),556,32,accent:true);
-            ui.Last.text.fontSizeMax=22; ui.Last.text.fontStyle=FontStyles.Bold;
-            if(!account.HasValue) ui.WithTooltip(T("tBalanceHint"));
-            TLabel(T("tHow"),350,32,true);
-            End();
             ui.BeginColumn(TGap,TextAnchor.UpperLeft);
             THeader(account);
-            Bal("begin",t.Opening);
+            Bal(account.HasValue?"begin":"allOpening",t.Opening);
             // On the last page leave the page turners under the pointer.
             // Don't fabricate clickable entries to fill a short sheet.
             for(int k=0;k<(t.Pages>1?pageSize:Math.Max(3,t.Rows.Count));k++)
@@ -202,13 +186,19 @@ namespace ProbablyAccountant
             string posted=T(t.Pages>1?"tFullPosted":"tPosted");
             Amounts(posted,t.Dr,false);Spine(28);Amounts(posted,t.Cr,false);
             End();
-            Bal("end",t.Closing);
+            Bal(account.HasValue?"end":"allClosing",t.Closing);
             if(account.HasValue && v.From-v.Span>=Book.First && Book.IsClosed(v.To-v.Span) && v.To-v.Span!=v.From-1)
                 Bal("tPrevious",new PairedLedger.Balance(Book.LastClose(v.To-v.Span).End,account));
             End();
 
             Row();
-            PageControls(t.Pages);
+            if(t.Count==0 && v.Span==1 && Sibling(-1)>0)
+            {
+                if(v.To==Book.Day) Button(T("weekActivity"),()=>ChangePeriod(Book.Day,Period.Week),215);
+                else Button(T("prev"),()=>Browse(-1),215);
+            }
+            else if(t.Pages>1) PageControls(t.Pages);
+            else Compact(T("postingCount",t.Count),190,true);
             if(t.Pending>0)
                 Button(T("missingShort")+"  "+t.Pending,()=>JournalFor(Reconciliation.Unresolved),148);
             if(t.Estimates>0)
@@ -219,12 +209,12 @@ namespace ProbablyAccountant
             if(account==A.Cash && t.NonCash>0)
             {
                 Button(T("tNonCash",t.NonCash),()=>Navigate("journal",x=>x.CashFlow=Flow.None),TSide);
-                ui.WithTooltip(T("tNonCashTip"));
+                Hint(T("tNonCashTip"));
             }
             else if(t.Memos>0)
             {
                 Button(T("tMemoCount",t.Memos),()=>JournalFor(Reconciliation.MemoOnly),TSide);
-                ui.WithTooltip(T("tMemoHint"));
+                Hint(T("tMemoHint"));
             }
             else if(account==A.Rent || account==A.RentDue || account==A.Debt || account==A.Shop || account==A.Interest)
                 Button(T("shopWeek"),()=>OpenShop(v.To),TSide);
@@ -235,9 +225,12 @@ namespace ProbablyAccountant
             string net=(account==A.Cash && diff>0?"+":"")+N(account==A.Cash?diff:Math.Abs(diff));
             TLabel(net,TNumber,34,true,true);
             ui.Last.text.name="CSA.Figure";
-            if(!account.HasValue || account==A.Cash) ui.WithTooltip(net+"\n"+T(account.HasValue?"tDeltaHint":"tDifferenceTip"));
-            else if(net.Length>11) ui.WithTooltip(net);
+            if(!account.HasValue || account==A.Cash) Hint(net+"\n"+T(account.HasValue?"tDeltaHint":"tDifferenceTip"));
+            else if(net.Length>11) Hint(net);
             End();
+            if(!v.SingleAccount && t.Count==0 && v.To==Book.Day && v.Span==1)
+                Text(T("tExample"),903);
+            RentReminder();
         }
     }
 }

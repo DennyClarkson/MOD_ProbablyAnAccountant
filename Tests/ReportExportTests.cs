@@ -57,11 +57,11 @@ namespace ProbablyAccountant
                 if(path.EndsWith("02-general-t.csv",StringComparison.Ordinal)) bytes=new byte[]{0};
                 Write(path,bytes);
             },Get)) && !disk.ContainsKey("broken/00-index.csv"),"failed readback leaves no completed index");
-            Check(Rejected(()=>ExportWriter.Save("missing",files.Take(20),Write,Get)) &&
+            Check(Rejected(()=>ExportWriter.Save("missing",files.Take(files.Count-1),Write,Get)) &&
                 !disk.ContainsKey("missing/00-index.csv"),"reject missing index");
             Check(Rejected(()=>ExportWriter.Save("early",files.Reverse<KeyValuePair<string,byte[]>>(),Write,Get)) &&
                 !disk.ContainsKey("early/00-index.csv"),"reject early index");
-            Check(ExportWriter.Save("ok",files,Write,Get)==21 && disk.ContainsKey("ok/00-index.csv") &&
+            Check(ExportWriter.Save("ok",files,Write,Get)==22 && disk.ContainsKey("ok/00-index.csv") &&
                 Rejected(()=>ExportWriter.Save("ok",files,Write,Get)),"complete, verified and not overwritten");
         }
 
@@ -72,7 +72,7 @@ namespace ProbablyAccountant
         {
             var set=ReportExport.Files(book,from,to,span,full,Key,Summary,k=>"\u200b@name", "=live, \"term\"\r\nnext")
                 .ToDictionary(f=>f.Key,f=>f.Value);
-            Check(set.Count==21 && set.Keys.All(name=>Regex.IsMatch(name,@"^\d\d-[a-z-]+\.csv$")),"safe unique file names");
+            Check(set.Count==22 && set.Keys.All(name=>Regex.IsMatch(name,@"^\d\d-[a-z-]+\.csv$")),"safe unique file names");
             foreach(var file in set.Values) Read(file);
             Check(Read(set["00-index.csv"]).Select(r=>r["xFile"]).OrderBy(x=>x)
                 .SequenceEqual(set.Keys.Where(x=>x!="00-index.csv").OrderBy(x=>x)),"index covers package");
@@ -129,6 +129,14 @@ namespace ProbablyAccountant
             Check(Rows("04-trial").Single(x=>x["historyPeriod"]=="current" && x["subject"]=="aCash")["end"]=="1075",
                 "closed trial excludes today");
             var income=Rows("05-statements").Single(x=>x["metric"]=="net");
+            var live=Rows("21-overview");
+            string Brief(string key)=>live.Single(x=>x["metric"]==key)["amount"];
+            Check(live.All(x=>x["csvStatus"]=="today" && x["xRecorded"]=="8") && Brief("shopReceived")=="100" &&
+                Brief("shopPaid")=="84.5" && Brief("net")=="28" && Brief("knownChange")=="15.5" &&
+                Brief("whyStockDown")=="-12.5","live results include today and signed balance differences");
+            Check(Rows("05-statements").Single(x=>x["metric"]=="opIn")["current"]=="100" &&
+                Rows("05-statements").Single(x=>x["metric"]=="opOut")["current"]=="-65",
+                "formal cash receipts and payments stop at the last close");
             Check(income["current"]=="35" && income["prior"]=="40" && income["diff"]=="-5","matching periods");
             Check(Rows("06-periods").Count==2 && Rows("06-periods").All(x=>x["net"]=="35"),"selected week and month");
             var ratios=Rows("07-ratios").Where(x=>x["historyPeriod"]=="current").ToArray();
@@ -197,7 +205,7 @@ namespace ProbablyAccountant
             Check(Rows("17-checks").First()["xMissingSales"]=="1" && Rows("12-charts").First()["chartGrossPct"]=="" &&
                 Rows("07-ratios").First()["xReason"]=="apWhymissingCost","missing cost cannot imply a 100% margin");
             Readback();
-            Console.WriteLine("Report export: 21 files, periods, live data, historical valuation, gaps, readback and CSV safety passed.");
+            Console.WriteLine("Report export: 22 files, periods, live data, historical valuation, gaps, readback and CSV safety passed.");
         }
     }
 }

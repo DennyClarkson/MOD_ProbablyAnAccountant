@@ -31,7 +31,12 @@ namespace ProbablyAccountant
         internal readonly bool LegacyRecipePower;
         public decimal MonthlyRate;
         public Totals Opening, Debit=new Totals(), Credit=new Totals(), End, Activity=new Totals();
-        public decimal Operating, Investing, Financing, Unknown, Capex, Production, Power, NonCash, WorkingChange;
+        internal CashMovements Moves;
+        public decimal Operating=>Moves.Operating.Net;
+        public decimal Investing=>Moves.Investing.Net;
+        public decimal Financing=>Moves.Financing.Net;
+        public decimal Unknown=>Moves.Unknown.Net;
+        public decimal Capex, Production, Power, NonCash, WorkingChange;
         public decimal OperatingOther;
         // Changes between a sealed balance and a replacement opening are
         // neither observed cash flows nor income or owner contributions.
@@ -217,18 +222,10 @@ namespace ProbablyAccountant
                             StockDifference-=l.Delta(A.Suspense);
                     }
                     decimal cash=l.Delta(A.Cash);
-                    switch(l.Flow)
-                    {
-                        case Flow.Operating: Operating+=cash; break;
-                        case Flow.Investing:
-                            Investing+=cash;
-                            if(l.Debit==A.Equipment || l.Debit==A.Shop ||
-                                model>=2 && e.Kind==Kind.Reversal && (l.Credit==A.Equipment || l.Credit==A.Shop))
-                                Capex-=cash;
-                            break;
-                        case Flow.Financing: Financing+=cash; break;
-                        case Flow.Unclassified: Unknown+=cash; break;
-                    }
+                    Moves.Add(l.Flow,cash);
+                    if(l.Flow==Flow.Investing && (l.Debit==A.Equipment || l.Debit==A.Shop ||
+                        model>=2 && e.Kind==Kind.Reversal && (l.Credit==A.Equipment || l.Credit==A.Shop)))
+                        Capex-=cash;
                     // Prize receipts and rewards may be operating cash but are
                     // excluded from EBIT. Ticket cost is an operating use of
                     // inventory. Loan interest received and equipment disposal

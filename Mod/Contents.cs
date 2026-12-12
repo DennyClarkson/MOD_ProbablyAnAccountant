@@ -16,7 +16,7 @@ namespace ProbablyAccountant
         static void ForgetIndex()
         {
             indexLeaf=null; indexOwner=null; indexLanguage=null;
-            sections=null;
+            sections=null; more=null;
             usedRows=0;
             records.Clear();
         }
@@ -46,160 +46,148 @@ namespace ProbablyAccountant
 
         // This leaf is a sibling of the scroll view. The date and index
         // therefore stay visible even at the bottom of a long report.
+        const int AdvancedStart=7, SettingsIndex=11;
+        static Button more;
+
         static void Contents()
         {
             string current=v.Page=="lotCard"?"lots":v.Page=="voucher" || v.Page=="memoGroup"?"journal":
-                v.Page=="account"?"trial":v.Page=="review"?"statements":v.Page=="evidence"?"ratios":v.Page;
-            if(indexLeaf)
+                v.Page=="account"?"trial":v.Page=="review"?"statements":v.Page=="evidence"?"ratios":
+                v.Page=="preview"?"tDaily":v.Page;
+            if(!indexLeaf)
             {
+                sections=new Button[Menu.Length];
+                ui.BeginColumn(4,TextAnchor.UpperLeft);
+                var leaf=ui.CurrentContainer;
+                var layout=leaf.GetComponent<LayoutElement>()??leaf.gameObject.AddComponent<LayoutElement>();
+                layout.ignoreLayout=true;
+                leaf.anchorMin=leaf.anchorMax=leaf.pivot=new Vector2(0,1);
+                leaf.anchoredPosition=new Vector2(26,-18);
+                leaf.sizeDelta=new Vector2(174,712);
                 for(int i=0;i<Menu.Length;i++)
-                    sections[i].name=Menu[i]==current?"CSA.Active":"CSA.Index";
-                return;
+                {
+                    if(i==0 || i==4)
+                    {
+                        if(i>0) ui.AddSpace(8);
+                        Text(T(i==0?"deskDaily":"deskResults"),174,true);
+                        ui.Last.SetPreferredSize(174,28);
+                        var heading=ui.Last.text;
+                        heading.enableAutoSizing=true;
+                        heading.fontSizeMin=14;heading.fontSizeMax=18;
+                        heading.enableWordWrapping=false;
+                        heading.fontStyle=FontStyles.Bold;
+                        heading.name="CSA.Section";
+                    }
+                    if(i==AdvancedStart)
+                    {
+                        ui.AddSpace(8);
+                        Button(T("moreReports"),ToggleReports,172,height:36);
+                        more=ui.Last.button;
+                    }
+                    if(i==SettingsIndex) ui.AddSpace(8);
+                    string page=Menu[i];
+                    string title=page=="journal"?T("navJournal"):page=="lots"?T("navLots"):
+                        page=="premises"?T("navRent"):page=="notes"?T("navSettings"):T(page);
+                    Button(title,()=>Section(page),172,current==page,true,36);
+                    sections[i]=ui.Last.button;
+                }
+                End();
+                indexLeaf=leaf; indexOwner=Book; indexLanguage=Language+T("indexDaily");
             }
-            sections=new Button[Menu.Length];
-            ui.BeginColumn(4,TextAnchor.UpperLeft);
-            var leaf=ui.CurrentContainer;
-            var layout=leaf.GetComponent<LayoutElement>()??leaf.gameObject.AddComponent<LayoutElement>();
-            layout.ignoreLayout=true;
-            leaf.anchorMin=leaf.anchorMax=leaf.pivot=new Vector2(0,1);
-            leaf.anchoredPosition=new Vector2(26,-18);
-            leaf.sizeDelta=new Vector2(174,712);
+            bool expand=v.Advanced;
             for(int i=0;i<Menu.Length;i++)
             {
-                if(i==0 || i==3 || i==7)
-                {
-                    if(i>0) ui.AddSpace(6);
-                    Text(T(i==0?"indexDaily":i==3?"indexLedger":"indexAnalysis"),174,true);
-                    ui.Last.SetPreferredSize(174,26);
-                    ui.Last.text.enableAutoSizing=true;
-                    ui.Last.text.fontSizeMin=14;ui.Last.text.fontSizeMax=18;
-                    ui.Last.text.enableWordWrapping=false;
-                    ui.Last.text.fontStyle=FontStyles.Bold;
-                    ui.Last.text.name="CSA.Section";
-                }
-                string page=Menu[i];
-                Button(T(page),()=>{
-                    if(page=="premises" && page!=v.Page)
-                    {
-                        int day=v.Page=="voucher"?Book.Journal[v.Selected].Day:v.To<v.From?Book.Day:v.To;
-                        OpenShop(day,v.Span==Period.Month?Period.Month:Period.Week);
-                    }
-                    else if(page!=v.Page || v.Focus!=null) Navigate(page);
-                },172,current==page,true,36);
-                sections[i]=ui.Last.button;
+                bool selected=Menu[i]==current;
+                sections[i].name=selected?"CSA.Chosen":"CSA.Index";
+                if(i>=AdvancedStart && i<SettingsIndex) sections[i].gameObject.SetActive(expand);
             }
-            ui.AddSpace(5);
-            Button(T("language")+" · "+(Language=="Auto"?T("auto"):Language),
-                ()=>{Remember();Main.Switch(false);Render();},172,height:36);
-            End();
-            indexLeaf=leaf; indexOwner=Book; indexLanguage=Language+T("indexDaily");
+            var caption=more.GetComponentInChildren<TextMeshProUGUI>(true);
+            caption.text=T(expand?"lessReports":"moreReports");
+            int selectedIndex=Array.IndexOf(Menu,current);
+            more.name=!expand && selectedIndex>=AdvancedStart && selectedIndex<SettingsIndex?"CSA.Active":"CSA.Control";
         }
 
-        static void GoCurrent(int length)
+        static void ToggleReports()
         {
-            Push();
-            int account=v.Page=="tDaily"?v.Account:v.Page=="journal"?Math.Max(0,v.Account-1):0;
-            v=new View{Page=length==1?"tDaily":"statements",Full=v.Full,
-                SingleAccount=length==1 && (v.Page=="tDaily" && v.SingleAccount || v.Page=="journal" && v.Account>0),
-                Account=length==1?account:0, Sheet=v.Page=="statements"?v.Sheet:0};
-            Current(length);
+            Remember();
+            v.Advanced=!v.Advanced;
+            Render();
+        }
+
+        static void Section(string page)
+        {
+            if(page==v.Page && v.Focus==null) return;
+            if(page=="premises")
+            {
+                int eventDay=EntryDay(v);
+                int day=eventDay!=0?eventDay:!Dated(v.Page) || v.To<v.From?Book.Day:v.To;
+                OpenShop(day,eventDay==0 && Dated(v.Page) && v.Span==Period.Month?Period.Month:Period.Week);
+                return;
+            }
+            var previous=v;
+            Navigate(page,x=>{
+                // A tap on the index starts a section. In contrast, amount
+                // links inside a statement retain their exact source limits.
+                if(!Dated(previous.Page) && !Live(page) && Dated(page))
+                {
+                    int day=EntryDay(previous);
+                    if(day>0 && day<Book.Day) { x.From=x.To=day;x.Span=1; }
+                    else
+                    {
+                        x.Span=Period.Week;
+                        (x.From,x.To)=Navigation.PeriodAt(Book.Day,x.Span,Book.Day,false);
+                    }
+                }
+                else if(page=="tDaily" && previous.Page=="journal")
+                {
+                    x.Account=previous.Account>0?previous.Account-1:previous.Focus?.Length==1?
+                        Array.IndexOf(Accounts,previous.Focus[0]):-1;
+                    x.SingleAccount=x.Account>=0;
+                }
+                else if(page=="journal" && previous.Page=="tDaily" && previous.SingleAccount) x.Account=previous.Account+1;
+                int slot=Array.IndexOf(Menu,page);
+                x.Advanced=slot>=AdvancedStart && slot<SettingsIndex;
+            });
         }
 
         static void Toolbar(int to)
         {
-            bool period=v.Page!="exportBook" && v.Page!="lotCard" && v.Page!="history" && v.Page!="lots" && v.Page!="voucher" && v.Page!="memoGroup" && v.Page!="notes";
             Row();
-            Compact(T(v.Page),308,true);
+            Compact(T(v.Page=="preview" && v.To<Book.Day?"overview":v.Page),365,true);
             var heading=ui.Last.text;
             heading.fontSizeMax=heading.fontSize=27;
             heading.fontStyle=FontStyles.Bold;
-            Button(T(Main.LargePrint?"zoomOut":"zoomIn"),()=>{Remember();Main.TogglePrint();Render();},99);
-            ui.WithTooltip(T("zoomTip"));
-            Button("‹ "+T("back"),()=>{v=Back.Pop();Render();},100,enabled:Back.Count!=0);
-            Button(T("bookmark"),()=>{Remember();mark=v.Copy();notice=T("savedMark",T(v.Page));Render();},121);
-            Button(T("recall"),()=>{Push();v=mark.Copy();Render();},114,enabled:mark!=null);
-            if(mark!=null) ui.WithTooltip(T(mark.Page)+" · "+(mark.Page=="lotCard"?
-                ItemNames.At(Book,mark.Filter).Replace("<","(").Replace(">",")"):Range(mark.From,mark.To)));
+            Button("‹ "+T("back"),()=>{v=Back.Pop();Render();},123,enabled:Back.Count!=0);
+            Button(T(Main.LargePrint?"zoomOut":"zoomIn"),()=>{Remember();Main.TogglePrint();Render();},114);
+            Hint(T("zoomTip"));
+            Button(T("bookmarks"),()=>{Remember();v.Bookmarks=!v.Bookmarks;v.Dates=false;Render();},133,v.Bookmarks);
             if(v.Page!="exportBook")
             {
-                Button(T("export"),OpenExport,138);
-                ui.WithTooltip(T("exportScope"));
+                Button(T("export"),OpenExport,164);
+                Hint(T("exportScope"));
             }
             End();
             Rule(940,2);
+            if(v.Bookmarks)
+            {
+                Row();
+                Button(T("bookmark"),()=>{
+                    Remember();v.Bookmarks=false;mark=v.Copy();notice=T("savedMark",T(v.Page));Render();
+                },162);
+                Button(T("recall"),()=>{v.Bookmarks=false;Push();v=mark.Copy();Render();},155,enabled:mark!=null);
+                Compact(mark==null?T("noBookmark"):T(mark.Page)+" · "+(mark.Page=="lotCard"?
+                    ItemNames.At(Book,mark.Filter):!Dated(mark.Page)?T("bookmarks"):mark.To<mark.From?T("noClose"):
+                    Range(mark.From,mark.To)),580);
+                End();
+            }
             if(Main.Blocked)
             {
-                // Keep recovery instructions legible even without an optional
-                // warning prefab in the selected game theme.
                 Text(T("locked"),918,true);
                 ui.Last.text.name="CSA.Warning";
             }
             if(notice!=null && v.Page!="exportBook") {Text(notice,918,true);notice=null;}
-            if(!period) return;
-            bool live=Live(v.Page);
-            int cut=live?v.To:to;
-            int last=Book.LastClose(Math.Min(cut,Book.Day-1))?.Seal.Day??0;
-            Row();
-            Button("‹ "+T("prev"),()=>Browse(-1),96,enabled:Sibling(-1)>0);
-            Button(T("next")+" ›",()=>Browse(1),96,enabled:Sibling(1)>0);
-            int startWeek=Period.Number(v.From,Period.Week);
-            int endWeek=Period.Number(Math.Max(v.From,cut),Period.Week);
-            int month=Period.Number(v.From,Period.Month);
-            string date=month==Period.Number(Math.Max(v.From,cut),Period.Month)
-                ?T("monthly",month)+"  /  "+(endWeek==startWeek?
-                    T("weekly",startWeek):T("periodDateRange",startWeek,endWeek)):T("periodMulti");
-            string dates=cut<v.From?T(v.Span==Period.Month?"emptyMonth":"emptyWeek"):Range(v.From,cut);
-            Compact(date+"     "+dates,493,true);
-            if(v.Page=="premises") Button(T("rentLive"),()=>OpenShop(Book.Day),218);
-            else if(v.Page=="charts")
-                Button(T("allClosed"),()=>{Push();v.From=Book.First;v.To=Book.Day-1;v.Span=Math.Max(1,v.To-v.From+1);
-                    v.Matched=v.ChartDay=0;Refresh();},218,enabled:Book.Day>Book.First);
-            else if(!live && v.Page!="valuation" && v.Page!="review")
-                Button(T(v.Full?"previousFull":"previousSame"),()=>{Remember();v.Full=!v.Full;Render();},218,enabled:v.From>v.Span);
-            End();
-            Row();
-            Button(T("tToday"),()=>GoCurrent(1),167);
-            if(v.Page=="premises")
-            {
-                Button(T("tPerWeek"),()=>OpenShop(v.To),183,v.Span==Period.Week);
-                Button(T("tPerMonth"),()=>OpenShop(v.To,Period.Month),188,v.Span==Period.Month);
-            }
-            else
-            {
-                Button(T("wtd"),()=>GoCurrent(Period.Week),183);
-                Button(T("mtd"),()=>GoCurrent(Period.Month),188);
-            }
-            if(live && cut==Book.Day) Text(T("open")+"  ·  "+T("day",Book.Day),356,true);
-            else if(last!=0) Text(T("cutoff",last),356,true);
-            else Text(T("noClose"),356,true);
-            End();
-            if(!live && cut<v.From && v.Page!="charts")
-            {
-                Row();
-                if(Book.Day>Period.Week)
-                    Button(T("lastWeek"),()=>Jump(Period.Start(Book.Day,Period.Week)-Period.Week,Period.Week,"statements"),245);
-                if(Book.Day>Period.Month)
-                    Button(T("lastMonth"),()=>Jump(Period.Start(Book.Day,Period.Month)-Period.Month,Period.Month,"statements"),245);
-                End();
-            }
-            else if(r!=null && r.Days>0 && !(live && v.To==Book.Day))
-            {
-                Row();
-                if(v.Page!="review") AuditLink(r,v.Span,250);
-                Text(PeriodCaption(r,v.Span),v.Page=="review"?880:310,true);
-                if(prior!=null && v.Page!="charts" && v.Page!="valuation" && v.Page!="review")
-                {
-                    string status=prior.Gap?T("coverageGap"):!prior.Verified || prior.BridgeCheck!=0?
-                        T("missingShort"):prior.Estimated?T("estShort"):"";
-                    string label=T("prior")+"  "+Range(prior.From,prior.To)+(status==""?"":" · "+status);
-                    Button(label,()=>ReviewSpan(prior.From,prior.To,v.Span),344,height:33);
-                    ui.WithTooltip(T("openPrior"));
-                }
-                End();
-            }
-            if(v.From<Book.First || (r==null?Book.HasCloseGap(v.From,to):r.Gap && r.Expected>0))
-                Text(T("partialWarning"),920,true);
-            Rule(940,1);
+            if(!Dated(v.Page)) return;
+            PeriodBar(to);
         }
 
         static void RightLabel(string text,float width,bool accent=false)

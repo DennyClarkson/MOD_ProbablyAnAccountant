@@ -134,15 +134,16 @@ namespace ProbablyAccountant
             if(prior!=null) { RightLabel(T("prior"),160,true);RightLabel(T("diff"),160,true); }
             End();
         }
-        static void Value(string key,Func<Report,decimal> get,A[] accounts,Flow? flow=null)
+        static void Value(string key,Func<Report,decimal> get,A[] accounts,Flow? flow=null,ActivityFilter filter=ActivityFilter.All)
         {
             void Detail(Report p)
             {
-                if(flow.HasValue) FlowJournal(p,flow.Value);
+                if(flow.HasValue) FlowJournal(p,flow.Value,filter:filter);
                 else Focus(accounts,p,key,get);
             }
             Row();
-            bool total=key=="net" || key=="ebit" || key=="gross" || key=="assets" || key=="owners" || key=="cashEnd" || key=="fcff" || key=="liabilities" || key=="expenses" || key=="inv";
+            bool total=key=="net" || key=="ebit" || key=="gross" || key=="assets" || key=="owners" || key=="cashEnd" || key=="fcff" || key=="liabilities" || key=="expenses" || key=="inv" ||
+                key=="fOperating" || key=="fInvesting" || key=="fFinancing";
             if((row++&1)!=0 || total) Shade(total);
             Text(T(key),prior==null?698:370,total);
             if(total) ui.Last.text.fontStyle=TMPro.FontStyles.Bold;
@@ -220,10 +221,16 @@ namespace ProbablyAccountant
             {
                 Heading("flow");
                 Value("cashOpen",p=>p.Opening[A.Cash],cash);
+                Value("opIn",p=>p.Moves.Operating.Received,cash,Flow.Operating,ActivityFilter.Received);
+                Value("opOut",p=>-p.Moves.Operating.Paid,cash,Flow.Operating,ActivityFilter.Paid);
                 Value("fOperating",p=>p.Operating,cash,Flow.Operating);
+                Value("invIn",p=>p.Moves.Investing.Received,cash,Flow.Investing,ActivityFilter.Received);
+                Value("invOut",p=>-p.Moves.Investing.Paid,cash,Flow.Investing,ActivityFilter.Paid);
                 Value("fInvesting",p=>p.Investing,cash,Flow.Investing);
+                Value("finIn",p=>p.Moves.Financing.Received,cash,Flow.Financing,ActivityFilter.Received);
+                Value("finOut",p=>-p.Moves.Financing.Paid,cash,Flow.Financing,ActivityFilter.Paid);
                 Value("fFinancing",p=>p.Financing,cash,Flow.Financing);
-                if(r.Unknown!=0 || (prior?.Unknown??0)!=0) Value("fUnclassified",p=>p.Unknown,cash,Flow.Unclassified);
+                if(r.Moves.HasUnknown || prior!=null && prior.Moves.HasUnknown) Value("fUnclassified",p=>p.Unknown,cash,Flow.Unclassified);
                 if(r.GapCash!=0 || (prior?.GapCash??0)!=0) Value("restartCash",p=>p.GapCash,cash);
                 Value("change",p=>p.Cash-p.Opening[A.Cash],cash);
                 Value("cashEnd",p=>p.Cash,cash);

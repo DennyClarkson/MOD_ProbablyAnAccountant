@@ -28,7 +28,7 @@ namespace ProbablyAccountant
             if(v.Page=="premises") label=T("shopPeriodStatus",label);
             Button(label,()=>ReviewSpan(p.From,p.To,span),width,height:33);
             ui.Last.button.name=good?"CSA.Good":"CSA.Alert";
-            ui.WithTooltip(T("openChecks")+"\n"+T("autoFigures",N(p.CashCheck),N(-p.End[A.Suspense])));
+            Hint(T("openChecks")+"\n"+T("autoFigures",N(p.CashCheck),N(-p.End[A.Suspense])));
         }
 
         static void OpenSources(int quality,int start)

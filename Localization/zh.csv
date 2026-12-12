@@ -101,7 +101,7 @@ fOperating,经营活动
 fInvesting,投资活动
 fFinancing,筹资活动
 fUnclassified,待核现金流
-journal,日记账
+journal,交易明细
 trial,总账与试算
 statements,三大报表
 history,周报与月报
@@ -132,7 +132,7 @@ firstDay,第 {0} 天 · 尚无日结记录
 partial,仅有部分记录
 full,完整期间
 open,尚未日结
-verified,自动核算相符
+verified,余额相符
 pending,含未分类变动，利润暂计
 estimated,含估计
 missing,成本或来源待核
@@ -200,12 +200,12 @@ off,关
 auto,跟随游戏
 noEntry,此筛选下没有分录
 trialNote,余额借正贷负。点科目查分账，点总 T 账查每笔借贷。
-previousFull,比较上期全期
-previousSame,比较同期
+previousFull,对比上期全期  ›
+previousSame,对比同期  ›
 diff,变动
 partialWarning,记录缺失，以下只汇总已有事项。
 compareItems,上期同条件
-query,筛选
+query,查找
 policynow,截至本期末的减值政策
 unknown,待核
 subtotal,所选科目合计
@@ -458,7 +458,7 @@ shortFlow,现金流量表
 shortBridge,利润与现金
 reclassModel,模型 2 剔除存货与设备间的非现金转入转出，设备灭失损失作非现金调整。历史估值保留原模型。
 metric,指标
-tHow,点击任一行查看凭证
+tHow,点任意一行看凭证
 tPaired,{0}   {1}   {2}
 tCounter,对方科目
 cashActivity,现金变动
@@ -745,7 +745,7 @@ rentSettlement,前几天已逐日计提。本次只补计差额，付款冲销�
 rentGrace,宽限保留了欠租。本次没有支付现金。
 rentTodayPaid,今天已向房东付款，本周房租已结清。
 rentToday,今天
-rentLive,回到本周 · 含今日
+rentLive,回到本周
 rentNext,{0} 应付 {1}     ·     账上现金 {2}     ·     预留后 {3}
 shopBalance,店铺产权 {0}     ·     未还按揭本金 {1}
 shopMoney,购店付款 {0}    ·    新借本金 {1}    ·    归还本金 {2}    ·    支付利息 {3}
@@ -805,12 +805,12 @@ readingChange,差额 · 本期减上期
 chartPair,本期 {0}　·　上期 {1}
 tGeneral,总 T 账
 tMemoFilter,无分录备查
-tMemoCount,无分录备查  ·  {0} 笔
+tMemoCount,其他记录  ·  {0} 笔
 tMemoHint,查看本期没有借贷分录的凭证，含赠品、科目内调拨和待核事项。
 tDifference,全期借贷差额
 tDifferenceTip,本期借贷差额自动计算。借贷相等时，来源不明的金额仍单独列示。
 tBalanceHint,各科目余额分别汇总在借方或贷方。期初导入和缺档重建的分录按实际入账日列示。
-tNoPosts,本期没有借贷分录。
+tNoPosts,有交易后会自动记在这里。
 tNoRecords,本期没有记录，无法确认余额。
 xFile,文件
 xWorking,选定期间，含未结凭证
@@ -897,7 +897,7 @@ exportSelected,导出本期全套
 exportEverything,导出全账套
 exportJournal,仅凭证
 exportOne,导出凭证 CSV
-exportPackage,先打开 00-index.csv。全套含总 T 账、分科目账、三表、周月报、比率、估值、趋势、店铺租购、库存与成本记录。
+exportPackage,先打开 00-index.csv。21-overview.csv 是经营简报，三张正式报表在 05-statements.csv。
 exportBasis,账簿可含今天未结的分录。报表只计已结日，库存和合同快照取自第 {0} 天。
 exportToday,本页只有今天，尚无日结。要看以往报表，请选「导出全账套」。
 exportDone,已导出并校验 {0} 份 CSV。索引文件在 {1}
@@ -926,3 +926,119 @@ copyFolder,复制文件夹路径
 pasteFolder,在资源管理器地址栏粘贴即可打开。
 folderCopied,已复制文件夹路径。
 copyFailed,复制失败，请按上方路径查找文件。
+deskDaily,01   店里的账
+deskResults,02   经营结果
+navJournal,交易明细
+navRent,房租与买店
+navLots,库存成本
+navSettings,设置与说明
+moreReports,更多报表  +
+lessReports,收起报表  −
+bookmarks,书签
+noBookmark,可记住当前页面和筛选条件。
+jumpDate,跳转
+yesterday,昨天
+seeYesterday,看看昨天
+backToday,今天
+thisWeek,本周
+thisMonth,本月
+chooseDate,选择日期或输入日号跳转。
+showFilters,筛选  +
+hideFilters,收起筛选
+filtersUsed,正在查看   {0}
+activityOnly,只看本期交易
+seeItems,点击查看对应交易。
+allOpening,期初科目合计
+allClosing,期末科目合计
+cashOnly,只看现金
+postingCount,共 {0} 行分录
+overview,经营简报
+preview,营业中简报
+shopReceived,收到现金
+shopPaid,付出现金
+shopCashNow,手头现金
+shopTentative,账面赚亏 · 暂计
+shopLive,赚亏 · 未结
+shopEstimate,赚亏 · 含估计
+shopProfit,本期赚亏
+receivedHint,查看收到的款项。建账导入、重建余额和来源不明的差额另列。
+paidHint,查看买货、服务、还款等实际付出的现金。
+cashNowHint,点击查看现金 T 账和逐笔收付。
+liveHint,含今天已发生的交易。晚间费用和房租可能尚未计入。
+resultHint,正数为赚，负数为亏。点击查看计算明细。
+unknownMove,另有来源不明的现金变动   增加 {0}   减少 {1}    查看记录 ›
+lastBalance,第 {0} 天收店时剩余现金 {1}。
+closeGuide,睡觉后会自动出报表。今天的交易可以在日常 T 账里看。
+howProfit,赚亏怎么算
+howCash,为什么现金不同
+previewNote,含今天，夜间费用可能还没扣。
+previewEstimate,部分成本或租金采用估计金额。
+shopUncertain,部分记录缺少成本或来源，赚亏按已有记录暂计。
+shopSales,卖货收入
+shopSoldCost,已售商品成本
+shopGross,卖货毛利
+shopServices,日常开销（含水电等服务）
+shopRentCost,本期分摊的房租
+priorProfit,{0}  ·  赚亏 {1}
+profitDelta,赚亏比上期变化  {0}
+profitTentativeDelta,赚亏变动  {0}  ·  暂计
+shopDifference,现金净变动 {0}     ·     账面赚亏 {1}
+noDifference,本期没有需要加减的差额。
+whyGuide,从账面赚亏开始，加上正数、减去负数就得到现金变动。点一项可以追到原交易。
+cashMath,起初有 {0}，这段时间变动 {1}，最后剩 {2}。
+knownChange,有记录的现金净变动
+cashGap,期间有缺日，只统计有记录的交易。重新建账的余额变化另列。
+whyStockUp,库存占用的钱减少
+whyStockDown,库存占用的钱增加
+whyRentUp,未付的房租增加
+whyRentDown,未付的房租减少
+whyEquipmentUp,设备账面价值减少
+whyEquipmentDown,设备账面价值增加
+whyShopUp,店铺产权账面价值减少
+whyShopDown,店铺产权账面价值增加
+whyDebtUp,未还借款增加
+whyDebtDown,未还借款减少
+whyPayableUp,其他应付款增加
+whyPayableDown,其他应付款减少
+whyReceivableUp,别人欠你的钱减少
+whyReceivableDown,别人欠你的钱增加
+whyPrepaidUp,预付和可用额度减少
+whyPrepaidDown,预付和可用额度增加
+whyOwnerUp,店主净投入增加
+whyOwnerDown,店主净投入减少
+whyUnknownUp,来源待查的差额（增加）
+whyUnknownDown,来源待查的差额（减少）
+opIn,经营收款
+opOut,经营付款
+invIn,投资收款
+invOut,投资付款
+finIn,筹资收款
+finOut,筹资付款
+xRecorded,有记录天数（含未结日）
+xUnknownIn,来源不明的现金增加
+xUnknownOut,去向不明的现金减少
+profitSum,赚亏影响合计  {0}
+cashSum,现金变动合计  {0}
+profitImpact,影响赚亏
+prevWeek,上周
+showSource,查看原始记录 +
+hideSource,收起原始记录 −
+weekActivity,看本周流水
+upcomingShort,{0} 交房租 {1}    ·    按现有现金还差 {2}
+upcomingDue,{0} 交房租 {1}    ·    付完还剩 {2}
+viewLease,查看租约
+rentReminderHint,按现在的现金和合同报价计算。未扣其他夜间费用。
+effectSum,调整合计  {0}
+effectAmount,调整金额
+effectGuide,这一列说明现金变化与赚亏相差多少。正数加、负数减，实际收付款请看凭证。
+tExample,例如，花 30 买货，左边记商品 30，右边记现金 30。点上方的金额就能追到每笔交易。
+whyStock,库存占用
+whyRent,未付房租
+whyEquipment,设备价值
+whyShop,店铺产权
+whyDebt,未还借款
+whyReceivable,应收款
+whyPrepaid,预付和可用额度
+whyPayable,其他应付款
+whyOwner,店主净投入
+whyUnknown,来源待查的差额

@@ -179,16 +179,16 @@ namespace ProbablyAccountant
             var bg=btn.targetGraphic as Image;
             if(!bg) return;
             bool good=btn.name=="CSA.Good", alert=btn.name=="CSA.Alert";
-            bool selected=btn.name=="CSA.Active" || good || alert;
+            bool selected=btn.name=="CSA.Active" || btn.name=="CSA.Chosen" || good || alert;
             bool red=alert || daily && !good;
-            bool index=btn.name=="CSA.Index";
+            bool index=btn.name=="CSA.Index" || btn.name=="CSA.Chosen";
             bool amount=btn.name=="CSA.Number";
             bool link=btn.name=="CSA.Link" || amount;
             bg.sprite=link?null:Ticket();
             bg.type=link?Image.Type.Simple:Image.Type.Sliced;
             bg.color=Color.white;
             var cc=btn.colors;
-            cc.normalColor=selected?(red?Rust:Sea):index?Rgb(0xe9d09a):link?
+            cc.normalColor=selected?(red?Rust:Sea):index?new Color32(250,222,164,105):link?
                 new Color32(182,142,82,34):Rgb(0xe2c48b);
             cc.selectedColor=cc.normalColor;
             cc.highlightedColor=selected?(red?Rgb(0xa94c32):Rgb(0x366c68)):Rgb(0xffe9a8);
@@ -201,7 +201,7 @@ namespace ProbablyAccountant
             foreach(var txt in btn.GetComponentsInChildren<TextMeshProUGUI>(true))
             {
                 txt.color=selected?Cream:!btn.interactable?Rgb(0x806b50):amount?ValueInk(txt.text,Sea):Ink;
-                if(link)
+                if(link || index)
                 {
                     var rect=txt.rectTransform;
                     var fitter=txt.GetComponent<ContentSizeFitter>();
@@ -209,10 +209,10 @@ namespace ProbablyAccountant
                     var parent=btn.GetComponent<HorizontalOrVerticalLayoutGroup>();
                     if(parent) parent.enabled=false;
                     rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;
-                    rect.offsetMin=new Vector2(amount?4:5,1);
+                    rect.offsetMin=new Vector2(index?14:amount?4:5,1);
                     rect.offsetMax=new Vector2(amount?-10:-3,-1);
                     txt.alignment=amount?TextAlignmentOptions.MidlineRight:TextAlignmentOptions.MidlineLeft;
-                    txt.enableWordWrapping=!amount;
+                    txt.enableWordWrapping=!amount && !index;
                     txt.margin=Vector4.zero;
                 }
                 txt.overflowMode=TextOverflowModes.Ellipsis;

@@ -16,7 +16,7 @@ namespace ProbablyAccountant
             readonly RectTransform rect;
             readonly Button button;
             readonly LayoutElement layout;
-            readonly CustomUITooltipTrigger tip;
+            readonly PageHint tip;
             readonly List<TextMeshProUGUI> cells=new List<TextMeshProUGUI>(7);
             RectTransform spine;
             Action click;
@@ -42,7 +42,7 @@ namespace ProbablyAccountant
                 button=go.AddComponent<Button>();
                 button.targetGraphic=bg;
                 button.onClick.AddListener(Select);
-                tip=go.AddComponent<CustomUITooltipTrigger>();
+                tip=go.AddComponent<PageHint>();
             }
 
             void Select()
@@ -141,6 +141,30 @@ namespace ProbablyAccountant
                 left+=2;
             }
 
+            // Two lines at different type sizes on a single piece of paper.
+            // A fresh Cell call always resets geometry, font size and colour
+            // before the same label can be rebound as a posting.
+            internal void Metric(string caption,string amount,Color32 ink,bool solid)
+            {
+                int width=(int)layout.preferredWidth;
+                var tint=button.colors;
+                tint.selectedColor=tint.normalColor=solid?ink:new Color32(125,80,38,26);
+                tint.highlightedColor=solid?Paper.Ink:Paper.Cream;
+                tint.pressedColor=solid?new Color32(86,57,48,255):Paper.Mark;
+                button.colors=tint;
+                Cell(caption,width,ink:solid?Paper.Cream:Paper.Ink,gap:0);
+                var label=cells[0];
+                label.rectTransform.sizeDelta=new Vector2(width,28);
+                label.rectTransform.anchoredPosition=new Vector2(0,17);
+                left=0;
+                Cell(amount,width,true,solid?Paper.Cream:ink,gap:0,bold:true);
+                var figure=cells[1];
+                figure.rectTransform.sizeDelta=new Vector2(width,35);
+                figure.rectTransform.anchoredPosition=new Vector2(0,-12);
+                figure.fontSizeMax=26;
+                Show();
+            }
+
             internal void Show()
             {
                 for(int i=fields;i<cells.Count;i++) cells[i].gameObject.SetActive(false);
@@ -150,7 +174,8 @@ namespace ProbablyAccountant
         // Only rows from this open window are eligible. Park them beneath the
         // index, inactive and unbound. ForgetIndex drops the pool on close,
         // book change or language change. No game item or report is retained.
-        static readonly List<RecordRow> records=new List<RecordRow>(Rows);
+        const int MaxRecords=Rows+5;
+        static readonly List<RecordRow> records=new List<RecordRow>(MaxRecords);
         static int usedRows;
 
         static RecordRow OpenRow(float width,int height,Action open,string hint,bool stripe,bool grouped=false)

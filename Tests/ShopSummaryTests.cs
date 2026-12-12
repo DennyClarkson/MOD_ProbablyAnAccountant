@@ -1,0 +1,136 @@
+using System;
+using System.Linq;
+
+namespace ProbablyAccountant
+{
+    internal static class ShopSummaryTests
+    {
+        static int checks;
+        static void Check(bool condition,string meaning)
+        {
+            if(!condition) throw new Exception("Shop summary: "+meaning);
+            checks++;
+        }
+
+        static ShopSummary Verify(Book book,int from,int to)
+        {
+            var day=new ShopSummary(book,from,to);
+            var lines=book.Entries(from,to).ToList();
+            foreach(var filter in new[]{ActivityFilter.Received,ActivityFilter.Paid})
+            {
+                var matches=lines.Where(e=>CashMovements.Matches(book,e,filter)).ToList();
+                Check(matches.All(e=>e.Kind!=Kind.Opening && e.Kind!=Kind.Transfer && e.Kind!=Kind.Gap &&
+                    (e.Day==book.Day || book.IsClosed(e.Day))),"only observed events");
+                foreach(Flow? flow in new Flow?[]{null,Flow.Operating,Flow.Investing,Flow.Financing})
+                {
+                    decimal sum=matches.Where(e=>CashMovements.Matches(book,e,filter,flow))
+                        .Sum(e=>CashMovements.Amount(e,filter,flow));
+                    var part=flow==Flow.Operating?day.Moves.Operating:flow==Flow.Investing?
+                        day.Moves.Investing:day.Moves.Financing;
+                    decimal total=filter==ActivityFilter.Received?
+                        (flow.HasValue?part.Received:day.Moves.Received):-(flow.HasValue?part.Paid:day.Moves.Paid);
+                    Check(total==sum,"journal sum matches selected direction and flow");
+                }
+            }
+            var journal=lines.Where(e=>CashMovements.Matches(book,e,ActivityFilter.Activity)).ToList();
+            decimal Profit(params A[] accounts)=>journal.Sum(e=>ShopSummary.Contribution(e,accounts));
+            Check(Profit(A.Sales)==day.Revenue && Profit(A.Cost)==-day.Activity[A.Cost] &&
+                Profit(A.Sales,A.Cost)==day.Gross && Profit(A.Rent)==-day.Activity[A.Rent] &&
+                Profit(Book.Income)==day.Profit,"each drilldown adds to its selected profit component");
+            Check(day.CashChange==day.Moves.Received-day.Moves.Paid+day.Moves.Unknown.Net,"cash movements");
+            var detail=day.Differences().ToList();
+            var grouped=detail.SelectMany(x=>x.Accounts).Concat(Book.Income).Append(A.Cash).ToArray();
+            Check(grouped.Length==Enum.GetValues(typeof(A)).Length && grouped.Distinct().Count()==grouped.Length,
+                "every account assigned exactly once");
+            Check(detail.All(x=>x.Effect==Profit(x.Accounts)),"each cash-to-profit adjustment has matching transactions");
+            Check(day.CashChange==day.Profit+day.Differences().Sum(x=>x.Effect),"profit to cash");
+            if(to<book.Day)
+            {
+                var report=new Report(book,from,to);
+                Check(day.Profit==report.Profit && day.Gross==report.Gross && day.Revenue==report.Revenue,"statement totals");
+                if(report.Complete)
+                    Check(day.Cash==report.Cash && day.CashChange==report.Cash-report.Opening[A.Cash],"closed cash");
+            }
+            return day;
+        }
+
+        internal static void Run()
+        {
+            Check(Navigation.PeriodAt(1,1,1,false)==(1,0),"no fictitious close on day one");
+            Check(Navigation.PeriodAt(29,1,29,false,29)==(29,28),"first session in a late save has no yesterday");
+            Check(Navigation.PeriodAt(29,7,29,false)==(29,28) && Navigation.PeriodAt(29,28,29,false)==(29,28),
+                "new week and month wait for the first close");
+            Check(Navigation.PeriodAt(29,1,29,false)==(28,28) && Navigation.PeriodAt(29,1,29,true)==(29,29),
+                "closed and working daily cutoffs");
+            Check(Navigation.PeriodAt(16,7,17,false)==(15,16) && Navigation.PeriodAt(16,7,17,true)==(15,17) &&
+                Navigation.PeriodAt(16,28,37,true)==(1,28),"change scale around selected day");
+            var b=new Book("summary",27);
+            b.Opening(A.Cash,80);
+            b.LeaseOpening(70,0);
+            var part=new Part("fruit","pear");
+            b.Import(part,25,true);
+            var open=Verify(b,27,27);
+            Check(open.Open && open.Days==1 && open.Estimated && open.Cash==80 && open.Profit==0 &&
+                open.Moves.Received==0 && open.Moves.Paid==0,"import is not a receipt");
+            b.Sell("sale",36,part);
+            b.Buy("stock",5,new Part("pear2","pear"));
+            b.Post("insurance",A.Expense,A.Cash,2,Flow.Operating);
+            b.LeaseClose(true,70,0);
+            var trading=Verify(b,27,27);
+            Check(trading.Gross==11 && trading.Profit==-1 && trading.CashChange==29 &&
+                trading.Differences().Single(x=>x.Key=="whyRent").Effect==10 &&
+                trading.Differences().Single(x=>x.Key=="whyStock").Effect==20,"cash up while trading at a loss");
+            b.Close(27,b.Cash);
+            var sealedDay=Verify(b,27,27);
+            Check(!sealedDay.Open && sealedDay.Estimated && sealedDay.Profit==trading.Profit,"seal preserves totals");
+            b.RentPayment(70);
+            b.Post("loan",A.Cash,A.Debt,100,Flow.Financing);
+            b.Post("interest",A.Interest,A.Cash,5,Flow.Operating);
+            b.Post("machine",A.Equipment,A.Cash,30,Flow.Investing);
+            var yesterday=new Report(b,27,27);
+            var month=new ShopSummary(b,27,28,yesterday);
+            Check(month.Profit==-16 && month.Moves.Received==136 && month.Moves.Paid==112 &&
+                yesterday.Profit==-1 && yesterday.Moves.Paid==7,"open preview leaves prior report untouched");
+            b.Close(28,b.Cash);
+            month=Verify(b,27,28);
+            Check(month.Profit==-16 && month.Moves.Operating.Paid==82 && month.Moves.Investing.Paid==30 &&
+                month.Moves.Financing.Received==100,"month-end closing and rent payment");
+            b.Post("cancel",A.Expense,A.Cash,12,Flow.Operating);
+            b.ReversePost("cancel");
+            b.Reconcile(b.Cash+20);
+            b.Reconcile(b.Cash-20);
+            var cancelled=Verify(b,29,29);
+            Check(cancelled.Moves.HasUnknown && cancelled.Moves.Unknown.Net==0 && cancelled.Provisional &&
+                cancelled.Moves.Paid==12 && cancelled.Moves.Received==12,"unclassified offsets kept separate from refunds");
+            b.Close(29,b.Cash);
+            Check(Verify(b,29,29).Moves.HasUnknown,"net zero does not hide unknown activity");
+            b.Post("unfinished",A.Cash,A.Sales,1000,Flow.Operating);
+            b.ResumeAfterGap(34);
+            b.Opening(A.Cash,600);
+            b.Post("new sale",A.Cash,A.Sales,90,Flow.Operating);
+            var resumed=Verify(b,27,34);
+            Check(resumed.Gap && resumed.Cash==690 && resumed.Days==4 && resumed.Profit==74 &&
+                resumed.Moves.Received==238,"abandoned tail and replacement opening");
+            Check(!Verify(b,30,31).Cash.HasValue && !Verify(b,27,33).Cash.HasValue,"missing closing day never reuses a stale balance");
+            b.Close(34,b.Cash);
+            Check(Verify(b,27,34).Profit==74,"same result after restart close");
+            Check(Verify(b,35,35).Cash==690 && Verify(b,35,35).Profit==0,"quiet new day");
+
+            var mixed=new Entry {Day=35,Kind=Kind.Post};
+            mixed.Lines.Add(new Line {Debit=A.Cash,Credit=A.Sales,Amount=90,Flow=Flow.Operating});
+            mixed.Lines.Add(new Line {Debit=A.Expense,Credit=A.Cash,Amount=20,Flow=Flow.Operating});
+            mixed.Lines.Add(new Line {Debit=A.Cash,Credit=A.Debt,Amount=50,Flow=Flow.Financing});
+            Check(CashMovements.Amount(mixed,ActivityFilter.Received)==140 &&
+                CashMovements.Amount(mixed,ActivityFilter.Paid)==-20 &&
+                CashMovements.Amount(mixed,ActivityFilter.Received,Flow.Operating)==90 &&
+                CashMovements.Amount(mixed,ActivityFilter.All)==120 &&
+                !CashMovements.Matches(b,mixed,ActivityFilter.Paid,Flow.Financing),"multi-direction journal breakdown");
+            Check(ShopSummary.Contribution(mixed,Book.Income)==70 &&
+                ShopSummary.Contribution(mixed,new[]{A.Expense})==-20 &&
+                ShopSummary.Contribution(mixed,new[]{A.Sales})==90,"same voucher, different profit components");
+            mixed.Kind=Kind.Transfer;
+            Check(ShopSummary.Contribution(mixed,Book.Income)==0,"closing transfers are not profit");
+            Console.WriteLine("Shop summary: "+checks+" checks for open and closed profit, cash, gaps, and source vouchers passed.");
+        }
+    }
+}

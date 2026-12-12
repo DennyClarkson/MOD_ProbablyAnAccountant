@@ -143,6 +143,22 @@ namespace ProbablyAccountant
                     pages.Add((lang,f));
                 }
                 Add("journal",1,56,x=>{x.Account=1;x.CashFlow=Flow.Operating;x.SealedOnly=true;});
+                Add("journal",29,56,x=>{x.Activity=ActivityFilter.Received;x.Filters=true;x.Advanced=true;x.Dates=true;});
+                Add("journal",29,56,x=>{x.Activity=ActivityFilter.Paid;x.CashFlow=Flow.Operating;x.Filters=true;});
+                Add("journal",29,56,x=>{x.Activity=ActivityFilter.Activity;x.Focus=ProbablyAccountant.Book.Income;x.Metric="net";});
+                Add("journal",29,56,x=>{x.Activity=ActivityFilter.Activity;x.Focus=new[]{A.Cost};x.Metric="shopSoldCost";x.Filters=true;});
+                Add("voucher",29,56,x=>{x.Selected=tap;x.Raw=true;});
+                Add("journal",29,56,x=>{x.Activity=ActivityFilter.Activity;x.Focus=StockAccounts;x.Metric="whyStock";x.Adjustment=true;});
+                Add("overview",8,14,x=>{x.Explain=true;x.Dates=true;});
+                Add("overview",57,56,x=>x.Span=7);
+                Add("overview",58,59);
+                Add("overview",57,61,x=>x.Explain=true);
+                Add("overview",60,60,x=>x.Advanced=true);
+                Add("overview",60,60,x=>x.Explain=true);
+                Add("preview",62,62);
+                Add("preview",57,62,x=>x.Explain=true);
+                Add("tDaily",62,62,x=>x.Bookmarks=true);
+                Add("tDaily",57,62,x=>{x.Span=28;x.Dates=true;x.Advanced=true;});
                 Add("journal",1,57,x=>x.Quality=Reconciliation.Unresolved);
                 Add("review",57,57,x=>x.Span=7);
                 Add("statements",57,57,x=>x.Span=7);
@@ -260,12 +276,12 @@ namespace ProbablyAccountant
                         if(button.name.StartsWith("CSA.",StringComparison.Ordinal) && button.colors.fadeDuration!=0)
                             Emit(at+" fading "+button.name);
                     var active=page.GetComponentsInChildren<Button>(false).Where(button=>button.name=="CSA.Record").ToArray();
-                    if(active.Length!=usedRows || active.Length>Rows || records.Count>Rows) Emit(at+" record count");
+                    if(active.Length!=usedRows || active.Length>MaxRecords || records.Count>MaxRecords) Emit(at+" record count");
                     foreach(var record in active)
                     {
                         if(!record.targetGraphic.raycastTarget || record.GetComponentsInChildren<TextMeshProUGUI>(false).Any(cell=>cell.raycastTarget))
                             Emit(at+" fragmented hit area");
-                        var tip=record.GetComponent<CustomUITooltipTrigger>();
+                        var tip=record.GetComponent<PageHint>();
                         if(!tip || string.IsNullOrEmpty(tip.tooltipText)) Emit(at+" missing row tooltip");
                     }
                     if(v.Page=="memoGroup" || v.Page=="voucher" && (v.Selected==tap || v.Selected==pour))

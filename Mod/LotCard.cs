@@ -36,7 +36,7 @@ namespace ProbablyAccountant
             Compact(ItemNames.IndexLabel(name,"",55),626,true);
             ui.Last.text.fontSizeMax=ui.Last.text.fontSize=25;
             ui.Last.text.fontStyle=FontStyles.Bold;
-            ui.WithTooltip((name+"\n"+key).Replace("<","(").Replace(">",")"));
+            Hint((name+"\n"+key).Replace("<","(").Replace(">",")"));
             Button(T("lotJournal"),()=>Find(key),260,true);
             End();
             if(!live) { Text(T("lotSpent"),892);return; }
@@ -108,7 +108,7 @@ namespace ProbablyAccountant
                 Button(VoucherId(i),Open,115);
                 Compact(T("day",e.Day),104);
                 Link(LotStep(e,key),Open,315);
-                ui.WithTooltip((ItemNames.Details(e.Item,Book,i)+"\n"+e.Id).Replace("<","(").Replace(">",")"));
+                Hint((ItemNames.Details(e.Item,Book,i)+"\n"+e.Id).Replace("<","(").Replace(">",")"));
                 Compact(e.Missing?T(e.Estimated?"estBoth":"missingShort"):e.Estimated?T("estShort"):"",118,e.Missing);
                 var cost=Book.TraceCost(i,key);
                 if(cost.HasValue) Amount(cost.Value,Open,192);
