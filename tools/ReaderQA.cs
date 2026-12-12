@@ -24,9 +24,15 @@ namespace ProbablyAccountant
             int count=0, labels=0, warnings=0;
             var recorded=new HashSet<string>();
             var pages=new List<(string,View)>();
+            var summaryKeys=ModHelper.ReadModFileText(Id,"Localization/en.csv").Split('\n')
+                .Select(s=>s.Split(',')[0]).Where(s=>s.StartsWith("txn",StringComparison.Ordinal) ||
+                    s.StartsWith("svc",StringComparison.Ordinal) || s=="repo" ||
+                    s.Length>1 && s[0]=='k' && char.IsUpper(s[1])).ToArray();
+            int summaries=0;
             var test=new Book("synthetic-reader-check",1);
             test.Opening(A.Cash,100000m);
             test.Import(new Part("test/coffee","beans",5),100m);
+            int fill=-1, sale=-1, missing=-1, rental=-1;
             for(int d=1;d<=57;d++)
             {
                 var p=new Part("printed.sample.item.0000000000000000000000000000000000000","probe");
@@ -38,6 +44,18 @@ namespace ProbablyAccountant
                 {
                     test.Issue("recipe.unfinished#57","recipe#47");
                     test.BaseReceipt("inventory.in#57",new Part("item/115/water_ration_small","water_ration_small"),5);
+                    var bottle=new Part("item/398/wine_bottle","wine_bottle");
+                    var water=new Part("item/114/water_ration","water_ration");
+                    test.Gift("bottle",bottle);
+                    test.Buy("bulk",36,new Part(water.Key,water.Type,1,2),new Part("item/116/water_ration","water_ration",1,1));
+                    fill=test.Journal.Count;
+                    test.BottleInputs(test.Id("wine.water"),bottle,new[]{water},false);
+                    sale=test.Journal.Count;
+                    test.Sell(test.Id("test.sale"),15,bottle);
+                    missing=test.Journal.Count;
+                    test.Issue(test.Id("power.unmatched"),"print/item/501/printer");
+                    rental=test.Journal.Count;
+                    test.LeaseClose(true,209,0);
                 }
                 test.Close(d,test.Cash);
             }
@@ -47,7 +65,7 @@ namespace ProbablyAccountant
                 {
                     int n=key=="statements"?4:key=="charts"?10:key=="ratios"?12:1;
                     for(int i=0;i<n;i++) pages.Add((lang,new View{
-                        Page=key, From=29, To=56, Span=28, Selected=3, Sheet=i, Chart=i, Weekly=i%2==0,
+                        Page=key, From=29, To=56, Span=28, Selected=key=="voucher"?3:-1, Sheet=i, Chart=i, Weekly=i%2==0,
                         Compare=true, Expanded=i, Focus=key=="account"?new[]{A.Cash}:null
                     }));
                 }
@@ -67,6 +85,9 @@ namespace ProbablyAccountant
                     Add("evidence",29,56,x=>x.Evidence=evidence);
                 Add("journal",1,57,x=>{x.Filter="item/115/water_ration_small";x.Exact=true;});
                 Add("history",57,57);
+                foreach(int selected in new[]{fill,sale,missing,rental}) Add("voucher",57,57,x=>x.Selected=selected);
+                Add("tDaily",8,21);
+                for(int j=0;j<summaryKeys.Length;j+=Rows) Add("journal",1,56,x=>x.Selected=j);
             }
             bool restored=false;
             void Restore()
@@ -82,7 +103,8 @@ namespace ProbablyAccountant
                     if(block) block.interactable=true;
                     Render();
                 }
-                Main.Warn("QA result pages="+count+" labels="+labels+" flags="+warnings+" synthetic="+
+                if(summaries!=2*summaryKeys.Length) Emit("summary coverage="+summaries+" expected="+2*summaryKeys.Length);
+                Main.Warn("QA result pages="+count+" labels="+labels+" summaries="+summaries+" flags="+warnings+" synthetic="+
                     test.LastClose(56).Seal.Valuation+" sourceUnchanged="+ReferenceEquals(source,Main.Current));
             }
             void Emit(string line)
@@ -100,6 +122,21 @@ namespace ProbablyAccountant
                     Render();
                     var page=ui.Handle.ContentRoot;
                     var at=(Language=="English"?"en":"zh")+"/"+v.Page;
+                    if(v.Page=="journal" && v.Selected>=0)
+                    {
+                        // Exercise every localised summary in the real cell,
+                        // with the same available width, wrapping and typeface.
+                        int i=v.Selected;
+                        foreach(var btn in page.GetComponentsInChildren<Button>(false))
+                        {
+                            if(i>=summaryKeys.Length || i>=v.Selected+Rows) break;
+                            if(btn.name!="CSA.Link" || btn.GetComponent<LayoutElement>()?.preferredWidth!=SummaryWidth) continue;
+                            var txt=btn.GetComponentInChildren<TextMeshProUGUI>(false);
+                            txt.text=T(summaryKeys[i++]);
+                            Paper.Typeface(txt);
+                            summaries++;
+                        }
+                    }
                     var block=page.GetComponent<CanvasGroup>()??page.gameObject.AddComponent<CanvasGroup>();
                     block.interactable=false;
                     ModHelper.Delay(Id,.09f,()=>{

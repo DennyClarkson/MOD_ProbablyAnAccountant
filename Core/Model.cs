@@ -59,7 +59,19 @@ namespace ProbablyAccountant
         public Kind Kind;
         public bool Estimated, Missing;
         public List<Line> Lines=new List<Line>();
-        // Only day seals carry these. A historical model and policy belong to their own day.
+        // Nonposting amounts for changes of lot within one account.
+        public decimal? InternalCost;
+        internal bool CanTransfer => Kind==Kind.Move || Kind==Kind.Start || Kind==Kind.Finish;
+        internal decimal? SaleGross
+        {
+            get
+            {
+                if (Kind!=Kind.Sell || Missing || !Lines.Any(l=>l.Credit==A.Sales || l.Debit==A.Cost))
+                    return null;
+                return -Lines.Sum(l=>l.Delta(A.Sales)+l.Delta(A.Cost));
+            }
+        }
+        // Historical valuation and policy belong to their own day.
         public bool Impairment;
         public decimal Rate;
         public decimal? Valuation;
@@ -138,6 +150,7 @@ namespace ProbablyAccountant
         }
         public decimal Balance(A a) => balances[(int)a];
         public decimal Cash => Balance(A.Cash);
+        internal bool HasPosting(string id) => ids.Contains(id);
         public string Id(string source) => source+"#"+(Journal.Count+1);
         public Book(string run,int day)
         {

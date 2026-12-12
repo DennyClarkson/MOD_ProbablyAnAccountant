@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 
 namespace ProbablyAccountant
@@ -22,10 +23,21 @@ namespace ProbablyAccountant
         {
             internal Rule Rule;
             internal Book Owner;
-            internal int Cash;
+            internal int Cash, Position;
             internal decimal Posted, Receivable;
             internal bool Settled;
             internal Dictionary<string, Part> Items;
+            internal Transfer Transfer;
+        }
+
+        // A customer can return our other goods from the same box. Freeze the
+        // candidates by identity, then check reductions across the entire pool.
+        sealed class Transfer
+        {
+            internal HashSet<GameItem> Owned;
+            internal Dictionary<GameItem, Part[]> Candidates;
+            internal Dictionary<string, Part> Pools;
+            internal Dictionary<string, decimal> Booked;
         }
 
         static readonly Dictionary<MethodBase, Rule> Rules = new Dictionary<MethodBase, Rule>();
@@ -64,6 +76,14 @@ namespace ProbablyAccountant
             Add("LouOperativeHelper", "GiveLocker", "lou.locker", A.Other, new[] { typeof(bool) }, "lou_locker");
             Add("LouOperativeHelper", "CollectLocker", "lou.handover", A.Loss, null, "lou_locker");
             Add("LouOperativeHelper", "RemoveTransmitters", "lou.return", A.Loss, null, "republic_transmitter");
+            Add("LouToyBoxHelper", "GiveToyBox", "lou.custody", A.Other);
+            Add("LouToyBoxHelper", "CollectBox", "lou.custody.return", A.Loss);
+            Add("LouOperativeHelper", "OnMorning", "lou.thanks", A.Other, null, "storage_bay_expansion_kit");
+            // Li offers prototypes for sale on his first visit. Only the
+            // finale's dialogue start action grants the note and two samples.
+            Add("StoreClientListWanted+<>c__DisplayClass36_0", "<CreateWanted6Finale>b__0", "li.finale", A.Other,
+                null, "handnote", "pink_alt_injector");
+            Add("StoreClientUniqueList+<>c__DisplayClass46_0", "<CreateOfficerLunInspection>b__0", "lun.seizure", A.Loss);
             Add("ShareholderHelper", "HandleDividends", "shareholder", A.Other, null,
                 "beerCase", "red_beer", "common_ore", "dream_dust", "pink_injector");
 
@@ -129,17 +149,145 @@ namespace ProbablyAccountant
         [HarmonyTargetMethods]
         static IEnumerable<MethodBase> Targets() => Rules.Keys;
 
+        // A reveal can reuse any of Lou's visits. OnItemBought has already
+        // stripped the donation feature from the item, but not from the client.
+        static readonly HashSet<string> LouVisits = new HashSet<string> {
+            "wanted5", "wanted5morning", "louBombVisit", "louBoxDrop", "louBoxCollect", "louDisguise", "louDemandCollect"
+        };
+        static readonly ConditionalWeakTable<GameItem, Book> Unnumbered = new ConditionalWeakTable<GameItem, Book>();
+
+        internal static bool TryLouHandOver(Book b, GameItem item, int cash, StoreClient client)
+        {
+            if (cash != 0 || client == null || !LouVisits.Contains(client.identifier) ||
+                client.clientItemFeatureBuying?.Contains("bribeDonation") != true ||
+                ModHelper.GetGameVersion() != "1.0.1.5") return false;
+            if (item == null || !GeneralHelper.IsItemEffectivelyOwned(item)) return true;
+            if (item.uniqueId <= 0 && Unnumbered.TryGetValue(item, out var owner) && owner == b) return true;
+            var owned = new[] { item }.Concat(item.FindAllChildItems()).Distinct()
+                .Where(i => i != null && GeneralHelper.IsItemEffectivelyOwned(i));
+            int index = 0;
+            foreach (var part in owned.SelectMany(Economy.Components))
+            {
+                string id = item.uniqueId > 0 ? "story.lou.goods/" + b.Day + "/" + item.uniqueId + "/" + index++
+                    : b.Id("story.lou.goods");
+                b.Use(id, part, A.Loss);
+            }
+            if (item.uniqueId <= 0)
+            {
+                Unnumbered.Remove(item);
+                Unnumbered.Add(item, b);
+            }
+            return true;
+        }
+
+        static bool Inspected(GameItem item)
+        {
+            if (!item.IsTag("NARCOTIC")) return false;
+            var shop = EmporiumEntry.Instance;
+            var parent = item.parentInventory;
+            return parent != null && (parent == shop.invElement || parent == shop.frontInvinvElement ||
+                parent == shop.backInvinvElement || parent == shop.showcaseElement);
+        }
+
+        static IEnumerable<GameItem> RootsAndContents(HashSet<GameItem> owned, Func<GameItem, bool> root)
+        {
+            var selected = new HashSet<GameItem>(owned.Where(root));
+            foreach (var item in selected.ToArray()) selected.UnionWith(item.FindAllChildItems().Where(owned.Contains));
+            return selected;
+        }
+
+        static Transfer BeforeTransfer(Rule rule, Book b)
+        {
+            if (rule.Source != "story.lun.seizure" && rule.Source != "story.lou.custody" &&
+                rule.Source != "story.lou.custody.return") return null;
+            var owned = new HashSet<GameItem>(Economy.Stock());
+            var transfer = new Transfer { Owned = owned, Booked = b.Lots.ToDictionary(x => x.Key, x => x.Value.Qty) };
+            if (rule.Source == "story.lou.custody") return transfer;
+            var candidates = rule.Source == "story.lun.seizure" ? RootsAndContents(owned, Inspected)
+                : RootsAndContents(owned, item => item.IsTag("LOU_TOY_BOX_TAG"));
+            transfer.Candidates = candidates.ToDictionary(i => i, i => Economy.Components(i).ToArray());
+            var keys = new HashSet<string>(transfer.Candidates.Keys.Select(Economy.Key));
+            transfer.Pools = Group(owned.Where(i => keys.Contains(Economy.Key(i))).SelectMany(Economy.Components));
+            return transfer;
+        }
+
+        static void AfterTransfer(Snapshot state, Book b)
+        {
+            var transfer = state.Transfer;
+            string source = state.Rule.Source;
+            if (Economy.Cash != state.Cash || b.Cash != state.Posted)
+            {
+                b.Issue(b.Id(source + ".mismatch"));
+                return;
+            }
+            var owned = new HashSet<GameItem>(Economy.Stock());
+            bool receipt = source == "story.lou.custody";
+            Dictionary<string, Part> changes;
+            if (receipt)
+            {
+                var added = RootsAndContents(owned, i => i.IsTag("LOU_TOY_BOX_TAG") && !transfer.Owned.Contains(i))
+                    .Where(i => !transfer.Owned.Contains(i) && (i.IsTag("LOU_TOY_BOX_TAG") || i.IsTag("LOU_TOY_TAG")));
+                changes = Group(added.SelectMany(Economy.Components));
+            }
+            else
+            {
+                var gone = Group(transfer.Candidates.Where(p => !owned.Contains(p.Key)).SelectMany(p => p.Value));
+                var remaining = Group(owned.Where(i => transfer.Pools.ContainsKey(Economy.Key(i))).SelectMany(Economy.Components));
+                changes = new Dictionary<string, Part>();
+                foreach (var part in Increases(remaining, transfer.Pools))
+                {
+                    if (gone.TryGetValue(part.Key, out var candidate) && candidate.Qty >= part.Qty)
+                        changes.Add(part.Key, part);
+                    else b.Issue(b.Id(source + ".mismatch"), part.Key);
+                }
+            }
+            foreach (var part in changes.Values)
+            {
+                transfer.Booked.TryGetValue(part.Key, out decimal prior);
+                decimal posted = (b.Lots.TryGetValue(part.Key, out var lot) ? lot.Qty : 0) - prior;
+                if (posted != 0)
+                {
+                    if (posted != (receipt ? part.Qty : -part.Qty)) b.Issue(b.Id(source + ".mismatch"), part.Key);
+                    continue;
+                }
+                if (receipt) b.Gift(b.Id(source + ".grant"), part);
+                else b.Use(b.Id(source), part, A.Loss);
+            }
+        }
+
         static bool SurrendersContainer(Rule rule) =>
             rule.Source == "story.lou.handover" || rule.Source == "story.eleanor.crate";
 
         static bool GrantOnly(Rule rule) =>
             rule.Source == "story.mentor" || rule.Source == "story.georgio.luck" ||
             rule.Source == "story.supplier" || rule.Source == "story.shareholder" ||
-            rule.Source == "story.eleanor.farewell";
+            rule.Source == "story.eleanor.farewell" || rule.Source == "story.lou.thanks" ||
+            rule.Source == "story.li.finale";
+
+        // OnMorning also runs before Lou's first visit. Skip a full inventory
+        // scan until a branch can have an outstanding thank-you delivery.
+        static bool WaitingForThanks()
+        {
+            var data = PlayerStore.Instance.storeClientData;
+            return data != null && !data.isLouThankYouGiven &&
+                (data.louTrapDay >= 0 || data.louLockerPaidDay >= 0 || data.louDemandDay >= 0);
+        }
+
+        static bool NestedGrant(Snapshot state, Book b, Part item)
+        {
+            for (int i = state.Position; i < b.Journal.Count; i++)
+            {
+                if (!Book.Mentions(b.Journal[i], item.Key)) continue;
+                decimal prior = state.Items.TryGetValue(item.Key, out var part) ? part.Qty : 0;
+                if (!b.Lots.TryGetValue(item.Key, out var lot) || lot.Qty != prior + item.Qty)
+                    b.Issue(b.Id(state.Rule.Source + ".mismatch"), item.Key);
+                return true;
+            }
+            return false;
+        }
 
         static Dictionary<string, Part> Items(Rule rule, Dictionary<string, Part> prior = null)
         {
-            var result = new Dictionary<string, Part>();
             var stock = Economy.Stock();
             var selected = new HashSet<GameItem>(stock.Where(x => rule.Items.Contains(x.identifier)));
             if (SurrendersContainer(rule))
@@ -155,8 +303,13 @@ namespace ProbablyAccountant
                 }
                 else selected.UnionWith(stock.Where(i => prior.ContainsKey(Economy.Key(i))));
             }
-            foreach (var item in selected)
-            foreach (var part in Economy.Components(item))
+            return Group(selected.SelectMany(Economy.Components));
+        }
+
+        static Dictionary<string, Part> Group(IEnumerable<Part> parts)
+        {
+            var result = new Dictionary<string, Part>();
+            foreach (var part in parts)
             {
                 if (result.TryGetValue(part.Key, out var old)) old.Qty += part.Qty;
                 else result.Add(part.Key, part);
@@ -168,10 +321,16 @@ namespace ProbablyAccountant
         {
             __state = null;
             if (!Rules.TryGetValue(__originalMethod, out var rule)) return;
-            __state = Economy.Capture(rule.Source, () => new Snapshot {
-                Rule = rule, Owner = Main.Current, Cash = Economy.Cash, Posted = Main.Current.Cash,
-                Receivable = rule.Account == A.Receivable ? Main.Current.Balance(A.Receivable) : 0,
-                Items = rule.Items.Length == 0 ? null : Economy.Capture(rule.Source + ".items", () => Items(rule))
+            __state = Economy.Capture(rule.Source, () =>
+            {
+                if (rule.Source == "story.lou.thanks" && !WaitingForThanks()) return null;
+                var b = Main.Current;
+                return new Snapshot {
+                    Rule = rule, Owner = b, Cash = Economy.Cash, Posted = b.Cash, Position = b.Journal.Count,
+                    Receivable = rule.Account == A.Receivable ? b.Balance(A.Receivable) : 0,
+                    Transfer = BeforeTransfer(rule, b),
+                    Items = rule.Items.Length == 0 ? null : Economy.Capture(rule.Source + ".items", () => Items(rule))
+                };
             });
         }
 
@@ -183,6 +342,8 @@ namespace ProbablyAccountant
             Economy.Observe(rule.Source, b =>
             {
                 if (!ReferenceEquals(b, __state.Owner)) return;
+                if (rule.Source == "story.lou.thanks" && !PlayerStore.Instance.storeClientData.isLouThankYouGiven) return;
+                if (__state.Transfer != null) { AfterTransfer(__state, b); return; }
                 decimal change = (decimal)Economy.Cash - __state.Cash;
                 decimal booked = b.Cash - __state.Posted;
                 if (rule.Account == A.Goods)
@@ -226,7 +387,8 @@ namespace ProbablyAccountant
                 }
                 if (__state.Items != null)
                     foreach (var item in Increases(__state.Items, Items(rule)))
-                        b.Gift(b.Id(rule.Source + ".grant"), item);
+                        if (!GrantOnly(rule) || !NestedGrant(__state, b, item))
+                            b.Gift(b.Id(rule.Source + ".grant"), item);
             });
         }
 

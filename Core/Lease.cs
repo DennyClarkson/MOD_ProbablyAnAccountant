@@ -10,6 +10,36 @@ namespace ProbablyAccountant
         static decimal Earned(decimal quote,int days) => Round(Math.Max(0,quote)*days/Period.Week);
         string RentId => "rent/"+Day;
         string GraceId => "rent.grace/"+Day;
+        // Only repair a recognisable old import on the current day. A paid
+        // instalment with no allocation is unresolved, never a new opening.
+        internal void ReviewMortgage(decimal borrowed, decimal down, decimal remaining, bool missingDown, bool missingTerm)
+        {
+            if (remaining <= 0 || down <= 0) return;
+            decimal shop = Balance(A.Shop), debt = -Balance(A.Debt);
+            bool fixShop = missingDown && shop == borrowed;
+            bool fixDebt = missingTerm && debt == 0;
+            if ((!fixShop && !fixDebt) || (!fixShop && shop != borrowed+down) ||
+                (!fixDebt && debt != remaining)) return;
+            bool opened = false, terms = false;
+            for (int i=Journal.Count-1;i>=0;--i)
+            {
+                var e=Journal[i];
+                if (e.Kind==Kind.Gap) break;
+                if (e.Id.StartsWith("mortgage.schedule#",StringComparison.Ordinal)) return;
+                if (e.Id.StartsWith("mortgage.terms#",StringComparison.Ordinal)) terms=true;
+                foreach(var line in e.Lines)
+                {
+                    if (line.Delta(A.Shop)==0) continue;
+                    if (opened || e.Kind!=Kind.Opening || line.Credit!=A.Capital || line.Delta(A.Shop)!=shop) return;
+                    opened=true;
+                }
+            }
+            if (!opened || fixDebt && !terms) return;
+            Record("mortgage.review/"+Day,Kind.Post,"",d=>{
+                if(fixShop) d.Pair(A.Shop,A.Capital,down);
+                if(fixDebt) d.Pair(A.Capital,A.Debt,remaining);
+            });
+        }
         public void LeaseOpening(decimal quote,decimal arrears)
         {
             if(Entries(Day,Day).Any(e=>e.Kind==Kind.Opening &&
@@ -22,7 +52,9 @@ namespace ProbablyAccountant
         }
         public void LeaseClose(bool renting,decimal quote,decimal arrears)
         {
-            if(ids.Contains(RentId) || ids.Contains(GraceId)) return;
+            // A grace promise can be followed by a purchase that ends the
+            // lease on the same day. Do not defer its release to a new week.
+            if(ids.Contains(RentId) || renting && ids.Contains(GraceId)) return;
             decimal due=renting?arrears+Earned(quote,1+(Day-1)%Period.Week):0;
             if(!renting && Balance(A.RentDue)==0) return;
             Record("rent.use/"+Day,Kind.Rent,"",d=>{

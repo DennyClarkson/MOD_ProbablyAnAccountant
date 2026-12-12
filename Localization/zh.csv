@@ -135,7 +135,7 @@ full,完整期间
 open,尚未日结
 verified,已核对
 pending,待核对，利润可能不完整
-estimated,含估计成本
+estimated,含估计
 missing,成本或来源待核
 prior,上期
 current,本期
@@ -560,3 +560,39 @@ evidenceDays,本期已结 {0} 天，应结 {1} 天。点击凭证号查当天的
 txnGeorgioOpening,期初 · 乔治奥未还本金
 apBridgeLoan,经营价值 {0} ＋ 超额现金 {1} ＋ 未收本金 {2} − 债务 {3} ＝ 基准权益 {4}
 apLoan,可识别的乔治奥借款按未收回本金面值加入各情景。未赚取的利息和售货机待收款不另加。
+svcConverter,转换器夜间服务费
+txnPowerMiss,用电归属待核
+txnLun,突击检查没收
+txnLouCustody,代管物品接收
+txnLouReturn,返还代管物品
+txnLouGoods,实物抵偿
+txnLouThanks,卢的答谢 · 仓储扩容套件
+txnLiThanks,回访答谢 · 手记与赠品
+csvInternal,科目内转移成本
+csvGross,单笔商品毛利
+basisPower,同一张转换器账单按可核实的用电份额分摊。这里只调整生产成本，现金已在原账单扣除。
+basisBottle,按饮用前后物品的基础价值，估算保留在空瓶中的成本。
+basisOpen,期初成本含基础价值估计或拆分估计。缺少可靠购价时，按可读的基础价值入账。
+basisPurchase,整批实付按各项数量和基础价值分摊。单项成本为估计，付款总额取自交易。
+basisSaleSplit,多项售价按数量和基础价值分摊，成本沿用各自批次。收款总额取自交易。
+basisSale,售价取自成交记录。售出批次含估计成本，毛利也会受影响。
+basisOutputs,归集成本按各产出的数量和基础价值分摊，单项金额含估计。
+basisInherit,沿用原批次的估计成本。可点开下方关联凭证核对投入。
+basisBase,成本按可读取的基础价值估算。
+basisImpair,按结账时的基础价值估算净变现额，转回不超过原始成本。
+basisPartial,这笔金额涉及估计或分摊。可结合物品明细和同批凭证核对。
+memoCost,科目内转移成本
+memoOnly,仅作备查
+memoReceipt,据原始入库凭证核实
+memoHint,同一科目内调拨只改变各批成本，不增加借贷发生额，也不影响现金。
+memoGross,本单商品毛利
+memoEstGross,本单商品毛利（估计）
+priorEvidence,相关早期凭证  ·  最近三张
+periodMulti,跨期查询
+periodDateRange,第 {0} 至 {1} 周
+basisRent,按本周店租和已使用天数累计计提，付款或获宽限时按实际金额调整。
+txnMortgageReview,校准旧档购店合同
+txnMortgageUnknown,购店合同待核
+txnOpeningRent,期初应付房租
+explainMortgage,合同期限、未偿本金或本期扣款无法核对。请对照店铺贷款面板。
+explainPower,转换器已经付费，这批用电占比无法确认。未分配金额暂留在经营费用。

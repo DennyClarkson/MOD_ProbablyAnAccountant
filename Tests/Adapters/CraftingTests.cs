@@ -162,9 +162,10 @@ namespace ProbablyAccountant
             var converter = machine.batterySlot.Add("converter");
             void Power(GameItem source)
             {
-                int before = Store.playerCash;
+                object[] meter = { null };
+                CraftHook("Converter", "Prefix", meter);
                 Store.playerCash -= 3;
-                CraftHook("Converter", "Postfix", source, true, before);
+                CraftHook("Converter", "Postfix", source, true, meter[0]);
             }
             Power(converter);
             machine.tags[MachineProgressHelper.MACHINE_STATE_TAG] = 1;
@@ -313,6 +314,7 @@ namespace ProbablyAccountant
             PrinterCosts();
             PrintInterruptions();
             RecipeCosts();
+            PowerReplay();
         }
     }
 }

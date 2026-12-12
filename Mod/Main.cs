@@ -8,7 +8,7 @@ namespace ProbablyAccountant
 {
     public sealed class Main : IMod
     {
-        const string Key="ledger", LimitKey="ledger_limit";
+        const string Key="ledger", LimitKey="ledger_limit", BackupLimitKey="ledger_limit_backup";
         static string recoveryMark;
         static ModLog log;
         static ModConfig config;
@@ -17,12 +17,14 @@ namespace ProbablyAccountant
         static ConfigEntry<string> language;
         static PlayerStore owner;
         static Book book;
-        static int sleeping;
+        static int sleeping,ownerSlot;
         static bool fresh,readOnly,detachPending;
         internal static bool Blocked { get; private set; }
         internal static int ClosedDay => Current?.LastClose(Current.Day-1)?.Seal.Day??0;
         internal static bool Desktop => desk.Value;
-        internal static Book Current => book!=null && PlayerStore.HasInstance && ReferenceEquals(owner,PlayerStore.Instance)?book:null;
+        static string RunFor(PlayerStore store) => string.IsNullOrEmpty(store.runID)?"slot:"+store.saveSlotId:store.runID;
+        internal static Book Current => book!=null && PlayerStore.HasInstance && ReferenceEquals(owner,PlayerStore.Instance) &&
+            owner.saveSlotId==ownerSlot && RunFor(owner)==book.Run ? book : null;
         internal static bool Impair => impair.Value;
         internal static int Rate => rate.Value;
         internal static void Warn(string message) => log.Warning(message);
@@ -83,7 +85,12 @@ namespace ProbablyAccountant
             try { action(); }
             catch(Exception ex) { Warn(ex.ToString()); }
         }
-        static void Begin(string _) { Reset(); fresh=true; }
+        static void Begin(string _)
+        {
+            Reset();
+            owner=PlayerStore.HasInstance?PlayerStore.Instance:null;
+            fresh=true;
+        }
         static void Sleep() => sleeping=StoreStation.GetDayCounter();
         static void Wake() => log.Log("CSA wake "+StoreStation.GetDayCounter()+" / "+Economy.Cash);
         static void Mount()
@@ -93,23 +100,54 @@ namespace ProbablyAccountant
         }
         static byte[] Read(string key) => ModHelper.ReadModDataFileBytes(Id,key);
         static void Write(string key,byte[] bytes) => ModHelper.WriteModDataFileBytes(Id,key,bytes);
-        static void PreserveLimit()
+        static int LimitedDay(string token,string key,int day)
         {
-            if(string.IsNullOrEmpty(recoveryMark)) return;
+            string mark=ModHelper.GetModData(Id,key,null);
+            if(mark=="") throw new InvalidOperationException("Empty checkpoint recovery limit");
+            return Storage.RecoveryDay(token,mark,day);
+        }
+        static bool StageLimit(string key)
+        {
             try
             {
-                ModHelper.SetModData(Id,LimitKey,recoveryMark);
-                if(ModHelper.GetModData(Id,LimitKey,"")!=recoveryMark) Warn("Checkpoint recovery limit was not staged");
+                if(ModHelper.GetModData(Id,key,null)==recoveryMark) return true;
+                ModHelper.SetModData(Id,key,recoveryMark);
+                if(ModHelper.GetModData(Id,key,null)==recoveryMark) return true;
             }
-            catch(Exception ex) { Warn("Checkpoint recovery limit: "+ex.Message); }
+            catch(Exception ex) { Warn(key+": "+ex.Message); }
+            return false;
+        }
+        static void PreserveLimit()
+        {
+            // An unreadable pointer must remain intact. Retry the primary key
+            // on every save even when a fallback was staged on a prior attempt.
+            if(recoveryMark==null || StageLimit(LimitKey)) return;
+            if(StageLimit(BackupLimitKey)) Warn("Checkpoint recovery limit staged in backup key");
+            else Warn("Cannot persist checkpoint recovery limit. A future branch may return after reload. Restore a paired backup.");
+        }
+        static void ClearLimit(string key)
+        {
+            // The new pointer has already been verified. A leftover limit for
+            // another token is harmless and can be removed on the next save.
+            try
+            {
+                if(ModHelper.GetModData(Id,key,null)==null) return;
+                ModHelper.RemoveModData(Id,key);
+                if(ModHelper.GetModData(Id,key,null)!=null) Warn("Recovery limit cleanup pending: "+key);
+            }
+            catch(Exception ex) { Warn("Recovery limit cleanup pending: "+key+" "+ex.Message); }
         }
         static void DetachFuture()
         {
-            // Clear the in-memory key before any import or file write can fail.
+            // Keep the original cutoff until a replacement token is verified.
+            // Removal and every later file or dictionary write can fail.
             detachPending=true;
+            PreserveLimit();
+            try { ModHelper.RemoveModData(Id,Key); }
+            catch(Exception ex) { Warn("Unable to remove future checkpoint: "+ex.Message); }
             try
             {
-                ModHelper.RemoveModData(Id,Key);
+                if(!string.IsNullOrEmpty(ModHelper.GetModData(Id,Key,""))) ModHelper.SetModData(Id,Key,"");
                 detachPending=!string.IsNullOrEmpty(ModHelper.GetModData(Id,Key,""));
                 if(detachPending) Warn("Future checkpoint still attached, retrying on save");
             }
@@ -120,16 +158,20 @@ namespace ProbablyAccountant
         {
             int day=StoreStation.GetDayCounter();
             var store=PlayerStore.Instance;
-            string run=string.IsNullOrEmpty(store.runID)?"slot:"+store.saveSlotId:store.runID;
+            string run=RunFor(store);
             string token=initial?"":ModHelper.GetModData(Id,Key,"");
             Book next=null;
             if(!string.IsNullOrEmpty(token))
             {
                 int eligible=0;
-                string mark=ModHelper.GetModData(Id,LimitKey,"");
                 try {
-                    eligible=Storage.RecoveryDay(token,mark,day);
-                    next=Storage.RestoreForDay(token,run,eligible,Read,DetachFuture);
+                    // A prior partial write may have left both keys. Apply the
+                    // earliest matching cutoff and never discard a corrupt limit.
+                    eligible=LimitedDay(token,BackupLimitKey,LimitedDay(token,LimitKey,day));
+                    next=Storage.RestoreForDay(token,run,eligible,Read,()=>{
+                        recoveryMark=Storage.RecoveryMark(token,eligible);
+                        DetachFuture();
+                    });
                     if(next==null)
                     {
                         Blocked=true;
@@ -141,10 +183,18 @@ namespace ProbablyAccountant
                     // Keep the original pointer available for recovery, even after
                     // the next save. Never scan for a newer file or another branch.
                     next=null; readOnly=Blocked=true;
-                    recoveryMark=eligible>0?Storage.RecoveryMark(token,eligible):mark;
+                    recoveryMark=eligible>0?Storage.RecoveryMark(token,eligible):null;
                     PreserveLimit();
                     Warn("Unreadable checkpoint: "+ex.Message);
                 }
+            }
+            else if(!initial && (ModHelper.GetModData(Id,LimitKey,null)!=null ||
+                ModHelper.GetModData(Id,BackupLimitKey,null)!=null))
+            {
+                // A verified future branch was detached but its replacement
+                // may never have been published. Keep that gap visible.
+                Blocked=true;
+                Warn("No checkpoint attached after recovery, restarting ledger at day "+day);
             }
             if(next==null || next.Day!=day)
             {
@@ -162,7 +212,7 @@ namespace ProbablyAccountant
             }
             next.Rate=rate.Value/100m;
             next.Reconcile(Economy.Cash);
-            owner=store; book=next; fresh=false; sleeping=0;
+            owner=store; ownerSlot=store.saveSlotId; book=next; fresh=false; sleeping=0;
             log.Log("CSA "+(initial?"new":"loaded")+" day="+book.Day+" cash="+book.Cash+" entries="+book.Journal.Count+
                 " lots="+book.Lots.Count+" checkpoint="+token.Length+" probe="+ModHelper.GetModData(Id,"probe","-"));
             Mount();
@@ -183,11 +233,14 @@ namespace ProbablyAccountant
         }
         static void Checkpoint()
         {
-            if(readOnly) { PreserveLimit(); return; }
-            if(detachPending) DetachFuture();
+            // A save may arrive during a store transition before the init hook.
+            // No retry or recovery flag from the departed owner may touch this slot.
+            if(!PlayerStore.HasInstance || !ReferenceEquals(owner,PlayerStore.Instance)) return;
             if(fresh) Load(true);
             var b=Current;
             if(b==null) return;
+            if(readOnly) { PreserveLimit(); return; }
+            if(detachPending) DetachFuture();
             int actualDay=StoreStation.GetDayCounter();
             if(b.Day!=actualDay) { Blocked=true; Warn("Date mismatch, preserving previous checkpoint"); return; }
             try
@@ -195,22 +248,27 @@ namespace ProbablyAccountant
                 b.Reconcile(Economy.Cash);
                 string token=Storage.Encode(b,Write,Read);
                 string previous=detachPending?"":ModHelper.GetModData(Id,Key,"");
-                ModHelper.SetModData(Id,Key,token);
-                if(ModHelper.GetModData(Id,Key,"")!=token)
+                try
                 {
-                    if(previous.Length==0) ModHelper.RemoveModData(Id,Key);
+                    ModHelper.SetModData(Id,Key,token);
+                    if(ModHelper.GetModData(Id,Key,"")!=token) throw new InvalidOperationException("ModData readback");
+                }
+                catch
+                {
+                    if(string.IsNullOrEmpty(previous)) ModHelper.RemoveModData(Id,Key);
                     else ModHelper.SetModData(Id,Key,previous);
-                    throw new InvalidOperationException("ModData readback");
+                    throw;
                 }
                 Blocked=detachPending=false;
                 recoveryMark=null;
-                if(!string.IsNullOrEmpty(ModHelper.GetModData(Id,LimitKey,""))) ModHelper.RemoveModData(Id,LimitKey);
+                ClearLimit(LimitKey);
+                ClearLimit(BackupLimitKey);
                 log.Log("CSA staged day="+b.Day+" cash="+b.Cash+" entries="+b.Journal.Count+" checkpoint="+token.Length);
             }
             catch(Exception ex) { Blocked=true; Warn("Save not staged: "+ex); }
         }
         [HarmonyPatch(typeof(PlayerStore), nameof(PlayerStore.InitialSave))]
-        static class NewRun { static void Prefix() { Safe(Reset); fresh=true; } }
+        static class NewRun { static void Prefix() => Safe(()=>Begin(null)); }
         [HarmonyPatch(typeof(PlayerStore), nameof(PlayerStore.BeginDay))]
         static class BeforeDay { static void Prefix() => Safe(CloseDay); }
         [HarmonyPatch(typeof(PlayerStore), nameof(PlayerStore.SaveGame))]

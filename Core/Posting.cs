@@ -25,7 +25,15 @@ namespace ProbablyAccountant
             public void Pair(A debit,A credit,decimal amount,Flow flow=Flow.None,string key="")
             {
                 if (amount<0) { Pair(credit,debit,-amount,flow,key); return; }
-                if (amount==0 || debit==credit) return;
+                if (debit==credit)
+                {
+                    // The destination lot absorbs this amount. It is never a
+                    // debit, a credit, or a cash flow on the control account.
+                    if (E.CanTransfer && (amount>0 || !E.Missing))
+                        E.InternalCost=E.InternalCost.GetValueOrDefault()+amount;
+                    return;
+                }
+                if (amount==0) return;
                 if (debit==A.Suspense || credit==A.Suspense) E.Missing=true;
                 if (debit!=A.Cash && credit!=A.Cash) flow=Flow.None;
                 else if(flow==Flow.None && E.Kind!=Kind.Opening) { flow=Flow.Unclassified; E.Missing=true; }

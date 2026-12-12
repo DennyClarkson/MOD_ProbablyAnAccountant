@@ -126,7 +126,7 @@ namespace ProbablyAccountant
                 Call(typeof(Economy), "Service", "Postfix", StoreService.POWER_SERVICE, 5);
             }
             if (supply == "battery" && success) source.charge--;
-            Call(typeof(Economy), "BatteryDraw", "Postfix", source, success, draw[1]);
+            Call(typeof(Economy), "BatteryDraw", "Postfix", source, 1, success, draw[1]);
             ore.Destroy();
             var ingot = furnace.children.Add("metal_ingot", 1, 50);
             if (late) UnityEngine.Time.frameCount++;

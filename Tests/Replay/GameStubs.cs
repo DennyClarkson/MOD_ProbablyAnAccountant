@@ -63,15 +63,30 @@ namespace ProbablyAccountant
         public static string GetGameVersion() => "stub";
         public static ModConfig GetConfig(string id) => new ModConfig();
         public static readonly Dictionary<string,byte[]> Files = new Dictionary<string,byte[]>();
-        public static bool DropWrites;
+        public static readonly HashSet<string> DropKeys = new HashSet<string>();
+        public static bool DropWrites, DropRemovals, ThrowAfterLedgerWrite;
+        public static string ThrowOnRemove;
         public static byte[] ReadModDataFileBytes(string id, string key) =>
             Files.TryGetValue(key, out var bytes) ? (byte[])bytes.Clone() : null;
         public static void WriteModDataFileBytes(string id, string key, byte[] bytes)
         {
             if (!DropWrites) Files[key] = (byte[])bytes.Clone();
         }
-        public static bool RemoveModData(string id, string key) => PlayerStore.Instance.modData.Remove(key);
-        public static void SetModData(string id, string key, string value) => PlayerStore.Instance.modData[key] = value;
+        public static bool RemoveModData(string id, string key)
+        {
+            if (key == ThrowOnRemove) throw new InvalidOperationException("Interrupted removal");
+            return !DropRemovals && PlayerStore.Instance.modData.Remove(key);
+        }
+        public static void SetModData(string id, string key, string value)
+        {
+            if (DropKeys.Contains(key)) return;
+            PlayerStore.Instance.modData[key] = value;
+            if (key == "ledger" && ThrowAfterLedgerWrite)
+            {
+                ThrowAfterLedgerWrite = false;
+                throw new InvalidOperationException("Interrupted ledger update");
+            }
+        }
         public static string GetModData(string id, string key, string fallback) =>
             PlayerStore.Instance.modData.TryGetValue(key, out var value) ? value : fallback;
         public static void Delay(string id, float time, Action action) { }

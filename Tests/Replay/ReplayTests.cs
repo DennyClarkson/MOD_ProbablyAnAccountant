@@ -82,15 +82,26 @@ namespace ProbablyAccountant
             Check(!Mod.Blocked && B.Balance(A.Sales) == -57, "read-only flag leaked across runs");
         }
 
+        static Action LoseBlock(Data data)
+        {
+            string path = null;
+            Storage.Decode(data["ledger"], "run", key => {
+                if (path == null) path = key;
+                return ModHelper.Files[key];
+            });
+            var bytes = ModHelper.Files[path];
+            ModHelper.Files.Remove(path);
+            return () => ModHelper.Files[path] = bytes;
+        }
+
         static void Repair(Data later)
         {
-            var block = ModHelper.Files.First();
-            ModHelper.Files.Remove(block.Key);
+            var repair = LoseBlock(later);
             Load(6, later);
             var same = Save();
             Check(Mod.Blocked && same["ledger"] == later["ledger"], "unreadable pointer lost");
             var stale = Night();
-            ModHelper.Files[block.Key] = block.Value;
+            repair();
             Load(6, same);
             Check(!Mod.Blocked && B.Balance(A.Sales) == -57 && !Save().ContainsKey("ledger_limit"),
                 "same-day repair");
@@ -106,8 +117,7 @@ namespace ProbablyAccountant
 
         static void Future(Data later)
         {
-            var block = ModHelper.Files.First();
-            ModHelper.Files.Remove(block.Key);
+            var repair = LoseBlock(later);
             Load(5, later);
             B.Post("other", A.Receivable, A.Sales, 1);
             var caughtUp = Night();
@@ -115,9 +125,10 @@ namespace ProbablyAccountant
             var past = Night();
             Check(caughtUp["ledger"] == later["ledger"] && past["ledger"] == later["ledger"] &&
                 caughtUp["ledger_limit"] == past["ledger_limit"], "first failure day moved");
-            ModHelper.Files[block.Key] = block.Value;
+            repair();
             var mark = caughtUp["ledger_limit"];
-            foreach (var broken in new[] { mark + "x", "!" + mark.Substring(1) })
+            foreach (var broken in new[] { "", mark + "x", "!" + mark.Substring(1),
+                mark.Replace(".5.", ".6."), "v2." + (mark[3] == 'a' ? "b" : "a") + mark.Substring(4) })
             {
                 Load(6, new Data(caughtUp) { ["ledger_limit"] = broken });
                 Check(Mod.Blocked && !B.IsClosed(5) && !B.Journal.Any(e => e.Id == "sale"),
@@ -152,6 +163,143 @@ namespace ProbablyAccountant
             Check(!Mod.Blocked && B.Balance(A.Sales) == -57, "independent original backup damaged");
         }
 
+        static void GuardedRetry(Data later)
+        {
+            // Both ways to unlink the verified future token fail. The cutoff
+            // must already be in the save before trying to publish a new branch.
+            ModHelper.DropRemovals = true;
+            ModHelper.DropKeys.Add("ledger");
+            Load(5, later);
+            var failed = Night();
+            Check(Mod.Blocked && failed["ledger"] == later["ledger"] &&
+                Storage.RecoveryDay(failed["ledger"], failed["ledger_limit"], 6) == 5,
+                "failed detach and pointer write lost the cutoff");
+            Load(6, failed);
+            Check(Mod.Blocked && !B.IsClosed(5) && B.Balance(A.Sales) == 0, "attached future at catch-up");
+            for (int i = 0; i < 1100; i++) B.Post("replacement/" + i, A.Expense, A.Payable, 1);
+            B.Post("replacement", A.Receivable, A.Sales, 11);
+            ModHelper.DropWrites = true;
+            var blocked = Save();
+            Check(Mod.Blocked && blocked["ledger"] == later["ledger"] &&
+                blocked["ledger_limit"] == failed["ledger_limit"], "failed external write moved the cutoff");
+            ModHelper.DropWrites = ModHelper.DropRemovals = false;
+            ModHelper.DropKeys.Clear();
+            var retry = Save();
+            Check(!Mod.Blocked && !retry.ContainsKey("ledger_limit"), "replacement was never published");
+            Load(6, retry);
+            B.Post("replacement", A.Receivable, A.Sales, 11);
+            Check(B.Balance(A.Sales) == -11 && !B.Journal.Any(e => e.Id == "sale"),
+                "retry duplicate or original sale leaked");
+
+            // Removal alone fails, setting the key to empty succeeds. A later
+            // save failure must remain visible even after restarting the game.
+            ModHelper.DropRemovals = true;
+            Load(5, later);
+            ModHelper.DropKeys.Add("ledger");
+            var detached = Night();
+            ModHelper.DropKeys.Clear();
+            ModHelper.DropRemovals = false;
+            Load(6, detached);
+            Check(Mod.Blocked && B.Journal.Any(e => e.Kind == Kind.Issue) && B.Balance(A.Sales) == 0,
+                "detached branch lost its warning after failed write");
+            Load(6, later);
+            B.Post("again", A.Receivable, A.Sales, 5);
+            ModHelper.ThrowAfterLedgerWrite = true;
+            var interrupted = Save();
+            Check(Mod.Blocked && interrupted["ledger"] == later["ledger"], "interruption lost the previous token");
+            Load(6, Save());
+            B.Post("again", A.Receivable, A.Sales, 5);
+            Check(!Mod.Blocked && B.Balance(A.Sales) == -62, "same-day interrupted save replay");
+        }
+
+        static void BackupLimit(Data later)
+        {
+            const string primary = "ledger_limit", backup = "ledger_limit_backup";
+            var repair = LoseBlock(later);
+            ModHelper.DropKeys.Add(primary);
+            Load(5, later);
+            var guarded = Night();
+            Check(Mod.Blocked && guarded["ledger"] == later["ledger"] && !guarded.ContainsKey(primary) &&
+                Storage.RecoveryDay(later["ledger"], guarded[backup], 6) == 5, "fallback cutoff not staged");
+            ModHelper.DropKeys.Clear();
+            var both = Save();
+            Check(both[primary] == guarded[backup], "primary limit did not recover");
+            repair();
+            var other = Storage.RecoveryMark("other", 4);
+            var newer = Storage.RecoveryMark(later["ledger"], 6);
+            foreach (var data in new[] { guarded, new Data(both) { [primary] = other },
+                new Data(both) { [primary] = newer }, new Data(both) { [backup] = newer } })
+            {
+                Load(6, data);
+                Check(Mod.Blocked && !B.IsClosed(5) && B.Balance(A.Sales) == 0, "earliest limit ignored");
+                var clean = Save();
+                Check(!clean.ContainsKey(primary) && !clean.ContainsKey(backup), "limits leaked across replacement");
+            }
+            Load(6, both);
+            B.Post("new", A.Receivable, A.Sales, 9);
+            ModHelper.ThrowOnRemove = primary;
+            var partial = Save();
+            ModHelper.ThrowOnRemove = null;
+            Check(!Mod.Blocked && partial.ContainsKey(primary) && !partial.ContainsKey(backup) &&
+                partial["ledger"] != later["ledger"], "failed cleanup masked a verified checkpoint");
+            Load(6, partial);
+            Check(!Mod.Blocked && B.Balance(A.Sales) == -9 && !Save().ContainsKey(primary),
+                "stale cutoff blocked the replacement or failed to clear on retry");
+            Load(6, new Data(later) { [backup] = other });
+            Check(!Mod.Blocked && B.Balance(A.Sales) == -57 && !Save().ContainsKey(backup), "stale backup limit");
+            Load(6, new Data(later) { [backup] = "broken" });
+            Check(Mod.Blocked && Save()["ledger"] == later["ledger"] && Active[backup] == "broken",
+                "corrupt backup consumed the original pointer");
+
+            repair = LoseBlock(later);
+            ModHelper.DropKeys.UnionWith(new[] { primary, backup, "ledger" });
+            ModHelper.DropRemovals = true;
+            Load(5, later);
+            var unavailable = Night();
+            Check(Mod.Blocked && unavailable["ledger"] == later["ledger"] && !unavailable.ContainsKey(primary) &&
+                !unavailable.ContainsKey(backup) && ModLog.LastWarning.Contains("Cannot persist"),
+                "unavailable dictionary lost the original pointer or failed silently");
+            ModHelper.DropKeys.Clear();
+            ModHelper.DropRemovals = false;
+            var retry = Save();
+            repair();
+            Load(6, retry);
+            Check(Mod.Blocked && !B.IsClosed(5), "retry after dictionary recovery forgot the first failure day");
+        }
+
+        static void OwnerSwitch(Data later)
+        {
+            void Untouched()
+            {
+                PlayerStore.Instance.modData = new Data(later);
+                var saved = Save();
+                Check(B == null && saved.Count == later.Count && saved["ledger"] == later["ledger"],
+                    "previous owner's pending save changed a different store");
+            }
+            var repair = LoseBlock(later);
+            Load(5, later);
+            repair();
+            PlayerStore.Instance.saveSlotId++;
+            Untouched();
+            PlayerStore.Instance.saveSlotId--;
+            PlayerStore.Instance.runID = "other";
+            Untouched();
+            PlayerStore.Instance = new PlayerStore { runID = "run", saveSlotId = 1 };
+            Untouched();
+            ModHelper.DropRemovals = true;
+            ModHelper.DropKeys.Add("ledger");
+            Load(5, later);
+            ModHelper.DropRemovals = false;
+            ModHelper.DropKeys.Clear();
+            PlayerStore.Instance = new PlayerStore { runID = "run", saveSlotId = 1 };
+            Untouched();
+            Prefix("NewRun");
+            PlayerStore.Instance = new PlayerStore { runID = "run", saveSlotId = 1 };
+            Untouched();
+            Load(6, later);
+            Check(!Mod.Blocked && B.Balance(A.Sales) == -57, "owner switch damaged original history");
+        }
+
         static void NewGame(Data later)
         {
             Load(6, later, "another");
@@ -161,11 +309,12 @@ namespace ProbablyAccountant
             ModHook.OnNewGameStarted("tutorial");
             Prefix("NewRun");
             PlayerStore.Instance.runID = "new-run";
+            PlayerStore.Instance.saveSlotId = 3;
             var first = Save();
             Check(!Mod.Blocked && B.Run == "new-run" && B.First == 1 && B.Journal.Count == 1 &&
                 B.Journal[0].Kind == Kind.Opening && !first.ContainsKey("ledger_limit"),
                 "initial save carried another run or created a seal");
-            Load(1, first, "new-run");
+            Load(1, first, "new-run", slot: 3);
             Check(B.Journal.Count == 1 && B.Cash == 100 && Save()["ledger"] == first["ledger"],
                 "initial opening posted twice");
         }
@@ -178,6 +327,9 @@ namespace ProbablyAccountant
             Branches(out var later);
             Repair(later);
             Future(later);
+            GuardedRetry(later);
+            BackupLimit(later);
+            OwnerSwitch(later);
             NewGame(later);
             mod.OnDisable();
             Check(B == null, "disable retained a book");

@@ -135,7 +135,7 @@ full,Full period
 open,Open
 verified,Reconciled
 pending,Unverified, profit may be incomplete
-estimated,Includes estimated costs
+estimated,Includes estimates
 missing,Cost or source unverified
 prior,Prior
 current,Current
@@ -433,12 +433,12 @@ indexAnalysis,03   Analysis
 cutoff,Closed through day {0}
 noClose,No days closed yet
 savedMark,Bookmark set in {0}
-txnBatchPower,Power assigned to production
+txnBatchPower,Production power
 txnRewardChoice,Selected reward received
 txnMeals,Food donated to Eleanor
 txnCrate,Supply crate reclaimed
 txnPerfume,Parting gift from Eleanor
-txnPerfumeCheck,Eleanor's gift needs verification
+txnPerfumeCheck,Check Eleanor’s gift
 shortProfit,Income
 shortPosition,Financial position
 shortFlow,Cash flows
@@ -557,6 +557,42 @@ evidence,Ratio details
 evidenceFor,{0}  ·  Daily average {1}
 dailyMean,Daily mean
 evidenceDays,Closed {0} of {1} days. Select a voucher for its closing record.
-txnGeorgioOpening,Opening · Georgio loan principal
+txnGeorgioOpening,Georgio opening loan
 apBridgeLoan,Enterprise {0} + excess cash {1} + loan principal {2} − debt {3} = base equity {4}
 apLoan,All cases add identifiable Georgio principal at face value. Future interest and vending receipts are excluded from this adjustment.
+svcConverter,Converter service
+txnPowerMiss,Check power share
+txnLun,Inspection seizure
+txnLouCustody,Items held for Lou
+txnLouReturn,Custody items returned
+txnLouGoods,Settlement in goods
+txnLouThanks,Lou’s expansion kit
+txnLiThanks,Final visit gifts
+csvInternal,Cost transferred within account
+csvGross,Gross profit on goods sold
+basisPower,The converter bill is split by measured usage. The payment is recorded on the original bill.
+basisBottle,The retained bottle cost uses its share of the full item’s base value.
+basisOpen,Opening cost includes an allocation or base value estimate where a reliable purchase price was unavailable.
+basisPurchase,The payment is allocated by quantity and base value. The total paid comes from the transaction.
+basisSaleSplit,Proceeds are split by quantity and base value. Each lot retains its cost. Total proceeds come from the sale.
+basisSale,The selling price comes from the sale. The lot includes estimated cost, so gross profit is also an estimate.
+basisOutputs,Output costs are allocated by quantity and relative base value.
+basisInherit,This entry carries estimated cost from an earlier lot. Check related vouchers for the inputs.
+basisBase,Cost is estimated at the recorded base value.
+basisImpair,Net realizable value uses base value at close. Reversals are capped at original cost.
+basisPartial,This amount includes an estimate or allocation. Check the item details and related vouchers.
+memoCost,Cost transferred within account
+memoOnly,Memo only
+memoReceipt,From the original receipt
+memoHint,This shifts cost between lots in one account. It adds no debit, credit or cash movement.
+memoGross,Gross profit on goods sold
+memoEstGross,Estimated gross profit on goods sold
+priorEvidence,Earlier related vouchers  ·  Up to three
+periodMulti,Multiple periods
+periodDateRange,Weeks {0}–{1}
+basisRent,Accrued from the weekly rent and days used. Payment or grace adjusts the balance to the actual amount.
+txnMortgageReview,Mortgage correction
+txnMortgageUnknown,Check mortgage terms
+txnOpeningRent,Opening rent payable
+explainMortgage,The term, outstanding balance or instalment could not be reconciled. Check the loan panel.
+explainPower,The converter bill was paid. This batch’s unconfirmed share remains in operating expenses.

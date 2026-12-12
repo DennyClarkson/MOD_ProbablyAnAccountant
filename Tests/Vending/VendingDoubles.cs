@@ -9,6 +9,7 @@ namespace ProbablyAccountant
         internal bool IsPropertyPaid, isPayingMortgage;
         internal bool IsPayingRent() => !IsPropertyPaid && !isPayingMortgage;
         internal int mortgageTotalWeeks, propertyBoughtAt, mortgageDownPaid, mortgageWeekLeft;
+        internal const int LEGACY_DOWN_PAYMENT = 3000, LEGACY_MORTGAGE_WEEK_COUNT = 14;
         internal int temporaryRent, rentValue;
     }
 

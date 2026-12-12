@@ -24,7 +24,8 @@ namespace ProbablyAccountant
         static bool Tracked(Book b, IEnumerable<Part> inputs) => inputs.GroupBy(p => p.Key)
             .All(g => b.Lots.TryGetValue(g.Key, out var l) && l.Qty >= g.Sum(p => p.Qty));
 
-        static void Make(Book b, string source, Part[] inputs, Part[] outputs, Entry power = null)
+        static void Make(Book b, string source, Part[] inputs, Part[] outputs, Entry power = null,
+            Economy.NightCharge night = null)
         {
             if (inputs.Length == 0 || outputs.Length == 0) return;
             // The physical operation is complete. Start retains any traceable
@@ -32,6 +33,7 @@ namespace ProbablyAccountant
             var job = b.Id(source + "/batch");
             b.Start(b.Id(source + ".start"), job, inputs);
             if (power != null) b.ReclassifyPower(job, power);
+            else night?.Assign(b, job);
             b.Finish(b.Id(source + ".finish"), job, outputs);
         }
 
@@ -161,12 +163,14 @@ namespace ProbablyAccountant
             internal Dictionary<GameItem, Part> Before;
             internal int Frame;
             internal Entry Power;
+            internal Economy.NightCharge Night;
         }
         static readonly ConditionalWeakTable<GameItem, Melt> melts = new ConditionalWeakTable<GameItem, Melt>();
 
         internal static void FurnacePowered(GameItem battery) => FurnacePowered(battery, -1, -1);
 
-        internal static void FurnacePowered(GameItem battery, int position, int beforeMeter)
+        internal static void FurnacePowered(GameItem battery, int position, int beforeMeter,
+            Economy.NightCharge night = null)
         {
             Economy.Observe("furnace.before", b =>
             {
@@ -191,7 +195,7 @@ namespace ProbablyAccountant
                         power = entry;
                 }
                 melts.Add(machine, new Melt { Frame = UnityEngine.Time.frameCount,
-                    Power = power,
+                    Power = power, Night = night,
                     Before = machine.FindAllChildItems().Distinct().ToDictionary(x => x, Economy.Describe) });
             });
         }
@@ -236,7 +240,7 @@ namespace ProbablyAccountant
                 if (junk == 6 && metal == 0 && flux == 0 && made == 4 && outputs.All(x => x.Type == "scrap_metal")
                     || junk == 0 && flux <= 1 && (metal == 2 && made == 1 || metal == 3 && made == 2)
                         && outputs.All(x => x.Type == "metal_ingot"))
-                    Make(b, "furnace", inputs.ToArray(), outputs.ToArray(), s.Power);
+                    Make(b, "furnace", inputs.ToArray(), outputs.ToArray(), s.Power, s.Night);
             });
         }
 

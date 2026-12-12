@@ -79,10 +79,14 @@ namespace ProbablyAccountant
             Row();
             Button("‹ "+T("prev"),()=>Browse(-1),96,enabled:Sibling(-1)>0);
             Button(T("next")+" ›",()=>Browse(1),96,enabled:Sibling(1)>0);
-            string date=T("monthly",Period.Number(v.From,Period.Month))+"  /  "+
-                T("weekly",Period.Number(v.From,Period.Week));
+            int startWeek=Period.Number(v.From,Period.Week);
+            int endWeek=Period.Number(Math.Max(v.From,cut),Period.Week);
+            int month=Period.Number(v.From,Period.Month);
+            string date=month==Period.Number(Math.Max(v.From,cut),Period.Month)
+                ?T("monthly",month)+"  /  "+(endWeek==startWeek?
+                    T("weekly",startWeek):T("periodDateRange",startWeek,endWeek)):T("periodMulti");
             string dates=cut<v.From?T(v.Span==Period.Month?"emptyMonth":"emptyWeek"):Range(v.From,cut);
-            Text(date+"     "+dates,493,true);
+            Compact(date+"     "+dates,493,true);
             if(v.Page=="charts")
                 Button(T("allClosed"),()=>{Push();v.From=Book.First;v.To=Book.Day-1;v.Span=Math.Max(1,v.To-v.From+1);
                     v.Matched=v.ChartDay=0;Refresh();},218,enabled:Book.Day>Book.First);

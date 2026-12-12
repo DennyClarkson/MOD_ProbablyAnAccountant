@@ -6,7 +6,7 @@
 
 [Story.cs](../Mod/Story.cs) 在交付动作前后用 [Economy.Stock](../Mod/Economy.cs) 比较指定物品的自有数量。只有实增部分进入 [Book.Gift](../Core/Posting.cs)，取得成本为零。物品的基础价值不产生收入。送入已有成本池的物品会增加数量，原总成本保持不变。例如花 18 买入两份矿石，再收到三份赠品，五份的总成本仍为 18，单位成本为 3.60。
 
-柜台放不下、只排入来访队列或重复通知但没有新物品时，均不增加库存。同一次动作的后置通知只处理一次。收礼前后切换账套会放弃这次观察。导师、幸运液、供应商首赠和实物分红都要求游戏现金与账面现金没有变化。意外收付款标待核，实物留待盘点。
+柜台放不下、只排入来访队列或重复通知但没有新物品时，均不增加库存。同一次动作的后置通知只处理一次。收礼前后切换账套会放弃这次观察。导师、幸运液、供应商首赠、实物分红、Lou 的清晨答谢和 Li Bei Wen 的最终赠品都要求游戏现金与账面现金没有变化。意外收付款标待核，实物留待盘点。
 
 ## 剧情复测
 
@@ -23,6 +23,20 @@
 
 **借款排重。** 两条动作都先扣款，再调用 `RunStats.OnGeorgioLoan`，最后尝试交付纪念章和借条。只有 [Economy.Advance](../Mod/Economy.cs) 记录现金和应收本金。外层逐项比对现金实减、账面现金减少和应收增加。三者不符时标待核，同额的其他支出也无法替代借款。零价重要文档如借条及鉴定证书按备忘资料排除。晋级赠书各有 50 的基础价值，因此会进入库存，但取得成本仍为零。
 
+## Lou 的清晨答谢
+
+[Lou 的剧情说明](https://probablystolen.wiki.gg/wiki/Lou)列出一份破旧的储物舱扩容套件。它与[托管箱、交接箱及自选奖励](story-hooks.md#lun-突查与-lou-的实物交接)分别核对。正常排期下，交接箱或索取结算后通常等两个营业日，另一条成功分支等一天。实际交付发生在早晨开门的 `StoreShutterButton.OnShutterDoorOpenMorning` 内，先处理股东分红，再调用 `LouOperativeHelper.OnMorning`。
+
+到期日后超过三天才执行时，原版仍会把 `isLouThankYouGiven` 置为真，但跳过放置。柜台放不下物品时也可能只留下已送标记。观察器要求该标记从假变真，同时 `storage_bay_expansion_kit` 的自有数量实际增加，才记 `story.lou.thanks.grant`。日历、答谢信、原有套件或单独的标记均不足以确认收到礼物。
+
+实机复测可在开门前保留一件有购价的套件。开门后核对新增套件的数量、零取得成本及现金不变。另在无法放置时复测，确认没有多报库存。已有套件若有独立编号，应保留其原有成本。
+
+## Li Bei Wen 的最终回访
+
+[Li Bei Wen 的首访](https://probablystolen.wiki.gg/wiki/Li_Bei_Wen)会摆出八件 `pink_alt_injector` 供选购。仅摆上柜台时仍属顾客，成交按实付入账。未举报时，原版安排三天后的物资请求。未交物资时可在七天后重访。交付后，[最终回访时间](https://probablystolen.wiki.gg/wiki/Li_Bei_Wen/Guide)取决于这次交货数量，最早也要两天。排期、交货和对话选项均不提前确认赠品。
+
+最终回访中，`<CreateWanted6Finale>b__0` 在交付对话开始时尝试放下手写配方 `handnote` 和两件 `pink_alt_injector`。配方的基础价值为 400，可进入盘点。按这次自有库存实增登记 `story.li.finale.grant`，取得成本为零。基础价值不计收益。复测时保留一件首访购买的样品，分别检查完整交付、柜台只放得下一件和重复通知。日结读回后，原购入成本仍应保留。
+
 ## 供应商首赠与每周分红
 
 首次电话只通过 `QueueFuturClient` 安排送货。交付时观察 `StoreClientListSupplier` 中四个名称带 `Free` 的客户回调。另购相应股东升级后，开门时的 `ShareholderHelper.HandleDividends` 才能带来[实物分红](https://probablystolen.wiki.gg/wiki/Game_text/NetworkUpgrade/en)。两条路径分别标记为 `story.supplier.grant` 和 `story.shareholder.grant`。付费订单由普通购入或批发处理。
@@ -38,6 +52,6 @@
 
 ## 检查范围
 
-[离线回放](../Tests/Adapters/StoryTests.cs) 用合成物品触发实际观察器，覆盖借款嵌套、漏回调、同额的其他支出、赠品转售、晋级、部分交付、整箱子件去重、重复通知、存读和日结盘点。运行 `pwsh -NoProfile -File ./tools/VerifyAdapters.ps1`。按[开发规范](../CONTRIBUTING.md)构建后用 [VerifyHooks](../tools/VerifyHooks.ps1) 对照本机程序集核验目标。这些检查无法证明实际来访和原版对话时序。
+[离线回放](../Tests/Adapters/StoryTests.cs) 用合成物品触发实际观察器，覆盖借款嵌套、漏回调、同额的其他支出、赠品转售、晋级、部分交付、整箱子件去重、Lou 的答谢标记、Li 首访与最终回访的区分、重复通知、存读和日结盘点。运行 `pwsh -NoProfile -File ./tools/VerifyAdapters.ps1`。按[开发规范](../CONTRIBUTING.md)构建后用 [VerifyHooks](../tools/VerifyHooks.ps1) 对照本机程序集核验目标。这些检查无法证明实际来访和原版对话时序。
 
 只跟踪这里列出的交付动作和原版标识符。其他模组若在同一动作中额外放入同类物品，净增量无法区分来源。旧档中早已入库的物品沿用[期初计量](coverage.md#计量与核对)，不会按来访日倒推为赠品。

@@ -176,14 +176,28 @@ namespace ProbablyAccountant
                 Storage.RecoveryDay(future,"",7)==7,"recovery condition follows only the failed save token");
             Check(Storage.RecoveryDay(future,Storage.RecoveryMark(future,int.MaxValue),int.MaxValue)==int.MaxValue,
                 "largest valid recovery day");
+            // Pre-checksum marker for the literal token "legacy-fixture".
+            const string legacy="2d5b93caf42d3260f7709ab401a84dd65742cf88d5d60e36f75075e02ab59df7.5";
+            Check(Storage.RecoveryDay("legacy-fixture",legacy,7)==5 && Storage.RecoveryDay(future,legacy,7)==7,
+                "legacy recovery marker compatibility");
+            Check(mark.StartsWith("v2.",StringComparison.Ordinal),"v2 recovery marker");
+            // Every single valid digit change must fail before the digest
+            // comparison can classify a damaged marker as another branch's.
+            for(int i=0;i<mark.Length;i++)
+            {
+                string damaged=mark.Substring(0,i)+(mark[i]=='6'?"7":"6")+mark.Substring(i+1);
+                Reject(()=>Storage.RecoveryDay(future,damaged,7),"single-character marker damage at "+i);
+                Reject(()=>Storage.RecoveryDay("other",damaged,7),"unrelated damaged marker at "+i);
+            }
             foreach (string invalid in new[] {
-                "broken", "!" + mark.Substring(1), "A" + mark.Substring(1),
-                mark.Substring(0,63) + "g.5", mark.Substring(0,64) + "/5"
+                "broken", "!" + legacy.Substring(1), "A" + legacy.Substring(1),
+                legacy.Substring(0,63) + "g.5", legacy.Substring(0,64) + "/5",
+                mark.Substring(0,mark.Length-65), mark.Substring(3), mark+"0"
             })
                 Reject(()=>Storage.RecoveryDay(future,invalid,7),"corrupt recovery hash or separator");
             foreach (string suffix in new[] { "", "0", "05", "-1", "+5", "5 ", "5\0", "2147483648" })
             foreach (string token in new[] { future, "other" })
-                Reject(()=>Storage.RecoveryDay(token,mark.Substring(0,65)+suffix,7),
+                Reject(()=>Storage.RecoveryDay(token,legacy.Substring(0,65)+suffix,7),
                     "corrupt recovery day on matching or unrelated token");
             string retained=future;
             var recovered=Storage.RestoreForDay(retained,run,Storage.RecoveryDay(retained,mark,6),read,()=>retained="");

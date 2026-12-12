@@ -12,7 +12,7 @@ namespace ProbablyAccountant
             "date", "csvOrder", "voucher", "csvLine", "csvStatus", "csvKind", "csvSummary", "csvSource",
             "csvDebit", "csvCredit", "csvDr", "csvCr", "csvCurrency", "csvFlow", "csvNet", "csvCost",
             "csvItem", "csvQty", "csvDetail", "csvEstimate", "csvMissing", "csvPolicy", "csvRate",
-            "csvValue", "csvModel"
+            "csvValue", "csvModel", "csvInternal", "csvGross"
         };
         static readonly string[] Separators = { " · ", " ← ", " → " };
         static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
@@ -114,7 +114,8 @@ namespace ProbablyAccountant
                                 key, seen.Add(key) ? Quantity(entry, key) : null, entry.Item,
                                 Flag(entry.Estimated), Flag(entry.Missing), seal ? Flag(entry.Impairment) : null,
                                 seal ? (decimal?)(100m * entry.Rate) : null, seal ? entry.Valuation : null,
-                                seal ? (int?)entry.Model : null);
+                                seal ? (int?)entry.Model : null,
+                                j == 0 ? book.TransferCost(i) : null, j == 0 ? entry.SaleGross : null);
                         }
                     }
                 }

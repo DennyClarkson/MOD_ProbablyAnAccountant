@@ -48,13 +48,25 @@ namespace ProbablyAccountant
         internal static string RecoveryMark(string token,int day)
         {
             Require(!string.IsNullOrEmpty(token) && day>0);
-            return Hash(Utf8.GetBytes(token))+"."+day.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            string body="v2."+Hash(Utf8.GetBytes(token))+"."+
+                day.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return body+"."+Hash(Utf8.GetBytes(body));
         }
 
         internal static int RecoveryDay(string token,string mark,int gameDay)
         {
             Require(gameDay>0);
             if(string.IsNullOrEmpty(mark)) return gameDay;
+            // Check both the token digest and the day before deciding whether
+            // this limit applies. The prefix prevents a truncated v2 marker
+            // from being mistaken for a valid, unchecksummed legacy marker.
+            if(mark.StartsWith("v2.",StringComparison.Ordinal))
+            {
+                Require(mark.Length>=134 && mark.Length<=143 && mark[mark.Length-65]=='.');
+                string body=mark.Substring(0,mark.Length-65);
+                Require(Hash(Utf8.GetBytes(body))==mark.Substring(mark.Length-64));
+                mark=body.Substring(3);
+            }
             // Only a well-formed mark can belong to a different checkpoint.
             // Treating a damaged digest as unrelated could revive a future branch.
             Require(mark.Length>=66 && mark.Length<=75 && mark[64]=='.');
@@ -155,8 +167,11 @@ namespace ProbablyAccountant
                 var e = entries[i];
                 w.Write(e.Day); w.Write(e.Id); Text(w, e.Item); w.Write((byte)e.Kind);
                 w.Write(e.Estimated); w.Write(e.Missing); w.Write(e.Impairment);
-                w.Write(e.Rate); w.Write(e.Valuation.HasValue);
-                if (e.Valuation.HasValue) w.Write(e.Valuation.Value);
+                // v1 uses one optional decimal. A seal and a transfer are
+                // mutually exclusive and old readers only value seals.
+                decimal? value = e.CanTransfer ? e.InternalCost : e.Valuation;
+                w.Write(e.Rate); w.Write(value.HasValue);
+                if (value.HasValue) w.Write(value.Value);
                 w.Write(e.Model); w.Write(e.Lines.Count);
                 foreach (var line in e.Lines)
                 {
@@ -173,10 +188,17 @@ namespace ProbablyAccountant
                 var e = new Entry {
                     Day = r.ReadInt32(), Id = r.ReadString(), Item = Text(r), Kind = (Kind)r.ReadByte(),
                     Estimated = r.ReadBoolean(), Missing = r.ReadBoolean(), Impairment = r.ReadBoolean(),
-                    Rate = r.ReadDecimal(), Valuation = r.ReadBoolean() ? r.ReadDecimal() : (decimal?)null,
-                    Model = r.ReadInt32()
+                    Rate = r.ReadDecimal()
                 };
                 Require(e.Kind <= Kind.Base);
+                decimal? value = r.ReadBoolean() ? r.ReadDecimal() : (decimal?)null;
+                if (e.CanTransfer)
+                {
+                    Require(!(value < 0));
+                    e.InternalCost = value;
+                }
+                else e.Valuation = value;
+                e.Model = r.ReadInt32();
                 int lines = Count(r);
                 for (int j = 0; j < lines; j++)
                 {

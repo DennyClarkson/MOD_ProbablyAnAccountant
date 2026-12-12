@@ -277,6 +277,7 @@ namespace ProbablyAccountant
             {
                 string service=e.Id.Substring(e.Id.LastIndexOf('/')+1);
                 return T(service==StoreService.POWER_SERVICE?"svcPower":
+                    service==StoreService.CURRENT_CONVERTER_SERVICE?"svcConverter":
                     service==StoreService.JANITORIAL_SERVICE?"svcClean":
                     service==StoreService.INSURANCE_SERVICE?"svcCover":"svcOther");
             }
@@ -303,6 +304,11 @@ namespace ProbablyAccountant
                 case "story.mentor.grant": return T("txnMentor");
                 case "story.shareholder.grant": return T("txnDividend");
                 case "story.supplier.grant": return T("txnSupplier");
+                case "story.lou.custody.mismatch":
+                case "story.lou.custody.return.mismatch":
+                case "story.lun.seizure.mismatch":
+                case "story.li.finale.mismatch":
+                case "story.lou.thanks.mismatch":
                 case "story.georgio.luck.mismatch":
                 case "story.georgio.loan.mismatch":
                 case "story.appraisal.promotion.mismatch":
@@ -322,6 +328,13 @@ namespace ProbablyAccountant
                 case "wine.finish": return T("txnWineFinish");
                 case "wine.check": return T("txnWineCheck");
                 case "wine.discard": return T("txnWineLoss");
+                case "power.unmatched": return T("txnPowerMiss");
+                case "story.lun.seizure": return T("txnLun");
+                case "story.lou.custody.grant": return T("txnLouCustody");
+                case "story.lou.custody.return": return T("txnLouReturn");
+                case "story.lou.goods": return T("txnLouGoods");
+                case "story.lou.thanks.grant": return T("txnLouThanks");
+                case "story.li.finale.grant": return T("txnLiThanks");
                 case "power.batch": return T("txnBatchPower");
                 case "barter.reward": return T("txnRewardChoice");
                 case "story.eleanor.food": return T("txnMeals");
@@ -369,6 +382,11 @@ namespace ProbablyAccountant
                 case "mortgage.loan": return T("txn38");
                 case "mortgage.principal": return T("txn39");
                 case "mortgage.interest": return T("txn40");
+                case "mortgage.review": return T("txnMortgageReview");
+                case "mortgage.terms":
+                case "mortgage.balance":
+                case "mortgage.schedule": return T("txnMortgageUnknown");
+                case "opening.rent": return T("txnOpeningRent");
                 case "property": return T("txn41");
                 case "Georgio.opening": return T("txnGeorgioOpening");
                 case "Georgio.loan": return T("txn42");
@@ -405,6 +423,8 @@ namespace ProbablyAccountant
             ui.Last.text.fontSize=23;
             Rule(904,2);
             if(e.Missing) Text(Reason(e),895,true);
+            string basis=EstimateBasis(e);
+            if(basis!=null) Text(basis,895);
             if(e.Kind==Kind.Gift && e.Lines.Count==0) Text(T("giftNote"),895,true);
             if(e.Kind==Kind.Gap) Text(T("gapNote"),895);
             if(e.Id.StartsWith("stock.correction/",StringComparison.Ordinal))
@@ -430,7 +450,11 @@ namespace ProbablyAccountant
                     ?e.Item.Substring(split+1).Trim():e.Item.Substring(0,split).Trim()),290);
             }
             if(e.Kind==Kind.Policy || e.Kind==Kind.Seal) Text(T("policynow")+"   "+T(e.Impairment?"on":"off"));
-            Row(); Text(T("debit"),238,true); Text(T("credit"),238,true); RightLabel(T("amount"),130,true); Text("  "+T("lot"),262,true); End();
+            TransferNote(i);
+            if(e.Lines.Count!=0)
+            {
+                Row(); Text(T("debit"),238,true); Text(T("credit"),238,true); RightLabel(T("amount"),130,true); Text("  "+T("lot"),262,true); End();
+            }
             foreach(var l in e.Lines)
             {
                 Row();
@@ -448,7 +472,15 @@ namespace ProbablyAccountant
                 Figure(N(e.Lines.Sum(l=>l.Amount)),130,true);End();
                 decimal cash=e.Lines.Sum(l=>l.Delta(A.Cash));
                 if(cash!=0){Row();Text(T("cashActivity"),482); Figure(N(cash),130);End();}
+                decimal? gross=e.SaleGross;
+                if(gross.HasValue)
+                {
+                    Row();Shade(true);
+                    Text(T(e.Estimated?"memoEstGross":"memoGross"),482,true);
+                    Figure(N(gross.Value),130,true);End();
+                }
             }
+            RelatedVouchers(i);
         }
         static void TraceDay(int day,A a) => Navigate("journal",x=>{x.From=x.To=day;x.Span=1;x.Account=Array.IndexOf(Accounts,a)+1;});
         static void Find(string term) => Navigate("journal",x=>{x.From=Book.First;x.To=Book.Day;x.Span=x.To-x.From+1;x.Filter=term;x.Exact=true;});

@@ -20,7 +20,7 @@ namespace ProbablyAccountant
             internal readonly HashSet<GameItem> Seen = new HashSet<GameItem>();
         }
         static WholesaleReceipt wholesale;
-        internal static void Reset() { wholesale = null; }
+        internal static void Reset() { wholesale = null; ResetPower(); }
 
         internal static void Observe(string source, Action<Book> record)
         {
@@ -143,10 +143,20 @@ namespace ProbablyAccountant
                 && GeneralHelper.IsItemEffectivelyOwned(x) && !Memorandum(x)).Distinct().ToList();
         }
 
+        // propertyBoughtAt is the financed amount. A cash purchase records
+        // only RunStats.storePrice. Earlier saves omit the down payment and
+        // term, for which the game's own LoanPanel uses the legacy constants.
+        static int Term(PlayerStore store) => store.mortgageTotalWeeks == 0 && store.propertyBoughtAt > 0
+            ? PlayerStore.LEGACY_MORTGAGE_WEEK_COUNT : store.mortgageTotalWeeks;
+
+        static int Down(PlayerStore store) => store.mortgageDownPaid == 0 && store.propertyBoughtAt > 0
+            ? PlayerStore.LEGACY_DOWN_PAYMENT : store.mortgageDownPaid;
+
         static decimal Principal(PlayerStore store, int remaining)
         {
-            if (remaining <= 0 || store.mortgageTotalWeeks <= 0) return 0;
-            return decimal.Round((decimal)store.propertyBoughtAt * remaining / store.mortgageTotalWeeks, 2);
+            int term = Term(store);
+            if (remaining <= 0 || term < remaining || store.propertyBoughtAt <= 0) return 0;
+            return decimal.Round((decimal)store.propertyBoughtAt * remaining / term, 2);
         }
 
         static int IndividualPrice(GameItem item, Part part)
@@ -176,7 +186,7 @@ namespace ProbablyAccountant
             if (store.IsPropertyPaid || store.isPayingMortgage)
             {
                 decimal price = store.propertyBoughtAt > 0
-                    ? (decimal)store.propertyBoughtAt + store.mortgageDownPaid : stats?.storePrice ?? 0;
+                    ? (decimal)store.propertyBoughtAt + Down(store) : stats?.storePrice ?? 0;
                 if (price > 0) b.Opening(A.Shop, price);
                 else b.Issue(b.Id("store.price"));
             }
@@ -188,6 +198,10 @@ namespace ProbablyAccountant
             }
             if (stats != null && stats.georgioLent > stats.georgioPaidBack)
                 b.OpenGeorgioLoan((decimal)stats.georgioLent - stats.georgioPaidBack);
+            else if ((stats == null || stats.georgioLent == 0 && stats.georgioPaidBack == 0) &&
+                store.loanOfferedToGeorgio > 0 && store.dayWhenLoanOfferedGeorgio > 0 &&
+                store.dayWhenLoanOfferedGeorgio <= b.Day)
+                b.OpenGeorgioLoan(store.loanOfferedToGeorgio);
             foreach (var item in Stock())
             {
                 var part = Describe(item);
@@ -229,6 +243,11 @@ namespace ProbablyAccountant
         {
             var yesterday = b.LastClose(b.Day - 1)?.Seal;
             if (yesterday?.Day != b.Day - 1 || b.Journal.Any(e => e.Day == b.Day && e.Kind == Kind.Gap)) return;
+            var store = PlayerStore.Instance;
+            if (store.isPayingMortgage && store.propertyBoughtAt > 0 &&
+                (store.mortgageTotalWeeks == 0 || store.mortgageDownPaid == 0))
+                b.ReviewMortgage(store.propertyBoughtAt, Down(store), Principal(store, store.mortgageWeekLeft),
+                    store.mortgageDownPaid == 0, store.mortgageTotalWeeks == 0);
             var shop = EmporiumEntry.Instance;
             if (yesterday.Model == 1)
             {
@@ -333,30 +352,62 @@ namespace ProbablyAccountant
         [HarmonyPatch(typeof(CurrentConverterHelper), nameof(CurrentConverterHelper.Supply))]
         static class Converter
         {
-            static void Prefix(out int __state) => __state = Capture("converter.start", () => Cash);
-            static void Postfix(GameItem __0, bool __result, int __state) => Observe("converter", b =>
+            static void Prefix(out (Book Owner, int Position, int Cash) __state) =>
+                __state = Capture("converter.start", () => (Main.Current, Main.Current.Journal.Count, Cash));
+            static void Postfix(GameItem __0, bool __result, (Book Owner, int Position, int Cash) __state) => Observe("converter", b =>
             {
                 // Supply can succeed using only store power or during a night
                 // simulation without billing. Count only its local deduction.
-                if (!__result || __state <= Cash) return;
+                if (!__result || CurrentConverterHelper.isNightCycle || __state.Owner != b ||
+                    __state.Position != b.Journal.Count || __state.Cash <= Cash) return;
                 var job = PowerDestination(b, __0);
-                b.Power(b.Id("converter"), job, (decimal)__state - Cash);
+                b.Power(b.Id("converter"), job, (decimal)__state.Cash - Cash);
             });
         }
 
         // Meter the storage tag before and after an actual draw/charge. The
         // caller's requested amount can be capped, denied or supplied for free.
-        static int? BeforePower(GameItem item) => Capture<int?>("power.read", () =>
-            item != null && GeneralHelper.IsItemEffectivelyOwned(item) && Main.Current.Lots.ContainsKey(Key(item))
-                ? Charge(item) : (int?)null);
-
-        static void AfterPower(GameItem item, int? before)
+        sealed class PowerReading
         {
-            if (!before.HasValue) return;
+            internal readonly Book Owner = Main.Current;
+            internal readonly int Position = Main.Current.Journal.Count;
+            internal readonly int Day = Main.Current.Day;
+            internal GameItem Source;
+            internal GameInventory Slot;
+            internal string Key;
+            internal int Charge;
+            internal bool Applied;
+        }
+
+        static PowerReading BeforePower(GameItem item) => Capture("power.read", () =>
+        {
+            if (item == null) return null;
+            var meter = new PowerReading { Source = item, Slot = item.parentInventory };
+            if (Held(item) && Main.Current.Lots.ContainsKey(Key(item)))
+            {
+                meter.Key = Key(item);
+                meter.Charge = Charge(item);
+            }
+            return meter;
+        });
+
+        static void AfterPower(GameItem item, PowerReading before)
+        {
+            if (before == null || before.Applied || before.Owner != Main.Current || before.Day != before.Owner.Day ||
+                before.Source != item) return;
+            before.Applied = true;
+            if (before.Key == null) return;
             Observe("power.meter", b =>
             {
-                int delta = Charge(item) - before.Value;
+                int delta = Charge(item) - before.Charge;
                 if (delta == 0) return;
+                if (before.Position != b.Journal.Count || before.Slot != item.parentInventory ||
+                    !Held(item) || before.Key != Key(item) ||
+                    !b.Lots.ContainsKey(before.Key))
+                {
+                    b.Issue(b.Id("power.unmatched"), before.Key);
+                    return;
+                }
                 var part = Energy(item, Math.Abs(delta));
                 if (delta > 0)
                 {
@@ -376,47 +427,45 @@ namespace ProbablyAccountant
         [HarmonyPatch(typeof(PowerHelper), nameof(PowerHelper.DrawPowerSource))]
         static class BatteryDraw
         {
-            static void Prefix(GameItem __0, out (int? Charge, Book Owner, int Position) __state)
+            static void Prefix(GameItem __0, out PowerReading __state) => __state = BeforePower(__0);
+            static void Postfix(GameItem __0, int __1, bool __result, PowerReading __state)
             {
-                var b = Main.Current;
-                __state = (BeforePower(__0), b, b?.Journal.Count ?? -1);
-            }
-            static void Postfix(GameItem __0, bool __result, (int? Charge, Book Owner, int Position) __state)
-            {
-                if (__state.Owner == null || __state.Owner != Main.Current) return;
+                if (__state == null || __state.Applied) return;
                 int beforeMeter = __state.Owner.Journal.Count;
-                AfterPower(__0, __state.Charge);
-                if (__result) MoreProduction.FurnacePowered(__0, __state.Position, beforeMeter);
+                AfterPower(__0, __state);
+                if (!__result || !__state.Applied || __state.Slot != __0.parentInventory) return;
+                var night = paidPower != null && __state.Owner.Journal.Count == __state.Position ? NightDraw(__0, __1) : null;
+                MoreProduction.FurnacePowered(__0, __state.Position, beforeMeter, night);
             }
         }
 
         [HarmonyPatch(typeof(PowerHelper), nameof(PowerHelper.TryRemoveEnergy))]
         static class GridDraw
         {
-            static void Prefix(GameItem __0, out int? __state) => __state = BeforePower(__0);
-            static void Postfix(GameItem __0, int? __state) => AfterPower(__0, __state);
+            static void Prefix(GameItem __0, out PowerReading __state) => __state = BeforePower(__0);
+            static void Postfix(GameItem __0, PowerReading __state) => AfterPower(__0, __state);
         }
 
         [HarmonyPatch(typeof(PowerHelper), nameof(PowerHelper.RemoveMaxEnergy))]
         static class GridDrain
         {
-            static void Prefix(GameItem __0, out int? __state) => __state = BeforePower(__0);
-            static void Postfix(GameItem __0, int? __state) => AfterPower(__0, __state);
+            static void Prefix(GameItem __0, out PowerReading __state) => __state = BeforePower(__0);
+            static void Postfix(GameItem __0, PowerReading __state) => AfterPower(__0, __state);
         }
 
         [HarmonyPatch(typeof(PowerHelper), nameof(PowerHelper.ChargeBattery), new[] { typeof(GameItem) })]
         static class Recharge
         {
-            static void Prefix(GameItem __0, out int? __state) => __state = BeforePower(__0);
-            static void Postfix(GameItem __0, int? __state) => AfterPower(__0, __state);
+            static void Prefix(GameItem __0, out PowerReading __state) => __state = BeforePower(__0);
+            static void Postfix(GameItem __0, PowerReading __state) => AfterPower(__0, __state);
         }
 
         [HarmonyPatch(typeof(PowerHelper), nameof(PowerHelper.ChargeBattery),
             new[] { typeof(GameItem), typeof(int), typeof(bool) })]
         static class Charger
         {
-            static void Prefix(GameItem __0, out int? __state) => __state = BeforePower(__0);
-            static void Postfix(GameItem __0, int? __state) => AfterPower(__0, __state);
+            static void Prefix(GameItem __0, out PowerReading __state) => __state = BeforePower(__0);
+            static void Postfix(GameItem __0, PowerReading __state) => AfterPower(__0, __state);
         }
 
         // The wholesale checkout rounds the discounted grand total separately
@@ -427,7 +476,7 @@ namespace ProbablyAccountant
         {
             static void Prefix()
             {
-                Reset();
+                wholesale = null;
                 wholesale = Capture("wholesale.start", () =>
                     new WholesaleReceipt { Owner = Main.Current, Before = Cash });
             }
@@ -446,7 +495,7 @@ namespace ProbablyAccountant
                 if (bill.Price != paid) b.Issue(b.Id("wholesale.price"));
                 b.Buy(TradeId(b,"wholesale",(int)paid), paid, bill.Items.ToArray());
             });
-            static void Finalizer() => Reset();
+            static void Finalizer() => wholesale = null;
         }
 
         [HarmonyPatch(typeof(PlayerStore), nameof(PlayerStore.GetWholesalePrice))]
@@ -625,7 +674,8 @@ namespace ProbablyAccountant
             static void Postfix(GameItem __0, int __1, StoreClient __3) => Observe("sell", b =>
             {
                 // SellItem passes the budget-capped receipt before releasing the
-                // item. Only Eleanor's zero-budget visit is personal assistance.
+                // item. Some story payments deliver stock without a cash sale.
+                if (Story.TryLouHandOver(b, __0, __1, __3)) return;
                 if (__3?.identifier == "eleanor4" && __1 == 0)
                 {
                     if (__0 == null || !GeneralHelper.IsItemEffectivelyOwned(__0)) return;
@@ -677,7 +727,14 @@ namespace ProbablyAccountant
                 // The journal retains these IDs across checkpoint restores.
                 if (__1 <= 0) return;
                 string id = "service/" + b.Day + "/" + __0;
-                if (__0 == StoreService.POWER_SERVICE) b.Power(id, null, __1);
+                if (__0 == StoreService.CURRENT_CONVERTER_SERVICE)
+                {
+                    int position = b.Journal.Count;
+                    b.Power(id, null, __1);
+                    if (b.Journal.Count == position + 1 && CurrentConverterHelper.isNightCycle)
+                        PaidConverter(b, b.Journal[position], __1);
+                }
+                else if (__0 == StoreService.POWER_SERVICE) b.Power(id, null, __1);
                 else b.Post(id, A.Expense, A.Cash, __1, Flow.Operating);
             });
         }
@@ -748,6 +805,7 @@ namespace ProbablyAccountant
                 // already decremented. Record the schedule once per instalment.
                 var s = PlayerStore.Instance;
                 int weeks = s.mortgageWeekLeft;
+                if (b.HasPosting("mortgage.principal/"+weeks)) return;
                 decimal paid = Principal(s, weeks + 1) - Principal(s, weeks);
                 if (paid <= 0 || paid > __0 || paid > -b.Balance(A.Debt))
                 {
@@ -771,8 +829,16 @@ namespace ProbablyAccountant
         {
             static void Postfix(int __0) => Observe("payback", b =>
             {
-                var stats = PlayerStore.Instance.runStats;
-                b.CollectGeorgioLoan(__0, stats.georgioLent, stats.georgioPaidBack);
+                var store = PlayerStore.Instance;
+                var stats = store.runStats;
+                int lent = stats.georgioLent, outstanding = store.loanOfferedToGeorgio;
+                // The original finale clears this field after the payment
+                // callback. Only use it when the old run statistics were empty
+                // and both the tagged ledger and actual receipt corroborate it.
+                if (lent == 0 && outstanding > 0 && stats.georgioPaidBack == __0 &&
+                    __0 == 4L * outstanding && b.GeorgioPrincipal(b.Day) == outstanding)
+                    lent = outstanding;
+                b.CollectGeorgioLoan(__0, lent, stats.georgioPaidBack);
             });
         }
     }

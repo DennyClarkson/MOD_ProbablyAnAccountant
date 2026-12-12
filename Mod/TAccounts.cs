@@ -95,9 +95,10 @@ namespace ProbablyAccountant
             RightLabel(T("tHow"),350);
             End();
             Row();
-            Text(T("debit"),Caption,true);RightLabel(T("amount"),Number,true);
+            Shade(false);
+            Text("  "+T("debit"),Caption,true);RightLabel(T("amount")+"  ",Number,true);
             Rule(2,24);
-            Text(T("credit"),Caption,true);RightLabel(T("amount"),Number,true);
+            Text("  "+T("credit"),Caption,true);RightLabel(T("amount")+"  ",Number,true);
             End();
             Rule(Side*2+14,3);
             Pair("begin",t.Open);

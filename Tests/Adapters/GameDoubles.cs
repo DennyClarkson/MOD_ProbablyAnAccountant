@@ -59,19 +59,21 @@ namespace ProbablyAccountant
         internal static PlayerStore Instance;
         internal StoreClient currentClientInstance = new StoreClient();
         internal int playerCash;
+        internal int loanOfferedToGeorgio, dayWhenLoanOfferedGeorgio;
         internal RunStats runStats = new RunStats();
         public void AcceptBarter() { }
         public void GetWholesalePrice() { }
         public void StealItem() { }
         public void ClearTrash() { }
         public void Repo() { }
+        public void EndNight() { }
     }
 
     partial class RunStats
     {
         internal int georgioLent { get; set; }
         internal int georgioPaidBack { get; set; }
-        internal int storePrice => 0;
+        internal int storePrice { get; set; }
         internal int itemsSold { get; set; }
         internal int totalSales { get; set; }
         internal int stockSpent { get; set; }
@@ -194,6 +196,10 @@ namespace ProbablyAccountant
     class CurrentConverterHelper
     {
         internal static bool IsCurrentConverter(GameItem item) => item.identifier == "converter";
+        internal static bool isNightCycle;
+        public void GetHostUsage() { }
+        public void GetRate() { }
+        public void UpdateServiceCost() { }
         public void Supply() { }
     }
     class RecyclerHelper
@@ -214,7 +220,12 @@ namespace ProbablyAccountant
             MACHINE = "machine", DOCUMENT = "document";
     }
     static class HypertechBatteryHelper { internal static bool IsHypertechBattery(GameItem item) => false; }
-    static class StoreService { internal const string POWER_SERVICE = "power"; }
+    class StoreService
+    {
+        internal const string POWER_SERVICE = "power", CURRENT_CONVERTER_SERVICE = "CURRENT_CONVERTER_SERVICE";
+        internal string id;
+        internal int cost;
+    }
     class MaterialCompactorHelper
     {
         internal const string COMPACTED_TAG = "pack";

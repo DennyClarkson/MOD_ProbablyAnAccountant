@@ -114,6 +114,8 @@ namespace ProbablyAccountant
         {
             if(e.Kind==Kind.Gap) return T("explainGap");
             if(e.Kind==Kind.Seal) return T("explainSeal");
+            if(e.Id.StartsWith("mortgage.",StringComparison.Ordinal)) return T("explainMortgage");
+            if(e.Id.StartsWith("power.unmatched",StringComparison.Ordinal)) return T("explainPower");
             if(e.Kind==Kind.Adjust && e.Lines.Any(l=>l.Flow==Flow.Unclassified)) return T("explainCash");
             if(e.Kind==Kind.Base) return T("explainBase");
             if(e.Id.StartsWith("inventory.",StringComparison.Ordinal)) return T("explainStock");

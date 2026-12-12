@@ -36,7 +36,7 @@ namespace ProbablyAccountant
                     cell.Clear();
                     if (ch == ',') continue;
                     Check(++i < text.Length && text[i] == '\n', "CRLF records");
-                    Check(row.Count == 25, "consistent columns");
+                    Check(row.Count == 27, "consistent columns");
                     rows.Add(row.ToArray());
                     row.Clear();
                 }
@@ -74,7 +74,8 @@ namespace ProbablyAccountant
             finally { CultureInfo.CurrentCulture = culture; }
             Check(bytes.SequenceEqual(LedgerCsv.Export(book, 4, 5, Label, Summary)), "culture-independent output");
             var rows = Read(bytes);
-            Check(rows.Count == 9 && rows[0][0] == "日号" && rows[0][24] == "csvModel", "translated headers");
+            Check(rows.Count == 9 && rows[0][0] == "日号" && rows[0][24] == "csvModel" &&
+                rows[0][25]=="csvInternal" && rows[0][26]=="csvGross", "translated headers");
             var buy = rows[1];
             Check(buy[0] == "4" && buy[1] == "1" && buy[2] == "V00003" && buy[3] == "1" &&
                 buy[4] == "csvClosed" && buy[5] == "kBuy" && buy[6] == Summary(book.Journal[2]) &&
@@ -96,6 +97,68 @@ namespace ProbablyAccountant
             Check(Read(LedgerCsv.Export(book, 4, 4, Label, Summary)).Count == 6, "inclusive day filter");
             Check(Read(LedgerCsv.Export(book, 6, 7, Label, Summary)).Count == 1, "empty history has headers");
             Check(before == Snapshot() && book.Cash == 478.75m, "read-only export");
+            Check(rows[2][26]=="1.25" && rows[3][26]=="" && rows[2][25]=="", "gross once per sale");
+            Transfers();
+        }
+
+        static void Transfers()
+        {
+            var b = new Book("water", 9);
+            var bottle = new Part("item/398/wine_bottle","wine_bottle");
+            var water = new Part("item/114/water_ration","water_ration");
+            var other = new Part("item/115/water_ration_small","water_ration_small");
+            b.Opening(A.Cash, 269);
+            b.Gift("bottle", bottle);
+            water = new Part(water.Key,water.Type,1,24);
+            other = new Part(other.Key,other.Type,1,12);
+            b.Buy("pair",36,water,other);
+            b.BottleInputs("wine.water#4",bottle,new[]{water},false);
+            b.BottleInputs("wine.water#4",bottle,new[]{water},false);
+            var t = new TAccount(b,A.Goods,9,9);
+            Check(t.Dr==36 && t.Cr==0 && b.Cash==233 && b.Journal.Count==4 &&
+                b.Journal[3].Lines.Count==0 && b.Journal[3].InternalCost==24, "same-account transfer");
+            Book Reload()
+            {
+                string token = Storage.Encode(b,(_,__)=>throw new Exception("expected inline"),_=>null);
+                return Storage.Decode(token,"water",_=>null);
+            }
+            b = Reload();
+            Check(b.Journal[3].InternalCost==24 && !b.Journal[3].Valuation.HasValue &&
+                b.RelatedBefore(3,4).SequenceEqual(new[]{2,1}),"stored memo and exact earlier receipts");
+            b.Journal[3].InternalCost=null; // Legacy v1 fill, prior to memo amounts.
+            b = Reload();
+            b.BottleInputs("wine.start#5",bottle,Array.Empty<Part>(),true);
+            b.Close(9,233);
+            b.Finish("wine.finish#7",bottle.Key,bottle);
+            b.Sell("sell",21,bottle);
+            Check(b.TransferCost(3)==24 && b.Journal[3].InternalCost==null && b.Journal[7].SaleGross==-3 &&
+                !b.Lots.ContainsKey(bottle.Key), "legacy fill uses only earlier evidence");
+            var rows = Read(LedgerCsv.Export(b,9,10,k=>k,e=>e.Id));
+            Check(rows[5][25]=="24" && rows[5][23]=="" && rows[5][10]=="" && rows[5][14]=="" &&
+                rows.Count(r=>r[25]!="")==2 && rows.Count(r=>r[26]=="-3")==1, "memo outside GL and valuation");
+            b.Journal[2].Missing=true;
+            Check(b.TransferCost(3)==null,"uncertain history stays blank");
+            b.Journal[2].Missing=false;
+            b.Journal[1].Item=water.Key+" ×1";
+            Check(b.TransferCost(3)==null,"ambiguous history stays blank");
+            b.Journal[2].Kind=Kind.Gap;
+            Check(b.TransferCost(3)==null && !b.RelatedBefore(3,4).Any(), "never cross a gap");
+
+            var p=new Book("parts",1);
+            var from=new Part("pool/p","p",2);
+            var to=new Part("item/1/p","p");
+            p.Import(from,11.33m,false);
+            p.Move("split",new Part(from.Key,from.Type),to);
+            Check(p.Journal.Last().InternalCost==5.67m && p.Lots[to.Key].Net==5.67m, "partial split rounds once");
+            p.Sell("asset",6,new Part("absent","p"));
+            Check(!p.Journal.Last().SaleGross.HasValue, "missing cost cannot imply profit");
+            var fixedAsset=new Part("item/10/machine","machine",1,10,A.Equipment);
+            p.Import(fixedAsset,10,false);
+            p.Sell("equipment",9,fixedAsset);
+            Check(!p.Journal.Last().SaleGross.HasValue,"equipment proceeds excluded");
+            p.Gift("free",new Part("item/12/gift","gift"));
+            p.Move("free-move",new Part("item/12/gift","gift"),new Part("pool/gift","gift"));
+            Check(p.Journal.Last().InternalCost==0,"known free motion is zero");
         }
     }
 }

@@ -64,6 +64,25 @@ namespace ProbablyAccountant
             Receive(10);
             Check(b.Balance(A.Receivable) == 50 && b.Balance(A.Suspense) == -10 && b.Cash == 110 &&
                 b.Journal.Last().Missing, "missing loan source does not release an imported or observed vending balance");
+
+            b=Start();
+            Install(false).till=17;
+            Store.loanOfferedToGeorgio=40;
+            Store.dayWhenLoanOfferedGeorgio=1;
+            Economy.Import(b);
+            b=Reload(b);
+            Check(b.GeorgioPrincipal(1)==40 && b.Balance(A.Receivable)==57,
+                "old save with empty counters has a confirmed outstanding loan");
+            Receive(160);
+            Store.loanOfferedToGeorgio=0;
+            Call(typeof(Economy),"Collection","Postfix",160);
+            Check(b.GeorgioPrincipal(1)==0 && b.Balance(A.Receivable)==17 && b.Balance(A.Other)==-120 &&
+                b.Cash==260 && NetCash(b,Flow.Investing)==160,"old loan principal recovered without touching till");
+            b=Start();
+            Store.loanOfferedToGeorgio=40;
+            Store.dayWhenLoanOfferedGeorgio=2;
+            Economy.Import(b);
+            Check(b.GeorgioPrincipal(1)==0, "future offer cannot create a loan");
         }
     }
 }

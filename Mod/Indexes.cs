@@ -7,6 +7,7 @@ namespace ProbablyAccountant
 {
     internal static partial class Reader
     {
+        const int SummaryWidth=213, DetailWidth=218;
         static void Choice(string[] labels,int selected,int width,Action<int> apply)
         {
             ui.AddDropdown(labels,selected,i=>{
@@ -94,7 +95,7 @@ namespace ProbablyAccountant
             if(list.Count==0) return;
             Row();
             Compact(T("voucher"),104,true);Compact(T("date"),77,true);
-            Compact(T("entrySummary"),183,true);Compact(T("lot"),248,true);
+            Compact(T("entrySummary"),SummaryWidth,true);Compact(T("lot"),DetailWidth,true);
             RightLabel(T("cashActivity"),128,true);Compact("  "+T("quality"),118,true);
             End();
             Rule(888,1);
@@ -110,9 +111,9 @@ namespace ProbablyAccountant
                 if((stripe++&1)!=0) Shade(false);
                 Button(id,Open,104); ui.WithTooltip(tooltip);
                 Compact(T("day",e.Day),77);
-                Link(label,Open,183); ui.WithTooltip(tooltip);
-                if(details!=""){Link(ItemNames.Short(details,22),Open,248);ui.WithTooltip(tooltip);}
-                else Compact("—",248);
+                Link(label,Open,SummaryWidth); ui.WithTooltip(tooltip);
+                if(details!=""){Link(ItemNames.Short(details,21),Open,DetailWidth);ui.WithTooltip(tooltip);}
+                else Compact("—",DetailWidth);
                 decimal cash=e.Lines.Where(l=>!v.CashFlow.HasValue || l.Flow==v.CashFlow.Value).Sum(l=>l.Delta(A.Cash));
                 if(cash!=0) Amount(cash,Open,128); else Figure("—",128);
                 string state=e.Missing?T(e.Estimated?"estBoth":"missingShort"):e.Estimated?T("estShort"):
