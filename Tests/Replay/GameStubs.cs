@@ -24,14 +24,22 @@ namespace ProbablyAccountant
     public class ModConfig
     {
         public ConfigEntry<T> Define<T>(string key, T value, string group, Func<string> desc,
-            int min = 0, int max = 0, string[] choices = null) => new ConfigEntry<T> { Value = value };
-        public void Save() { }
+            int min = 0, int max = 0, string[] choices = null) => new ConfigEntry<T> { Value = value, Config = this };
+        public static int Saves;
+        public void Save() { Saves++; }
     }
     public class ConfigEntry<T>
     {
+        public ModConfig Config;
         public T Value;
         public Action<T> OnChanged;
-        public void Set(T value) => Value = value;
+        public void Set(T value)
+        {
+            if (EqualityComparer<T>.Default.Equals(value, Value)) return;
+            Value = value;
+            OnChanged?.Invoke(value);
+            Config?.Save();
+        }
     }
     public class ModLog
     {
@@ -133,7 +141,8 @@ namespace ProbablyAccountant
     }
     internal static class Entrances
     {
-        public static void Mount() { }
+        public static int Mounts;
+        public static void Mount() { Mounts++; }
         public static void Clear() { }
     }
     internal static class Economy

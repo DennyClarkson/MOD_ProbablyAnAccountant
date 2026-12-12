@@ -117,23 +117,6 @@ namespace ProbablyAccountant
             b.End();
         }
 
-        // A lower row can start below the fold after a previous explanation
-        // collapses. Reveal just the explanation, keeping nearby rows in view.
-        static void RevealRatio(RectTransform fold)
-        {
-            if(!scroll || !scroll.content || !scroll.viewport) return;
-            var body=scroll.content;
-            CustomUIBuilder.RebuildLayout(body);
-            float overflow=body.rect.height-scroll.viewport.rect.height;
-            if(overflow<=0) return;
-            float top=body.rect.yMax-body.InverseTransformPoint(fold.TransformPoint(new Vector3(0,fold.rect.yMax,0))).y;
-            float bottom=top+fold.rect.height;
-            float current=body.anchoredPosition.y;
-            float wanted=Mathf.Clamp(current,bottom+6-scroll.viewport.rect.height,top-48);
-            scroll.StopMovement();
-            body.anchoredPosition=new Vector2(body.anchoredPosition.x,Mathf.Clamp(wanted,0,overflow));
-        }
-
         static void RatioPage()
         {
             if(r==null) {Text(T("none"));return;}
@@ -173,53 +156,18 @@ namespace ProbablyAccountant
             if(compare) Head(PeriodName("prior",prior),width,true);
             End();
             int idx=0;
-            Action close=null;
+            var details=new RowDetails();
             foreach(var x in period.Ratios())
             {
                 int index=idx++;
                 Ratio old=compare?previous[x.Key]:null;
-                bool active=index==v.Expanded, built=active;
                 string label=T("apName"+x.Key), value=RatioValue(x), earlier=compare?RatioValue(old):null;
                 string hint=label+"  "+value+"\n"+T("apFormula"+x.Key)+"\n"+T("apAbout"+x.Key);
-                bool stripe=(index&1)!=0;
-                RectTransform fold=null;
-                RecordRow line=null;
-                void Fill(bool selected)
-                {
+                details.Add(index,height,hint,(line,selected)=>{
                     line.Cell((selected?"−  ":"+  ")+label,title,gap:0,bold:selected);
                     line.Cell(value,width,true,!x.Value.HasValue?Paper.Secondary:x.Value<0?Paper.Rust:Paper.Sea,gap:0,bold:true);
                     if(compare) line.Cell(earlier,width,true,old.Value<0?Paper.Rust:Paper.Ink,gap:0);
-                    line.Show();
-                }
-                void Set(bool open)
-                {
-                    fold.gameObject.SetActive(open);
-                    line.Replace(Toggle,hint,stripe,open);
-                    Fill(open);
-                }
-                void Collapse()=>Set(false);
-                void Toggle()
-                {
-                    if(!fold || !line.Alive) return;
-                    bool show=!fold.gameObject.activeSelf;
-                    if(show && !built)
-                    {
-                        ExplainRatio(new CustomUIBuilder(CustomUIManager.Instance,ui.Handle,fold),period,x);
-                        Paper.Letter(fold,false);
-                        built=true;
-                    }
-                    close?.Invoke();
-                    close=show?(Action)Collapse:null;
-                    v.Expanded=show?index:-1;
-                    if(show) { Set(true); RevealRatio(fold); }
-                }
-                line=OpenRow(TWidth,height,Toggle,hint,stripe,active);
-                Fill(active);
-                ui.BeginColumn(5,TextAnchor.UpperLeft);
-                fold=ui.CurrentContainer;
-                if(active) { ExplainRatio(ui,period,x); close=Collapse; }
-                End();
-                fold.gameObject.SetActive(active);
+                },host=>ExplainRatio(host,period,x));
             }
             End();
             Compact(T("apRatioIntro"),TWidth);

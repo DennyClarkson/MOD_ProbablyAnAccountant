@@ -12,7 +12,6 @@ namespace ProbablyAccountant
         const string Key="ledger", LimitKey="ledger_limit", BackupLimitKey="ledger_limit_backup";
         static Attachment attached;
         static ModLog log;
-        static ModConfig config;
         static ConfigEntry<bool> desk,impair,largePrint;
         static ConfigEntry<int> rate;
         static ConfigEntry<string> language;
@@ -27,6 +26,7 @@ namespace ProbablyAccountant
         internal static Book Current => book!=null && attached.Active ? book : null;
         internal static bool Impair => impair.Value;
         internal static bool LargePrint => largePrint.Value;
+        internal const int DefaultRate=12, MinRate=1, MaxRate=60;
         internal static int Rate => rate.Value;
         internal static void Warn(string message) => log.Warning(message);
         internal static void Open(bool reports) => Safe(()=>Reader.Open(reports));
@@ -34,27 +34,45 @@ namespace ProbablyAccountant
         public void Init(ModManifest manifest)
         {
             log=new ModLog(manifest);
-            config=ModHelper.GetConfig(Id);
+            var config=ModHelper.GetConfig(Id);
             language=config.Define("language","Auto","CSA",()=>T("language"),choices:new[]{"Auto","简体中文","English"});
             desk=config.Define("desk",false,"CSA",()=>T("desktop"));
             largePrint=config.Define("large_print",true,"CSA",()=>T("largePrint"));
             impair=config.Define("impair",false,"CSA",()=>T("impair"));
-            rate=config.Define("monthly_rate",12,"DCF",()=>T("rate"),1,60);
+            rate=config.Define("monthly_rate",DefaultRate,"DCF",()=>T("rate"),MinRate,MaxRate);
             Language=language.Value;
-            language.OnChanged+=SetLanguage;
         }
         static void SetLanguage(string value) => Language=value;
-        internal static void Switch(bool changeDesk)
+        // In 1.0.1.5 ConfigEntry.Set applies the value, notifies listeners
+        // and saves the owning config. An extra Save repeats the disk write.
+        internal static void ChooseLanguage(string value)
         {
-            if(changeDesk) desk.Set(!desk.Value);
-            else language.Set(Language=="Auto"?"简体中文":Language=="简体中文"?"English":"Auto");
-            config.Save();
+            if(value==language.Value || value!="Auto" && value!="简体中文" && value!="English") return;
+            language.Set(value);
+            // Desk labels are read on hover. Only the calendar prints them in advance.
+            if(!Desktop) Entrances.Mount();
+        }
+        internal static void ChooseEntrance(bool desktop)
+        {
+            if(Desktop==desktop) return;
+            desk.Set(desktop);
             Entrances.Mount();
         }
-        internal static void ToggleImpairment() { impair.Set(!impair.Value); config.Save(); }
-        internal static void TogglePrint() { largePrint.Set(!largePrint.Value); config.Save(); }
+        internal static void ChooseImpairment(bool enabled)
+        {
+            if(Impair==enabled) return;
+            impair.Set(enabled);
+        }
+        internal static void ChooseRate(int percent)
+        {
+            if(percent<MinRate || percent>MaxRate || percent==Rate) return;
+            rate.Set(percent);
+        }
+        internal static void TogglePrint() => largePrint.Set(!largePrint.Value);
         public void OnEnable()
         {
+            Language=language.Value;
+            language.OnChanged+=SetLanguage;
             ModHook.OnGameLoadedInit+=Reset;
             ModHook.OnGameLoadedLate+=Loaded;
             ModHook.OnNewGameStarted+=Begin;

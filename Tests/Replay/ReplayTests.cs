@@ -574,6 +574,55 @@ namespace ProbablyAccountant
                 "initial opening posted twice");
         }
 
+        static void Settings(Mod mod)
+        {
+            Load(11, new Data());
+            var original = Save();
+            int mounts = Entrances.Mounts, saves = ModConfig.Saves;
+            Check(Mod.Rate == 12 && !Mod.Impair && !Mod.Desktop && L.Language == "Auto", "initial settings");
+            Mod.ChooseLanguage("Auto");
+            Mod.ChooseLanguage("invalid");
+            Mod.ChooseEntrance(false);
+            Mod.ChooseRate(0);
+            Mod.ChooseRate(12);
+            Mod.ChooseRate(61);
+            Mod.ChooseImpairment(false);
+            Check(saves == ModConfig.Saves && mounts == Entrances.Mounts && Mod.Rate == 12,
+                "inactive choices or invalid inputs wrote config or rebuilt an entrance");
+            Mod.ChooseLanguage("English");
+            Mod.ChooseEntrance(true);
+            Mod.ChooseLanguage("简体中文");
+            Check(Mod.Desktop && L.Language == "简体中文" && mounts + 2 == Entrances.Mounts,
+                "choosing a desk language rebuilt the books or left stale text");
+            Mod.TogglePrint();
+            Mod.TogglePrint();
+            Mod.ChooseRate(1);
+            Mod.ChooseImpairment(true);
+            Check(Mod.LargePrint && saves + 7 == ModConfig.Saves, "each changed option saves the config once");
+            Check(Mod.Rate == 1 && Mod.Impair && Save()["ledger"] == original["ledger"],
+                "preference change must not post before a day closes");
+            var later = Night();
+            var first = B.LastClose(11).Seal;
+            Check(first.Rate == .01m && first.Impairment, "rate and write-downs effective at next close");
+            Mod.ChooseRate(60);
+            Mod.ChooseImpairment(false);
+            Load(12, later);
+            Check(B.LastClose(11).Seal.Rate == .01m && B.LastClose(11).Seal.Impairment,
+                "restore retains historical rate and policy despite changed preferences");
+            Night();
+            Check(B.LastClose(12).Seal.Rate == .6m && !B.LastClose(12).Seal.Impairment,
+                "new policy belongs to its first close only");
+            Load(11, original);
+            Check(B.LastClose(11) == null && Mod.Rate == 60 && !Mod.Impair,
+                "rolling back a close does not roll back the current global configuration");
+            Mod.ChooseRate(Mod.DefaultRate);
+            Mod.ChooseEntrance(false);
+            mod.OnDisable();
+            mod.OnEnable();
+            Mod.ChooseLanguage("Auto");
+            Check(L.Language == "Auto" && !Mod.Desktop && Mod.Rate == 12, "language after re-enabling");
+        }
+
         public static void Main()
         {
             var mod = new Mod();
@@ -592,6 +641,7 @@ namespace ProbablyAccountant
             InterruptedClose(later);
             LiquidBranches();
             NewGame(later);
+            Settings(mod);
             mod.OnDisable();
             Check(B == null, "disable retained a book");
             Console.WriteLine("Replay: save, branch, repair, rollback and retry passed");

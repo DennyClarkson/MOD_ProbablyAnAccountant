@@ -183,7 +183,7 @@ namespace ProbablyAccountant
             int day=EntryDay(page);
             if(day!=0)
                 return T("day",day)+"  ·  "+VoucherId(page.Selected)+"  ·  "+Summary(Book.Journal[page.Selected]);
-            string title=T(page.Page);
+            string title=page.Page=="notes"?T(HelpTopics[page.Sheet]):T(page.Page);
             if(page.Page=="lotCard") return title+"  ·  "+ItemNames.Brief(ItemNames.At(Book,page.Filter),36);
             if(!Dated(page.Page) && page.Page!="exportBook") return title;
             string period=page.To<page.From?T("noClose"):Range(page.From,page.To);
@@ -196,7 +196,7 @@ namespace ProbablyAccountant
         static void Toolbar(int to)
         {
             Row();
-            Compact(T(v.Page=="preview" && v.To<Book.Day?"overview":v.Page),365,true);
+            Compact(T(v.Page=="notes"?"navSettings":v.Page=="preview" && v.To<Book.Day?"overview":v.Page),365,true);
             var heading=ui.Last.text;
             heading.fontSizeMax=heading.fontSize=27;
             heading.fontStyle=FontStyles.Bold;

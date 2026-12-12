@@ -176,7 +176,7 @@ namespace ProbablyAccountant
                 Start(monday,"journal",1);
                 foreach(var key in Menu.Concat(new[]{"voucher","account","review"}))
                 {
-                    int n=key=="statements"?4:key=="charts"?10:key=="ratios"?12:1;
+                    int n=key=="statements" || key=="notes"?4:key=="charts"?10:key=="ratios"?12:1;
                     for(int i=0;i<n;i++) pages.Add((lang,new View{
                         Page=key, From=29, To=56, Span=28, Selected=key=="voucher"?3:-1, Sheet=i, Chart=i, Weekly=i%2==0,
                         Compare=true, Expanded=i, Focus=key=="account"?new[]{A.Cash}:null
@@ -188,6 +188,10 @@ namespace ProbablyAccountant
                     change?.Invoke(f);
                     pages.Add((lang,f));
                 }
+                Add("notes",62,62,x=>x.Sheet=1);
+                Add("notes",1,61,x=>x.Sheet=0);
+                for(int i=-1;i<CostTopics.Length;i++)
+                    Add("notes",1,61,x=>{x.Sheet=2;x.Expanded=i;});
                 Add("journal",1,56,x=>{x.Account=1;x.CashFlow=Flow.Operating;x.SealedOnly=true;});
                 Add("journal",29,56,x=>{x.Activity=ActivityFilter.Received;x.Filters=true;x.Advanced=true;x.Dates=true;});
                 Add("journal",29,56,x=>{x.Activity=ActivityFilter.Paid;x.CashFlow=Flow.Operating;x.Filters=true;});
@@ -546,6 +550,63 @@ namespace ProbablyAccountant
                     Emit(at+" date lost across chart changes");
             }
 
+            void CheckSettings(string at)
+            {
+                var labels=scroll.content.GetComponentsInChildren<TextMeshProUGUI>(false);
+                var buttons=scroll.content.GetComponentsInChildren<Button>(false);
+                foreach(var choice in new[]{"langZh","langEn","auto","desktop","calendar"}.Concat(HelpTopics))
+                {
+                    var button=buttons.FirstOrDefault(b=>b.GetComponentInChildren<TextMeshProUGUI>()?.text==T(choice));
+                    bool selected=choice==HelpTopics[v.Sheet] || choice==(Language=="简体中文"?"langZh":"langEn") ||
+                        choice==(Main.Desktop?"desktop":"calendar");
+                    if(!button || !button.interactable || button.name!=(selected?"CSA.Active":"CSA.Control"))
+                        Emit(at+" settings choice "+choice);
+                }
+                if((v.Sheet==1)!=(r!=null)) Emit(at+" unnecessary report");
+                if(v.Sheet==3 && (!labels.Any(t=>t.text==Main.Rate+"%") ||
+                    !labels.Any(t=>t.text==T("helpDefault",Main.DefaultRate)))) Emit(at+" rate controls missing");
+                if(v.Sheet==2)
+                {
+                    var starts=new[]{"apOpening","apProduction","leasePolicy","apStamps","apImpair"};
+                    void ReadCosts(int selected)
+                    {
+                        var copy=scroll.content.GetComponentsInChildren<TextMeshProUGUI>(false).Select(t=>t.text).ToArray();
+                        if(v.Expanded!=selected || starts.Where((key,i)=>copy.Contains(T(key))!=(i==selected)).Any() ||
+                            CostTopics.Any(k=>!copy.Contains(T(k+"Hint")))) Emit(at+" cost topic "+selected);
+                    }
+                    ReadCosts(v.Expanded);
+                    if(v.Expanded<0)
+                        foreach(int i in new[]{4,0,2,1,3,3})
+                        {
+                            int expected=v.Expanded==i?-1:i;
+                            var link=scroll.content.GetComponentsInChildren<Button>(false).First(b=>
+                                b.name=="CSA.Record" && b.GetComponentsInChildren<TextMeshProUGUI>(false)
+                                    .Any(t=>t.text==T(CostTopics[i]+"Hint")));
+                            link.onClick.Invoke();
+                            Canvas.ForceUpdateCanvases();
+                            ReadCosts(expected);
+                        }
+                    return;
+                }
+                if(v.Sheet!=0 || v.From!=1) return;
+                var pagesToOpen=new[]{"journal","overview","lots","premises","tDaily","exportBook"};
+                for(int i=0;i<pagesToOpen.Length;i++)
+                {
+                    var links=scroll.content.GetComponentsInChildren<Button>(false).Where(b=>b.name=="CSA.Record").ToArray();
+                    if(links.Length!=pagesToOpen.Length) { Emit(at+" guide row count"); return; }
+                    int depth=Back.Count;
+                    links[i].onClick.Invoke();
+                    if(Back.Count!=depth+1) { Emit(at+" guide navigation "+i);return; }
+                    if(v.Page!=pagesToOpen[i] || (i==0 || i==4) && (v.From!=Book.Day || v.To!=Book.Day) ||
+                        i==1 && (v.To!=Book.Day-1 || v.From!=Period.Start(Book.Day,7)) ||
+                        i==3 && v.To!=Book.Day || i==5 && (v.From!=Book.First || v.To!=Book.Day))
+                        Emit(at+" incorrect quick link "+i);
+                    v=Back.Pop();
+                    Render();
+                    Canvas.ForceUpdateCanvases();
+                }
+            }
+
             void CheckRatios(RectTransform page,string at)
             {
                 if(r==null || r.Days==0) return;
@@ -744,6 +805,7 @@ namespace ProbablyAccountant
                                 if(left.x<root.rect.xMin+12 || right.x>root.rect.xMax-15)
                                     Emit(at+" out="+key+" x="+(int)left.x+".."+(int)right.x);
                             }
+                            if(v.Page=="notes") CheckSettings(at);
                             if(v.Page=="ratios") CheckRatios(scroll.content,at);
                             if(v.Page=="charts") CheckChartOptions(scroll.content,at);
                             if(v.Page=="tDaily") CheckTurns(page,at);

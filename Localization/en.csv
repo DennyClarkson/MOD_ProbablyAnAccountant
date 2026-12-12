@@ -1200,3 +1200,43 @@ chartFirstShort,First week shown covers {0} of 7 days
 chartLastShort,Last week shown covers {0} of 7 days
 chartBothShort,First week covers {0} of 7 days, last week {1} of 7
 chartShort,* {0}. Totals use the selected days.
+langZh,简体中文
+langEn,English
+helpEntrance,Open books from
+helpDesk,Under the phone, open the red book for today or the teal book for results.
+helpCalendar,Open the shop calendar and choose {0}. Red shows today, teal shows results.
+helpGuide,Quick guide
+helpRules,Bookkeeping
+helpCosts,Costs & rent
+helpAdvanced,Advanced
+helpStart,The books update automatically and close at bedtime. Select a row to explore.
+helpMoney,Where did cash go?
+helpMoneyHint,Open a transaction for items and prices.
+helpProfit,How was this week?
+helpProfitHint,Check sales profit after rent and bills.
+helpStock,What did it cost?
+helpStockHint,Find an item’s price and material costs.
+helpRent,Can I cover rent?
+helpRentHint,Check the due date and cash shortfall.
+helpDebit,How do I read a T?
+helpDebitHint,Buy for 30. Debit goods 30 and credit cash 30.
+helpExport,Can I export reports?
+helpExportHint,Save the books and reports as CSV.
+helpBack,Back returns here. Bookmarks remember a page until you reload.
+helpNext,Saved automatically. Each save slot uses these settings at its next close.
+helpImpair,Write down unsold stock
+helpImpairNote,Off by default. Turn on to record a loss if estimated sale proceeds fall below cost. Turning it off keeps previous reductions. Actual losses always count.
+helpDefault,Reset to {0}%
+helpRate,A higher rate gives future cash less weight in today’s shop value. Choose {0}% to {1}%. This only affects estimates of shop value.
+helpPeriod,Selected period   ·   {0}
+helpCostHint,Select a row to see the calculation. Select again to close.
+costGoods,Buying and finds
+costGoodsHint,Purchases stay in stock until sold. Confirmed free finds cost zero.
+costMaking,Making and power
+costMakingHint,Tracked materials and power go into the batch. Outputs share costs by base value.
+costPremises,Rent and buyouts
+costPremisesHint,Rent adds up each night. Paying settles the bill. Buying the shop ends rent.
+costVoucher,Food stamps
+costVoucherHint,Stamp costs move to prepaid credit, then into the items you collect.
+costLoss,Stock losses
+costLossHint,Write-downs start off. Lost or destroyed goods still count as a loss.

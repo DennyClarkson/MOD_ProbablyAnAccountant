@@ -209,7 +209,7 @@ namespace ProbablyAccountant
             int to=Math.Min(v.To,Book.Day-1);
             int shift=Math.Max(v.Span,Math.Max(1,to-v.From+1));
             int pFrom=v.From-shift,pTo=v.Full?v.From-1:to-shift;
-            bool needsReport=(Dated(v.Page) || v.Page=="notes") && v.Page!="journal" &&
+            bool needsReport=(Dated(v.Page) || v.Page=="notes" && v.Sheet==1) && v.Page!="journal" &&
                 v.Page!="premises" && !(Live(v.Page) && v.To==Book.Day);
             r=needsReport?new Report(Book,v.From,to):null;
             prior=needsReport && r.Days>0 && v.Page!="tDaily" && v.Page!="notes" && v.Page!="review" && v.Page!="valuation" && v.Page!="charts"
@@ -260,14 +260,7 @@ namespace ProbablyAccountant
                 case "valuation": AnalysisPages.Valuation(ui,Book,r,(start,end)=>ReviewSpan(start,end,end-start+1)); break;
                 case "charts": Charts.Show(ui,Book,v.From,to,shift,d=>Jump(d,1,"tDaily"),
                     v.Chart,v.Weekly,v.Compare,(i,w,c)=>{v.Chart=i;v.Weekly=w;v.Compare=c;},v.ChartDay,d=>v.ChartDay=d); break;
-                case "notes":
-                    Row();
-                    Button(T("language")+" · "+(Language=="Auto"?T("auto"):Language),
-                        ()=>{Remember();Main.Switch(false);Render();},218);
-                    Button(T("mode")+"  /  "+T(Main.Desktop?"calendar":"desktop"),()=>{Main.Switch(true);Render();},295);
-                    Button(T("impair")+" · "+T(Main.Impair?"on":"off"),()=>{Main.ToggleImpairment();Render();},370);
-                    End();
-                    AnalysisPages.Notes(ui,r); break;
+                case "notes": Settings(); break;
             }
             End();
             Paper.Apply(ui.Handle,daily,reuse,indexLeaf);

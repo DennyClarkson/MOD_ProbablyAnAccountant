@@ -132,37 +132,47 @@ namespace ProbablyAccountant
             Text(b, "apTerminal", Period.Week, Period.Month);
         }
 
-        public static void Notes(CustomUIBuilder b, Report r)
+        internal static void Policies(CustomUIBuilder b, Report r, Entry seal)
         {
             if (r == null) { b.AddLabel(T("none")); return; }
             Title(b,T("apScope"));
             Text(b, "apBasis", Period.Week, Period.Month);
             Text(b, "apBoundary");
+            Text(b, "apReconcile", T("a" + A.Suspense));
+            if (seal != null)
+                Text(b, "apAsOf", seal.Day, T(seal.Impairment ? "apEnabled" : "apDisabled"), Percent(seal.Rate));
             if (r.Days > 0)
             {
-                Text(b, "apAsOf", r.To, T(r.Impairment ? "apEnabled" : "apDisabled"), Percent(r.MonthlyRate));
                 if (r.Estimated) Text(b, "apEstimate");
                 if (!r.Verified) Text(b, "apIncomplete");
             }
             else Text(b, "apWhynoDays");
-            Title(b,T("apMeasurement"));
-            Text(b, "apOpening");
-            Text(b, "apCosts");
-            Text(b, "apImpair");
-            Text(b, "apStamps");
-            Text(b, "apProduction");
-            Text(b, "growthPolicy");
-            Text(b, "basePolicy");
-            Text(b, "leasePolicy");
-            Text(b, "apMortgage");
-            var terms=Reader.CurrentContract();
-            if(terms!=null) Paragraph(b,terms);
             Title(b,T("apLimits"));
             Text(b, "apLimitsPower");
             Text(b, "apLimitsOther");
-            Text(b, "apReconcile", T("a" + A.Suspense));
-            Title(b,T("apSettings"));
-            Text(b, "apNext", T(Main.Impair ? "apEnabled" : "apDisabled"), Main.Rate);
+        }
+
+        internal static void Costs(CustomUIBuilder b, int subject)
+        {
+            switch (subject)
+            {
+                case 0:
+                    Text(b, "apOpening");
+                    Text(b, "apCosts");
+                    break;
+                case 1:
+                    Text(b, "apProduction");
+                    Text(b, "growthPolicy");
+                    Text(b, "basePolicy");
+                    break;
+                case 2:
+                    Text(b, "leasePolicy");
+                    Text(b, "apMortgage");
+                    break;
+                case 3: Text(b, "apStamps"); break;
+                case 4: Text(b, "apImpair"); break;
+                default: throw new ArgumentOutOfRangeException(nameof(subject));
+            }
         }
     }
 }

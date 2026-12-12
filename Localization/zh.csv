@@ -1200,3 +1200,43 @@ chartFirstShort,本页首周只有 {0} 天
 chartLastShort,本页末周只有 {0} 天
 chartBothShort,本页首周 {0} 天，末周 {1} 天
 chartShort,* {0}，周总额按所选天数计算。
+langZh,简体中文
+langEn,English
+helpEntrance,打开账本
+helpDesk,点电话下方的红本查今天，点青本看经营结果。
+helpCalendar,点店里的日历，再选「{0}」页签。红本查今天，青本看经营结果。
+helpGuide,新手指南
+helpRules,记账规则
+helpCosts,成本与房租
+helpAdvanced,进阶设置
+helpStart,自动记账，睡觉时日结。点下面任意一行去查看。
+helpMoney,今天钱怎么花的？
+helpMoneyHint,查看每笔收付，点一笔能看到物品和价格。
+helpProfit,本周赚了多少？
+helpProfitHint,看卖货赚了多少，再扣房租和其他开销。
+helpStock,这件货花了多少？
+helpStockHint,按物品名查购价、用料和最后分到的成本。
+helpRent,钱够交房租吗？
+helpRentHint,看交租日、要交多少和还差多少。
+helpDebit,借贷两边怎么看？
+helpDebitHint,花 30 进货，左边商品加 30，右边现金减 30。
+helpExport,怎么导出报表？
+helpExportHint,一次导出账簿和报表，改 CSV 不影响游戏。
+helpBack,点「返回」回到刚才的位置。点「书签」可保存常看的页面，读档后清空。
+helpNext,更改会自动保存，从各存档的下次日结开始使用。
+helpImpair,预计卖价低于成本时计提减值
+helpImpairNote,默认关闭。开启后，如果预计能卖到的钱低于成本，就先记下损失。关闭后保留已有减值，实际损失仍会记账。
+helpDefault,恢复 {0}%
+helpRate,估算店铺价值时，折现率越高，未来赚到的钱折算到今天就越少。可选 {0}% 到 {1}%，只影响估值。
+helpPeriod,所选日期   ·   {0}
+helpCostHint,点一行查看详细算法，再点一次收起。
+costGoods,进货和拾荒
+costGoodsHint,买货先记在库存里，卖出再扣成本。确认免费拾取的成本为 0。
+costMaking,制作和用电
+costMakingHint,尽量按实际用料和用电计价。多种产物按基础价值分摊成本。
+costPremises,租店和买店
+costPremisesHint,每天分摊房租，交租时还清欠款。买店后不再计租。
+costVoucher,食品券和配给
+costVoucherHint,换券后先存下买券的钱，领货时再转入商品成本。
+costLoss,减值和损失
+costLossHint,减值默认关闭。确认损毁或丢失的物品仍按账面成本记录损失。
