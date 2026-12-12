@@ -11,6 +11,12 @@ namespace ProbablyAccountant
         internal static IEnumerable<string> DetailKeys(Entry entry)
         {
             if (string.IsNullOrEmpty(entry.Item)) yield break;
+            if (!MultipleDetails(entry.Item))
+            {
+                int at=entry.Item.LastIndexOf(" ×",StringComparison.Ordinal);
+                yield return at<0?entry.Item:entry.Item.Substring(0,at);
+                yield break;
+            }
             foreach (var part in entry.Item.Split(DetailSeparators, StringSplitOptions.RemoveEmptyEntries))
             {
                 int split = part.LastIndexOf(" ×", StringComparison.Ordinal);

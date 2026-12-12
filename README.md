@@ -1,8 +1,8 @@
 # 深空当铺：可能是会计 / Probably an Accountant
 
-**0.14.0 试验版 · Windows · Probably Stolen 1.0.1.5（101-REV5）**
+**0.15.0 试验版 · Windows · Probably Stolen 1.0.1.5（101-REV5）**
 
-模组自动记录店铺交易，睡觉时日结。红本查今天的 T 账，青本先看本周已结的赚亏和现金变化。玩家无需录入分录。
+模组自动记录店铺交易，睡觉时日结。红本查今天的 T 账，青本先看本周已结的赚亏和现金变化。玩家无需录入分录。点击收款、付款、余额或赚亏就能看明细。制作与拆解可按批次追溯，交付不明时会标出估算。
 
 [English](#english) · [文档与验收进度](docs/README.md) · [版本记录](CHANGELOG.md) · [开发与发布规范](CONTRIBUTING.md)
 
@@ -13,7 +13,7 @@
 GitHub 的 **Code → Download ZIP** 只含源码。要从源码生成安装包，请按[构建与打包步骤](CONTRIBUTING.md)使用本机游戏程序集编译。
 
 1. 退出游戏。先将游戏存档与已有的 `ModData\probably_accountant` 目录一起备份。建议先用独立测试档核对。
-2. 解压 `ProbablyAccountant-0.14.0.zip`，把整个 `probably_accountant` 文件夹放进游戏目录的 `Mods` 下。确认 `Mods\probably_accountant\manifest.xml` 与 `ProbablyAccountant.dll`、`Localization` 同级。
+2. 解压 `ProbablyAccountant-0.15.0.zip`，把整个 `probably_accountant` 文件夹放进游戏目录的 `Mods` 下。确认 `Mods\probably_accountant\manifest.xml` 与 `ProbablyAccountant.dll`、`Localization` 同级。
 3. 进入「改装件」启用模组并重启游戏。中途启用会按当前可见资产和负债建账，先前交易无法补录。若已安装本地版本，直接检查启用状态即可。
 
 **降版提醒**　从 0.10 起，已有瓶身分拆的存档带附加成本记录。0.9 可读的旧档能在新版打开，0.9 无法打开已写入新分拆的账簿。回退旧版时请同时还原升级前的游戏存档与模组数据，详见[存档格式](docs/data.md)。
@@ -63,14 +63,14 @@ GitHub 的 **Code → Download ZIP** 只含源码。要从源码生成安装包�
 
 ## English
 
-**Preview 0.14.0 for Probably Stolen 1.0.1.5 on Windows.** The mod records shop transactions automatically. Open a sale to see its gross profit, estimate notes and earlier vouchers for the same items. Sleep closes the day. The book tracks confirmed deliveries, partial tool use and fermentation across saves. Unexplained differences remain flagged. Daily Books shows live T-accounts. Ledger & Reports opens with this week’s closed shop results.
+**Preview 0.15.0 for Probably Stolen 1.0.1.5 on Windows.** The mod records shop transactions automatically. Open a sale to see its gross profit, estimate notes and earlier vouchers for the same items. Sleep closes the day. The book tracks confirmed deliveries, partial tool use, fermentation and verified night salvage across saves. Select a total for its underlying transactions. Unexplained differences remain flagged. Daily Books shows live T-accounts. Ledger & Reports opens with this week’s closed shop results.
 
 ### Install and recover
 
 GitHub’s **Code → Download ZIP** contains source files. [Build from source](#build-from-source) using your local game installation to create an installable mod.
 
 1. Close the game. Back up the save files and any existing `ModData\probably_accountant` folder together. Start with a test save.
-2. Extract `ProbablyAccountant-0.14.0.zip` into the game's `Mods` folder. Check that `Mods\probably_accountant\manifest.xml` sits alongside `ProbablyAccountant.dll` and `Localization`.
+2. Extract `ProbablyAccountant-0.15.0.zip` into the game's `Mods` folder. Check that `Mods\probably_accountant\manifest.xml` sits alongside `ProbablyAccountant.dll` and `Localization`.
 3. Enable the mod in the mod menu and restart. Enabling mid-run creates opening balances from available assets and liabilities. Earlier trades cannot be reconstructed.
 
 **Downgrades.** Starting in 0.10, the ledger can store a split between a container and its contents. This build reads 0.9 ledgers. Version 0.9 cannot open a ledger containing the new split. Restore the pre-upgrade game save and mod data together before using 0.9 again.

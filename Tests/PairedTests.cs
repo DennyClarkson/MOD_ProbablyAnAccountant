@@ -56,6 +56,17 @@ namespace ProbablyAccountant
             Check(first.Pending==2 && first.Estimates==3 && first.Memos==2 &&
                 b.Journal.Where(e=>Reconciliation.Match(e,Reconciliation.MemoOnly))
                     .Select(e=>e.Id).SequenceEqual(new[]{"gift","unknown"}),"memo and quality links");
+            foreach(var span in new[]{(1,7),(6,6),(7,7),(1,5)})
+            foreach(var item in PairedLedger.ByAccount(b,span.Item1,span.Item2))
+            {
+                var one=new PairedLedger(b,span.Item1,span.Item2,item.Account,0,int.MaxValue);
+                var set=item.Ledger;
+                Check(one.Pending==set.Pending && one.Estimates==set.Estimates && one.Observed==set.Observed &&
+                    one.Opening.Left==set.Opening.Left && one.Opening.Right==set.Opening.Right &&
+                    one.Dr==set.Dr && one.Cr==set.Cr && one.NonCash==set.NonCash &&
+                    one.Closing.Left==set.Closing.Left && one.Closing.Right==set.Closing.Right &&
+                    one.Rows.SequenceEqual(set.Rows),"bulk and individual postings for "+item.Account);
+            }
             var cash=new PairedLedger(b,6,7,A.Cash,0,5);
             Check(cash.Rows.Count==5 && cash.Rows[0].Left==A.Capital && cash.Rows[0].Right==null &&
                 cash.Rows[1].Right==A.Goods && cash.Rows[1].Left==null && cash.Rows[4].Left==A.Sales &&

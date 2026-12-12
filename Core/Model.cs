@@ -76,9 +76,15 @@ namespace ProbablyAccountant
         {
             get
             {
-                if (Kind!=Kind.Sell || Missing || !Lines.Any(l=>l.Credit==A.Sales || l.Debit==A.Cost))
-                    return null;
-                return -Lines.Sum(l=>l.Delta(A.Sales)+l.Delta(A.Cost));
+                if (Kind!=Kind.Sell || Missing) return null;
+                bool sale=false;
+                decimal total=0;
+                foreach(var line in Lines)
+                {
+                    sale|=line.Credit==A.Sales || line.Debit==A.Cost;
+                    total+=line.Delta(A.Sales)+line.Delta(A.Cost);
+                }
+                return sale?-total:(decimal?)null;
             }
         }
         // Historical valuation and policy belong to their own day.

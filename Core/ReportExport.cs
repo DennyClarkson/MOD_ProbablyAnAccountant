@@ -53,7 +53,8 @@ namespace ProbablyAccountant
             return label;
         }
         string Flag(bool value)=>T(value?"csvYes":"csvNo");
-        string Account(A a)=>T("a"+a);
+        readonly string[] accounts=new string[Accounts.Length];
+        string Account(A a)=>accounts[(int)a]??(accounts[(int)a]=T("a"+a));
         string Status(int day)=>T(day==book.Day?"today":book.IsClosed(day)?"csvClosed":"csvOpen");
         string Quality(Report p)=>T(p==null || p.Days==0?"apWhynoDays":p.Gap?"coverageGap":
             p.Provisional?"provisional":"verified");
@@ -72,26 +73,31 @@ namespace ProbablyAccountant
         }
         string Side(Report p)=>T(p==current?"current":"prior");
         delegate void Row(params object[] values);
-        KeyValuePair<string,byte[]> Table(string file,string columns,Action<Row> rows)
+        KeyValuePair<string,byte[]> Table(string file,string columns,Action<Row> rows)=>
+            Sheet(file,columns,s=>rows(s.Row));
+        KeyValuePair<string,byte[]> Sheet(string file,string columns,Action<LedgerCsv.Sheet> rows,
+            MemoryStream buffer=null)
         {
-            using(var bytes=new MemoryStream())
+            var bytes=buffer??new MemoryStream();
+            try
             {
+                bytes.SetLength(0);
                 using(var writer=new StreamWriter(bytes,new UTF8Encoding(true),4096,true))
                 {
                     string[] keys=columns.Split(' ');
                     string Heading(string key)=>key.IndexOf('/')<0?T(key):string.Join(" / ",key.Split('/').Select(T));
-                    LedgerCsv.WriteRow(writer,Array.ConvertAll(keys,Heading));
-                    rows(cells=>{
-                        if(cells.Length!=keys.Length) throw new InvalidOperationException(file);
-                        LedgerCsv.WriteRow(writer,cells);
-                    });
+                    rows(new LedgerCsv.Sheet(writer,Array.ConvertAll(keys,Heading)));
                 }
                 return new KeyValuePair<string,byte[]>(file,bytes.ToArray());
             }
+            finally { if(buffer==null) bytes.Dispose(); }
         }
 
         IEnumerable<KeyValuePair<string,byte[]>> Write()
         {
+            // The four largest tables share one growable stream for the
+            // duration of this enumeration. Published arrays are independent.
+            using var buffer=new MemoryStream();
             var index=new List<object[]>();
             string Name(string file,string title,string basis,bool compare=false)
             {
@@ -105,11 +111,11 @@ namespace ProbablyAccountant
                 return name;
             }
             yield return new KeyValuePair<string,byte[]>(Name("01-journal","journal","xWorking"),
-                LedgerCsv.Export(book,from,to,T,summary));
-            yield return Table(Name("02-general-t","xGeneral","xWorking"),
-                "date csvOrder voucher csvLine csvDebit csvDr csvCredit csvCr csvItem csvStatus csvSummary csvEstimate csvMissing",General);
-            yield return Table(Name("03-accounts","tDaily","xWorking"),
-                "subject xRow date voucher tCounter csvDr csvCr csvItem csvStatus begin/debit begin/credit debit credit end/debit end/credit xIssues xEstimates",AccountsT);
+                LedgerCsv.Export(book,from,to,T,summary,buffer));
+            yield return Sheet(Name("02-general-t","xGeneral","xWorking"),
+                "date csvOrder voucher csvLine csvDebit csvDr csvCredit csvCr csvItem csvStatus csvSummary csvEstimate csvMissing",General,buffer);
+            yield return Sheet(Name("03-accounts","tDaily","xWorking"),
+                "subject xRow date voucher tCounter csvDr csvCr csvItem csvStatus begin/debit begin/credit debit credit end/debit end/credit xIssues xEstimates",AccountsT,buffer);
             yield return Table(Name("04-trial","trial","xSealed",true),
                 "historyPeriod xFrom xTo quality subject begin debit credit end xActivity",Trial);
             yield return Table(Name("05-statements","statements","xSealed",true),
@@ -139,8 +145,8 @@ namespace ProbablyAccountant
                 row=>PropertyEvents(row,shop));
             yield return Table(Name("15-stock","lotCard","xSnapshot"),
                 "date csvItem lot xType subject qty cost reserve carrying xUnitCost csvEstimate csvMissing xShellCost xShellReserve xShellNet xInsideCost xInsideReserve xInsideNet",Stock);
-            yield return Table(Name("16-cost-trace","traceUnit","xWorking"),
-                "date voucher csvStatus csvSummary csvItem traceUnit traceCash csvEstimate csvMissing",CostTrace);
+            yield return Sheet(Name("16-cost-trace","traceUnit","xWorking"),
+                "date voucher csvStatus csvSummary csvItem traceUnit traceCash csvEstimate csvMissing",CostTrace,buffer);
             yield return Table(Name("17-checks","review","xSealed",true),
                 "historyPeriod xFrom xTo quality xClosed xExpected xGapStart xGapEnd xUnclear xIssues xEstimates corrections csvEstimate csvMissing positionCheck equityCheck discrepancy bridge aSuspense restartCash restartEquity xUnassigned xStockDifference xRemainingBridge xMissingSales",Checks);
             yield return Table(Name("18-review","reviewWhy","xWorking"),
@@ -179,7 +185,7 @@ namespace ProbablyAccountant
             Value("howCash","knownChange",s.CashChange);
         }
 
-        void General(Row row)
+        void General(LedgerCsv.Sheet row)
         {
             int day=0,order=0;
             foreach(int i in Entries())
@@ -188,20 +194,23 @@ namespace ProbablyAccountant
                 if(e.Day!=day) { day=e.Day; order=0; }
                 order++;
                 if(e.Lines.Count==0) continue;
-                string description=summary(e);
+                string description=summary(e), voucher=Voucher(i);
                 for(int j=0;j<e.Lines.Count;j++)
                 {
                     var line=e.Lines[j];
-                    row(day,order,Voucher(i),j+1,Account(line.Debit),line.Amount,Account(line.Credit),line.Amount,
-                        line.Item,Status(day),description,Flag(e.Estimated),Flag(e.Missing));
+                    row.Integer(day); row.Integer(order); row.Text(voucher); row.Integer(j+1);
+                    row.Text(Account(line.Debit)); row.Amount(line.Amount);
+                    row.Text(Account(line.Credit)); row.Amount(line.Amount);
+                    row.Text(line.Item); row.Text(Status(day)); row.Text(description);
+                    row.Text(Flag(e.Estimated)); row.Text(Flag(e.Missing)); row.End();
                 }
             }
         }
-        void AccountsT(Row row)
+        void AccountsT(LedgerCsv.Sheet row)
         {
             void Totals(string label,PairedLedger t)
             {
-                row(label,T("total"),null,null,null,null,null,null,null,t.Opening.Left,t.Opening.Right,t.Dr,t.Cr,
+                row.Row(label,T("total"),null,null,null,null,null,null,null,t.Opening.Left,t.Opening.Right,t.Dr,t.Cr,
                     t.Closing.Left,t.Closing.Right,t.Pending,t.Estimates);
             }
             // Only retain the current account's rows. The general ledger's
@@ -209,16 +218,19 @@ namespace ProbablyAccountant
             var general=new PairedLedger(book,from,to,null,0,1);
             if(!general.Observed) return;
             Totals(T("xGeneral"),general);
-            foreach(A a in Accounts)
+            foreach(var item in PairedLedger.ByAccount(book,from,to))
             {
-                var t=new PairedLedger(book,from,to,a,0,int.MaxValue);
+                var a=item.Account;
+                var t=item.Ledger;
                 string label=Account(a);
                 foreach(var line in t.Rows)
                 {
                     var e=book.Journal[line.Index];
-                    row(label,T("tPosted"),e.Day,Voucher(line.Index),Account(line.Left??line.Right.Value),
-                        line.Left.HasValue?(decimal?)line.Line.Amount:null,line.Right.HasValue?(decimal?)line.Line.Amount:null,
-                        line.Line.Item,Status(e.Day),null,null,null,null,null,null,null,null);
+                    row.Text(label); row.Text(T("tPosted")); row.Integer(e.Day); row.Text(Voucher(line.Index));
+                    row.Text(Account(line.Left??line.Right.Value));
+                    row.Amount(line.Left.HasValue?(decimal?)line.Line.Amount:null);
+                    row.Amount(line.Right.HasValue?(decimal?)line.Line.Amount:null);
+                    row.Text(line.Line.Item); row.Text(Status(e.Day)); row.Empty(8); row.End();
                 }
                 Totals(label,t);
             }

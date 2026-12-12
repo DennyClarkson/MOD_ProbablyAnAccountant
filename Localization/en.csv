@@ -1042,3 +1042,30 @@ whyPrepaid,Prepayments and credits
 whyPayable,Other payables
 whyOwner,Owner investment
 whyUnknown,Unidentified movements
+txnFurnaceIn,Furnace inputs
+txnFurnaceOut,Furnace output
+txnStripIn,Night dismantling inputs
+txnStripOut,Night dismantling output
+txnStripPower,Dismantler cycle
+txnStripHold,Unconfirmed dismantling cost
+txnStripReview,Unconfirmed dismantling output
+txnRecyclePower,Recycler cycle
+txnRecycleIn,Recycler inputs
+txnRecycleOut,Recycling output and residue
+txnRecycleHold,Unconfirmed recycling cost
+txnRecycleReview,Unconfirmed recycling output
+txnStoredPower,Stored power used in production
+txnPowerCharge,Charge added
+txnPowerUsed,Stored power used
+txnMeter,Converter charge
+txnFound,Additional stock found
+txnDiscrepancy,Stock missing at count
+txnStockReason,Unknown stock destination
+txnMoreCharge,Additional charge found
+txnRepack,Pack or unpack materials
+explainStrip,Some inputs or outputs could not be confirmed. Costs remain separate from inventory differences.
+basisNight,The night's cost is shared by new items and any partly dismantled body. Goods moved intact keep their original cost.
+lotFurnace,Furnace batch #{0}
+lotMachineRecycle,Recycling batch #{0}
+lotMachineStrip,Night dismantling #{0}
+lotRecipe,Recipe #{0}

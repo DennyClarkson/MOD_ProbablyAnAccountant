@@ -320,6 +320,7 @@ namespace ProbablyAccountant
         static string VoucherId(int i)=>"V"+(i+1).ToString("D5");
         static string Status(Entry e)=>e.Missing && e.Estimated?T("estimated")+" · "+T("missing"):
             e.Missing?T("missing"):e.Estimated?T("estimated"):"";
+        static readonly char[] EventSeparators={'#','/'};
         static string Summary(Entry e)
         {
             if(e.Id.StartsWith("service/",StringComparison.Ordinal))
@@ -330,7 +331,7 @@ namespace ProbablyAccountant
                     service==StoreService.JANITORIAL_SERVICE?"svcClean":
                     service==StoreService.INSURANCE_SERVICE?"svcCover":"svcOther");
             }
-            int end=e.Id.IndexOfAny(new[]{'#','/'});
+            int end=e.Id.IndexOfAny(EventSeparators);
             switch(end<0?e.Id:e.Id.Substring(0,end))
             {
                 case "stock.coverage": return T("txnCoverage");
@@ -421,6 +422,27 @@ namespace ProbablyAccountant
                 case "commissary.in": return T("txnStampIn");
                 case "commissary.out": return T("txnStampOut");
                 case "commissary.mismatch": return T("txnStampMismatch");
+                case "furnace.start": return T("txnFurnaceIn");
+                case "furnace.finish": return T("txnFurnaceOut");
+                case "deconstruct.start": return T("txnStripIn");
+                case "deconstruct.finish": return T("txnStripOut");
+                case "deconstruct.power": return T("txnStripPower");
+                case "deconstruct.pending": return T("txnStripHold");
+                case "deconstruct.review": return T("txnStripReview");
+                case "recycle.power": return T("txnRecyclePower");
+                case "recycle.start": return T("txnRecycleIn");
+                case "recycle.finish": return T("txnRecycleOut");
+                case "recycle.pending": return T("txnRecycleHold");
+                case "recycle.review": return T("txnRecycleReview");
+                case "power.production": return T("txnStoredPower");
+                case "power.charge": return T("txnPowerCharge");
+                case "power.draw": return T("txnPowerUsed");
+                case "converter": return T("txnMeter");
+                case "inventory.in": return T("txnFound");
+                case "inventory.out": return T("txnDiscrepancy");
+                case "inventory.reason": return T("txnStockReason");
+                case "energy.in": return T("txnMoreCharge");
+                case "material.transfer": return T("txnRepack");
                 case "recycle.orphan": return T("txnRecycleOrphan");
                 case "dismantle.stage.start": return T("txnStageStart");
                 case "dismantle.stage.finish": return T("txnStageFinish");

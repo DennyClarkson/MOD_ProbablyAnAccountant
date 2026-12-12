@@ -12,8 +12,33 @@ namespace ProbablyAccountant
             if (string.IsNullOrEmpty(key) || index < 0 || index >= Journal.Count) return null;
             var e = Journal[index];
             if (e.Missing || !Mentions(e, key)) return null;
-            bool Stock(A a) => a == A.Goods || a == A.Raw || a == A.Wip || a == A.Energy
-                || a == A.Equipment || a == A.Prepaid;
+            if(e.Kind==Kind.Opening || e.Kind==Kind.Buy || e.Kind==Kind.Sell)
+            {
+                decimal cost=0;
+                foreach(var line in e.Lines)
+                {
+                    if(line.Item!=key) continue;
+                    if(e.Kind!=Kind.Sell)
+                    {
+                        if(!Stock(line.Debit)) return null;
+                        cost+=line.Amount;
+                    }
+                    else
+                    {
+                        // Equipment disposals and extras are not COGS.
+                        if(line.Debit==A.Other || line.Credit==A.Other || line.Credit==A.Equipment) return null;
+                        if(line.Debit==A.Cost && Stock(line.Credit)) cost+=line.Amount;
+                    }
+                }
+                return cost>0 || DetailKeys(e).Contains(key)?cost:(decimal?)null;
+            }
+            return OtherTrace(index,key,e);
+        }
+
+        static bool Stock(A a) => a == A.Goods || a == A.Raw || a == A.Wip || a == A.Energy
+            || a == A.Equipment || a == A.Prepaid;
+        decimal? OtherTrace(int index,string key,Entry e)
+        {
             bool Exact() => DetailKeys(e).Contains(key);
             bool Voucher(string name) => e.Id.StartsWith(name + "#", StringComparison.Ordinal);
             var lines = e.Lines.Where(l => l.Item == key);
@@ -22,21 +47,11 @@ namespace ProbablyAccountant
             {
                 case Kind.Gift:
                     return e.Lines.Count == 0 && Exact() ? 0m : (decimal?)null;
-                case Kind.Opening:
-                case Kind.Buy:
-                    if (e.Lines.Any(l => l.Item == key && !Stock(l.Debit))) return null;
-                    return Known(lines.Sum(l => l.Amount));
                 case Kind.Post:
                     if (Voucher("commissary.open") && key == CommissaryKey && Exact() && e.Lines.Count == 1 &&
                         lines.Any(l => l.Debit == A.Prepaid && l.Credit == A.Capital && l.Flow == Flow.None))
                         return e.Lines[0].Amount;
                     return null;
-                case Kind.Sell:
-                    // Equipment disposals use Other and can include unpaid
-                    // recycler work under another key. Do not call that COGS.
-                    if (lines.Any(l => l.Debit == A.Other || l.Credit == A.Other || l.Credit == A.Equipment))
-                        return null;
-                    return Known(lines.Where(l => l.Debit == A.Cost && Stock(l.Credit)).Sum(l => l.Amount));
                 case Kind.Move:
                     // One stamp becomes points, or points become one item.
                     // Only the surrendered side is named on the posting line.

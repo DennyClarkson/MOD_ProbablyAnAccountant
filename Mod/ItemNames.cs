@@ -181,6 +181,15 @@ namespace ProbablyAccountant
             if(key.StartsWith("print/",StringComparison.Ordinal)) return T("lotPrint",Lot(key.Substring(6),depth+1));
             if(key.StartsWith("dismantle/stage#",StringComparison.Ordinal)) return T("lotStage",key.Substring(16));
             if(key.StartsWith("dismantle/batch#",StringComparison.Ordinal)) return T("lotDismantle",key.Substring(16));
+            int hash=key.LastIndexOf('#');
+            if(hash>0 && hash<key.Length-1 && int.TryParse(key.Substring(hash+1),NumberStyles.None,
+                CultureInfo.InvariantCulture,out int batch) && batch>0)
+            {
+                if(key.StartsWith("deconstruct/batch/",StringComparison.Ordinal)) return T("lotMachineStrip",batch);
+                if(key.StartsWith("recycle/batch/",StringComparison.Ordinal)) return T("lotMachineRecycle",batch);
+                if(key.StartsWith("furnace/batch#",StringComparison.Ordinal)) return T("lotFurnace",batch);
+                if(key.StartsWith("recipe#",StringComparison.Ordinal)) return T("lotRecipe",batch);
+            }
             if(key.StartsWith("water.batch#",StringComparison.Ordinal)) return T("lotWaterBatch",key.Substring(12));
             if(key.StartsWith("recycle/progress/",StringComparison.Ordinal)) return T("lotRecycle",Lot(key.Substring(17),depth+1));
             if(key.StartsWith("grow/",StringComparison.Ordinal))

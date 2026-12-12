@@ -17,7 +17,15 @@ namespace ProbablyAccountant
         public decimal Assets => Current+this[A.Equipment]+this[A.Accum]+this[A.Shop];
         public decimal Due => -this[A.Payable]-this[A.RentDue];
         public decimal Liabilities => Due-this[A.Debt];
-        public decimal Earnings => -Book.Income.Sum(a=>this[a]);
+        public decimal Earnings
+        {
+            get
+            {
+                decimal total=0;
+                foreach(var a in Book.Income) total+=this[a];
+                return -total;
+            }
+        }
         public decimal Equity => Earnings-this[A.Capital]-this[A.Draw]-this[A.Retained];
         public decimal Working => Current-this[A.Cash]-Due;
         public void Apply(Line l) { this[l.Debit]+=l.Amount; this[l.Credit]-=l.Amount; }
@@ -74,9 +82,13 @@ namespace ProbablyAccountant
         public decimal BridgeCheck=>Free-(EBIT+OperatingOther+NonCash-WorkingChange-Capex);
         internal static bool ActivityEntry(Entry e) =>
             e.Kind!=Kind.Transfer && e.Kind!=Kind.Opening && e.Kind!=Kind.Gap;
-        internal static bool InFlow(Book book,Entry e,Flow flow,bool includeToday=false) =>
-            ActivityEntry(e) && (includeToday && e.Day==book.Day || book.IsClosed(e.Day)) &&
-            (flow==Flow.None?NonCashEvent(e):e.Lines.Any(l=>l.Flow==flow));
+        internal static bool InFlow(Book book,Entry e,Flow flow,bool includeToday=false)
+        {
+            if(!ActivityEntry(e) || !(includeToday && e.Day==book.Day || book.IsClosed(e.Day))) return false;
+            if(flow==Flow.None) return NonCashEvent(e);
+            foreach(var line in e.Lines) if(line.Flow==flow) return true;
+            return false;
+        }
         // A sale includes a cost line without cash. It is still a cash sale.
         // Include zero-price deliveries and other operational quantity-only
         // records, even when no debit or credit was required.

@@ -142,6 +142,11 @@ namespace ProbablyAccountant
             Equal("Tape 14 (damaged)  #990",Lot("item/990/cassette14l"));
             Equal("Tape 1  #42",Lot("item/42/cassette1"));
             Equal("Dismantling step #51",Lot("dismantle/stage#51"));
+            Equal("Night dismantling #75",Lot("deconstruct/batch/item/102/deconstructor#75"));
+            Equal("Furnace batch #73",Lot("furnace/batch#73"));
+            Equal("Recycling batch #12",Lot("recycle/batch/pool/recycler#12"));
+            Equal("Recipe #458",Lot("recipe#458"));
+            Equal("recipe#unknown",Lot("recipe#unknown"));
             Equal("Dismantling batch #322",Lot("dismantle/batch#322"));
             foreach(var other in new[]{"cassette1x","cassette15","cassette01","cassette","cassetted","cassette0"})
                 Equal(other,Lot("pool/"+other));
@@ -149,6 +154,10 @@ namespace ProbablyAccountant
             Prepare();
             Equal("磁带 14（受损）  #990",Lot("item/990/cassette14l"));
             Equal("分步拆解 #51",Lot("dismantle/stage#51"));
+            Equal("夜间拆解 #75",Lot("deconstruct/batch/item/102/deconstructor#75"));
+            Equal("熔炉批次 #73",Lot("furnace/batch#73"));
+            Equal("回收批次 #12",Lot("recycle/batch/pool/recycler#12"));
+            Equal("手工制作 #458",Lot("recipe#458"));
             Equal("整机拆解 #322",Lot("dismantle/batch#322"));
             Equal("测试绷带  #42",Lot(lot));
             Equal("配给站额度",Lot(Book.CommissaryKey));

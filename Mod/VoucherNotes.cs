@@ -12,6 +12,7 @@ namespace ProbablyAccountant
             if (e.Id.StartsWith("commissary.open#",StringComparison.Ordinal)) return T("stampBasis");
             if (e.Kind==Kind.Rent || e.Id.StartsWith("opening.rent#",StringComparison.Ordinal)) return T("basisRent");
             if (e.Id.StartsWith("power.batch/service/",StringComparison.Ordinal)) return T("basisPower");
+            if (e.Kind==Kind.Finish && e.Id.StartsWith("deconstruct.finish#",StringComparison.Ordinal)) return T("basisNight");
             if (e.Id.StartsWith("personal.drink#",StringComparison.Ordinal)) return T("basisBottle");
             if (e.Id.StartsWith("liquid.",StringComparison.Ordinal)) return T("liquidBasis");
             if (e.Id.StartsWith("water.",StringComparison.Ordinal)) return T("waterBasis");

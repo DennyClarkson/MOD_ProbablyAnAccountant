@@ -15,15 +15,27 @@ namespace ProbablyAccountant
             Receive("stock.coverage/" + part.Key, Kind.Post, part, value, estimate);
         }
 
-        static readonly string[] DetailSeparators = { " · ", " ← ", " → " };
+        internal static readonly string[] DetailSeparators = { " · ", " ← ", " → " };
         internal static bool Mentions(Entry e, string key)
         {
             if (string.IsNullOrEmpty(key)) return false;
-            if (e.Lines.Any(l => l.Item == key)) return true;
+            foreach (var line in e.Lines) if (line.Item == key) return true;
             // Zero-cost gifts and disposals can have a detail but no money lines.
-            if (string.IsNullOrEmpty(e.Item) || e.Item.IndexOf(key, StringComparison.Ordinal) < 0) return false;
+            if (string.IsNullOrEmpty(e.Item)) return false;
+            int start=e.Item.IndexOf(key,StringComparison.Ordinal);
+            if(start<0) return false;
+            if(start==0 && (e.Item.Length==key.Length || e.Item.Length>=key.Length+2 &&
+                e.Item[key.Length]==' ' && e.Item[key.Length+1]=='×') &&
+                !MultipleDetails(key)) return true;
             return e.Item.Split(DetailSeparators, StringSplitOptions.None)
                 .Any(p => p == key || p.StartsWith(key + " ×", StringComparison.Ordinal));
+        }
+
+        internal static bool MultipleDetails(string value)
+        {
+            foreach(string separator in DetailSeparators)
+                if(value.IndexOf(separator,StringComparison.Ordinal)>=0) return true;
+            return false;
         }
 
         // Only an intact set can identify the starter tapes with enough

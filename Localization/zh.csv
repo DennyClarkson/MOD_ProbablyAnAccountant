@@ -1042,3 +1042,30 @@ whyPrepaid,预付和可用额度
 whyPayable,其他应付款
 whyOwner,店主净投入
 whyUnknown,来源待查的差额
+txnFurnaceIn,熔炉投料
+txnFurnaceOut,熔炼产物入库
+txnStripIn,夜间拆解投入
+txnStripOut,夜间拆解产出
+txnStripPower,拆解机开始用电
+txnStripHold,拆解成本待查
+txnStripReview,拆解交付未确认
+txnRecyclePower,回收机开始用电
+txnRecycleIn,回收机投料
+txnRecycleOut,回收产物和余量
+txnRecycleHold,回收成本待查
+txnRecycleReview,回收交付未确认
+txnStoredPower,生产领用储能
+txnPowerCharge,储能增加
+txnPowerUsed,消耗储能
+txnMeter,转换器电费
+txnFound,盘点发现新增库存
+txnDiscrepancy,盘点发现库存减少
+txnStockReason,库存去向待查
+txnMoreCharge,盘点发现新增储能
+txnRepack,材料打包或拆包
+explainStrip,这次拆解有未确认的去向或成本，已知费用和实物差异分别保留，未将全部成本分给部分产物。
+basisNight,拆解机按整晚实际交付的物品和剩余机身分摊已知成本。已经入账、只换了位置的物品保留原成本。
+lotFurnace,熔炉批次 #{0}
+lotMachineRecycle,回收批次 #{0}
+lotMachineStrip,夜间拆解 #{0}
+lotRecipe,手工制作 #{0}

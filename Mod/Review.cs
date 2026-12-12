@@ -148,7 +148,11 @@ namespace ProbablyAccountant
             if(e.Id.StartsWith("front.clear.",StringComparison.Ordinal)) return T("explainFront");
             if(e.Id.StartsWith("afterhours.",StringComparison.Ordinal)) return T("explainOuting");
             if(e.Id.StartsWith("dismantle.",StringComparison.Ordinal)) return T("explainDismantle");
-            if(e.Id.StartsWith("recycle.orphan",StringComparison.Ordinal)) return T("explainRecycle");
+            if(e.Id.StartsWith("deconstruct.review#",StringComparison.Ordinal) ||
+                e.Id.StartsWith("deconstruct.pending#",StringComparison.Ordinal)) return T("explainStrip");
+            if(e.Id.StartsWith("recycle.orphan",StringComparison.Ordinal) ||
+                e.Id.StartsWith("recycle.review#",StringComparison.Ordinal) ||
+                e.Id.StartsWith("recycle.pending#",StringComparison.Ordinal)) return T("explainRecycle");
             if(e.Id.StartsWith("mortgage.",StringComparison.Ordinal)) return T("explainMortgage");
             if(e.Id.StartsWith("power.unmatched",StringComparison.Ordinal)) return T("explainPower");
             if(e.Kind==Kind.Adjust && e.Lines.Any(l=>l.Flow==Flow.Unclassified)) return T("explainCash");

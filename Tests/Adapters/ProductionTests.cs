@@ -81,6 +81,7 @@ namespace ProbablyAccountant
             Buy(stack, 8);
             object[] args = { machine, input, output, null };
             Machine("Deconstruct", "Prefix", args);
+            Machine("Carried", "Prefix", part, output);
             part.MoveTo(output);
             Machine("Carried", "Postfix", part, output, true);
             body.Destroy();
@@ -157,6 +158,7 @@ namespace ProbablyAccountant
             RecyclerDisposals();
             Deconstruction(true);
             Deconstruction(false);
+            NightSalvageReplay();
             Furnace("battery");
             Furnace("converter");
             Furnace("service");

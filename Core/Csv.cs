@@ -14,7 +14,6 @@ namespace ProbablyAccountant
             "csvItem", "csvQty", "csvDetail", "csvEstimate", "csvMissing", "csvPolicy", "csvRate",
             "csvValue", "csvModel", "csvInternal", "csvGross"
         };
-        static readonly string[] Separators = { " · ", " ← ", " → " };
         static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
         // Quotes alone do not stop spreadsheet formulas. Guard text only, so a
@@ -31,22 +30,71 @@ namespace ProbablyAccountant
             return false;
         }
 
-        internal static void WriteRow(TextWriter writer, params object[] cells)
+        // High-volume exports stream typed fields, avoiding one object array
+        // and many boxed numbers per line. All paths still quote and protect
+        // text in exactly the same way. The number cache lives for one file.
+        internal sealed class Sheet
         {
-            for (int i = 0; i < cells.Length; i++)
+            readonly TextWriter writer;
+            readonly int columns;
+            int used;
+            readonly Dictionary<decimal,string> formatted=new Dictionary<decimal,string>();
+            internal Sheet(TextWriter output,string[] header)
             {
-                if (i != 0) writer.Write(',');
-                if (cells[i] is string text)
-                {
-                    writer.Write('"');
-                    if (NeedsPrefix(text)) writer.Write('\'');
-                    writer.Write(text.Replace("\"", "\"\""));
-                    writer.Write('"');
-                }
-                else if (cells[i] is decimal amount) writer.Write(amount.ToString("0.############################", Invariant));
-                else if (cells[i] is int number) writer.Write(number.ToString(Invariant));
+                writer=output; columns=header.Length;
+                foreach(string value in header) Text(value);
+                End();
             }
-            writer.Write("\r\n");
+            void Next()
+            {
+                if(used++!=0) writer.Write(',');
+            }
+            internal void Empty(int count=1)
+            {
+                for(int i=0;i<count;i++) Next();
+            }
+            internal void Text(string text)
+            {
+                Next();
+                if(text==null) return;
+                writer.Write('"');
+                if(NeedsPrefix(text)) writer.Write('\'');
+                writer.Write(text.IndexOf('"')<0?text:text.Replace("\"","\"\""));
+                writer.Write('"');
+            }
+            internal void Integer(int number)
+            {
+                Next(); writer.Write(number.ToString(Invariant));
+            }
+            internal void Amount(decimal? amount)
+            {
+                Next();
+                if(!amount.HasValue) return;
+                decimal value=amount.Value;
+                if(!formatted.TryGetValue(value,out string text))
+                {
+                    text=value.ToString("0.############################",Invariant);
+                    if(formatted.Count<512) formatted.Add(value,text);
+                }
+                writer.Write(text);
+            }
+            internal void End()
+            {
+                if(used!=columns) throw new InvalidOperationException("CSV column count");
+                writer.Write("\r\n");
+                used=0;
+            }
+
+            internal void Row(params object[] cells)
+            {
+                foreach(object cell in cells)
+                    if(cell is string text) Text(text);
+                    else if(cell is decimal amount) Amount(amount);
+                    else if(cell is int number) Integer(number);
+                    else if(cell==null) Empty();
+                    else throw new InvalidOperationException("Unsupported CSV field");
+                End();
+            }
         }
 
         // Quantities were saved in Book.Detail, not as fields on every posting.
@@ -55,23 +103,31 @@ namespace ProbablyAccountant
         {
             quantities.Clear();
             if (string.IsNullOrEmpty(entry.Item) || entry.Item.IndexOf('×') < 0) return null;
-            string[] items = entry.Item.Split(Separators, StringSplitOptions.None);
-            foreach (var item in items)
+            decimal? Read(string item)
             {
-                int split = item.LastIndexOf(" ×", StringComparison.Ordinal);
-                if (split < 1) continue;
-                string key = item.Substring(0, split);
-                decimal? value = !quantities.ContainsKey(key) && decimal.TryParse(item.Substring(split + 2),
-                    NumberStyles.AllowDecimalPoint, Invariant, out decimal units) && units > 0 ? units : (decimal?)null;
-                quantities[key] = value;
-                if (items.Length == 1) return value; // Also usable on an unkeyed row.
+                int split=item.LastIndexOf(" ×",StringComparison.Ordinal);
+                if(split<1) return null;
+                string key=item.Substring(0,split);
+                decimal? quantity=!quantities.ContainsKey(key) &&
+                    decimal.TryParse(item.Substring(split+2),NumberStyles.AllowDecimalPoint,Invariant,out decimal units)
+                    && units>0?units:(decimal?)null;
+                quantities[key]=quantity;
+                return quantity;
             }
-            return null;
+            if(!Book.MultipleDetails(entry.Item)) return Read(entry.Item);
+            foreach(var item in entry.Item.Split(Book.DetailSeparators,StringSplitOptions.None)) Read(item);
+            return null; // Multiple details cannot supply a quantity for an unkeyed row.
         }
 
         // One row per paired line. Keep nonposting records (including seals and
         // missing-data notices) with blank accounting cells, never synthetic zeros.
         public static byte[] Export(Book book, int from, int to, Func<string, string> translate, Func<Entry, string> summary)
+        {
+            using(var bytes=new MemoryStream()) return Export(book,from,to,translate,summary,bytes);
+        }
+
+        internal static byte[] Export(Book book,int from,int to,Func<string,string> translate,
+            Func<Entry,string> summary,MemoryStream bytes)
         {
             if (book == null) throw new ArgumentNullException(nameof(book));
             if (translate == null) throw new ArgumentNullException(nameof(translate));
@@ -83,53 +139,71 @@ namespace ProbablyAccountant
                 return label;
             }
             string Flag(bool value) => T(value ? "csvYes" : "csvNo");
-            using (var bytes = new MemoryStream())
+            bytes.SetLength(0);
+            using (var writer = new StreamWriter(bytes, new UTF8Encoding(true), 4096, true))
             {
-                using (var writer = new StreamWriter(bytes, new UTF8Encoding(true), 4096, true))
+                var sheet=new Sheet(writer,Array.ConvertAll(Columns,T));
+                var accounts=new string[Enum.GetValues(typeof(A)).Length];
+                var kinds=new string[Enum.GetValues(typeof(Kind)).Length];
+                var flows=new string[Enum.GetValues(typeof(Flow)).Length];
+                string Account(A account)=>accounts[(int)account]??(accounts[(int)account]=T("a"+account));
+                string KindName(Kind kind)=>kinds[(int)kind]??(kinds[(int)kind]=T("k"+kind));
+                string FlowName(Flow flow)=>flows[(int)flow]??(flows[(int)flow]=T("f"+flow));
+                int day = 0, order = 0;
+                bool closed = false;
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                var quantities = new Dictionary<string, decimal?>(StringComparer.Ordinal);
+                for (int i = book.FirstIndex(from); i < book.Journal.Count; i++)
                 {
-                    WriteRow(writer, Array.ConvertAll(Columns, T));
-                    int day = 0, order = 0;
-                    bool closed = false;
-                    var seen = new HashSet<string>(StringComparer.Ordinal);
-                    var quantities = new Dictionary<string, decimal?>(StringComparer.Ordinal);
-                    for (int i = book.FirstIndex(from); i < book.Journal.Count; i++)
+                    var entry = book.Journal[i];
+                    if (entry.Day > to) break;
+                    if (day != entry.Day) { day = entry.Day; order = 0; closed = book.IsClosed(day); }
+                    order++;
+                    string voucher = "V" + (i + 1).ToString("D5", Invariant);
+                    string description = summary(entry);
+                    bool seal = entry.Kind == Kind.Seal;
+                    seen.Clear();
+                    var single = ReadQuantities(entry, quantities);
+                    for (int j = 0; j < Math.Max(1, entry.Lines.Count); j++)
                     {
-                        var entry = book.Journal[i];
-                        if (entry.Day > to) break;
-                        if (day != entry.Day) { day = entry.Day; order = 0; closed = book.IsClosed(day); }
-                        order++;
-                        string voucher = "V" + (i + 1).ToString("D5", Invariant);
-                        string description = summary(entry);
-                        bool seal = entry.Kind == Kind.Seal;
-                        seen.Clear();
-                        var single = ReadQuantities(entry, quantities);
-                        for (int j = 0; j < Math.Max(1, entry.Lines.Count); j++)
+                        Line line = entry.Lines.Count == 0 ? null : entry.Lines[j];
+                        bool flow = line != null && line.Flow != Flow.None;
+                        bool cost = line != null && (line.Debit == A.Cost || line.Credit == A.Cost);
+                        string key = line?.Item;
+                        decimal? quantity = null;
+                        if (seen.Add(key))
                         {
-                            Line line = entry.Lines.Count == 0 ? null : entry.Lines[j];
-                            bool flow = line != null && line.Flow != Flow.None;
-                            bool cost = line != null && (line.Debit == A.Cost || line.Credit == A.Cost);
-                            string key = line?.Item;
-                            decimal? quantity = null;
-                            if (seen.Add(key))
-                            {
-                                if (string.IsNullOrEmpty(key)) quantity = single;
-                                else quantities.TryGetValue(key, out quantity);
-                            }
-                            WriteRow(writer, day, order, voucher, line == null ? (int?)null : j + 1,
-                                T(closed ? "csvClosed" : "csvOpen"), T("k" + entry.Kind), description, entry.Id,
-                                line == null ? null : T("a" + line.Debit), line == null ? null : T("a" + line.Credit),
-                                line?.Amount, line?.Amount, T("csvCredits"), flow ? T("f" + line.Flow) : null,
-                                flow ? (decimal?)line.Delta(A.Cash) : null, cost ? (decimal?)line.Delta(A.Cost) : null,
-                                key, quantity, entry.Item,
-                                Flag(entry.Estimated), Flag(entry.Missing), seal ? Flag(entry.Impairment) : null,
-                                seal ? (decimal?)(100m * entry.Rate) : null, seal ? entry.Valuation : null,
-                                seal ? (int?)entry.Model : null,
-                                j == 0 ? book.TransferCost(i) : null, j == 0 ? entry.SaleGross : null);
+                            if (string.IsNullOrEmpty(key)) quantity = single;
+                            else quantities.TryGetValue(key, out quantity);
                         }
+                        sheet.Integer(day); sheet.Integer(order); sheet.Text(voucher);
+                        if(line==null) sheet.Empty(); else sheet.Integer(j+1);
+                        sheet.Text(T(closed?"csvClosed":"csvOpen")); sheet.Text(KindName(entry.Kind));
+                        sheet.Text(description); sheet.Text(entry.Id);
+                        if(line==null) sheet.Empty(4);
+                        else
+                        {
+                            sheet.Text(Account(line.Debit)); sheet.Text(Account(line.Credit));
+                            sheet.Amount(line.Amount); sheet.Amount(line.Amount);
+                        }
+                        sheet.Text(T("csvCredits")); sheet.Text(flow?FlowName(line.Flow):null);
+                        sheet.Amount(flow?(decimal?)line.Delta(A.Cash):null);
+                        sheet.Amount(cost?(decimal?)line.Delta(A.Cost):null);
+                        sheet.Text(key); sheet.Amount(quantity); sheet.Text(entry.Item);
+                        sheet.Text(Flag(entry.Estimated)); sheet.Text(Flag(entry.Missing));
+                        if(seal)
+                        {
+                            sheet.Text(Flag(entry.Impairment)); sheet.Amount(100m*entry.Rate);
+                            sheet.Amount(entry.Valuation); sheet.Integer(entry.Model);
+                        }
+                        else sheet.Empty(4);
+                        sheet.Amount(j==0?book.TransferCost(i):null);
+                        sheet.Amount(j==0?entry.SaleGross:null);
+                        sheet.End();
                     }
                 }
-                return bytes.ToArray();
             }
+            return bytes.ToArray();
         }
     }
 }

@@ -56,7 +56,39 @@ namespace ProbablyAccountant
         internal readonly int Count, Page, Pages, Memos, NonCash, Pending, Estimates;
         internal readonly bool Observed;
 
+        // A multi-account export visits the journal in order once. Each
+        // account sees a voucher at most once, even for a wholesale receipt
+        // with several lines on the same side. Retain offsets instead of
+        // copying posting rows for all accounts at the same time.
+        internal static IEnumerable<(A Account,PairedLedger Ledger)> ByAccount(Book book,int from,int to)
+        {
+            var hits=new List<int>[Accounts.Length];
+            foreach(var a in Accounts) hits[(int)a]=new List<int>();
+            void Visit(A account,int i)
+            {
+                var list=hits[(int)account];
+                if(list.Count==0 || list[list.Count-1]!=i) list.Add(i);
+            }
+            bool observed=from<=book.Day && book.Day<=to;
+            int nonCash=0;
+            for(int i=book.FirstIndex(from);i<book.Journal.Count && book.Journal[i].Day<=to;i++)
+            {
+                observed=true;
+                if(Report.InFlow(book,book.Journal[i],Flow.None,true)) nonCash++;
+                foreach(var line in book.Journal[i].Lines)
+                {
+                    Visit(line.Debit,i);
+                    Visit(line.Credit,i);
+                }
+            }
+            foreach(var a in Accounts)
+                yield return (a,new PairedLedger(book,from,to,a,0,int.MaxValue,hits[(int)a],observed,nonCash));
+        }
+
         internal PairedLedger(Book book,int from,int to,A? account,int page,int size)
+            : this(book,from,to,account,page,size,null) { }
+
+        PairedLedger(Book book,int from,int to,A? account,int page,int size,List<int> hits,bool observed=false,int nonCash=0)
         {
             if(size<=0) throw new ArgumentOutOfRangeException(nameof(size));
             var prior=book.LastClose(from-1);
@@ -66,13 +98,16 @@ namespace ProbablyAccountant
             for(int i=prior?.Next??0;i<first;i++)
                 foreach(var line in book.Journal[i].Lines) totals.Apply(line);
             Opening=new Balance(totals,account);
-            Observed=from<=book.Day && book.Day<=to;
-            for(int i=first;i<book.Journal.Count;i++)
+            Observed=observed || from<=book.Day && book.Day<=to;
+            if(account==A.Cash) NonCash=nonCash;
+            int limit=hits?.Count??book.Journal.Count;
+            for(int pos=hits==null?first:0;pos<limit;pos++)
             {
+                int i=hits==null?pos:hits[pos];
                 var e=book.Journal[i];
                 if(e.Day>to) break;
                 Observed=true;
-                if(account==A.Cash && Report.InFlow(book,e,Flow.None,true)) NonCash++;
+                if(hits==null && account==A.Cash && Report.InFlow(book,e,Flow.None,true)) NonCash++;
                 if(!account.HasValue && Memo(e)) Memos++;
                 bool included=!account.HasValue;
                 foreach(var line in e.Lines)

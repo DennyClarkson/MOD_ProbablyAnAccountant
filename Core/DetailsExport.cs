@@ -37,16 +37,23 @@ namespace ProbablyAccountant
             }
         }
 
-        void CostTrace(Row row)
+        void CostTrace(LedgerCsv.Sheet row)
         {
+            var seen=new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+            var keys=new System.Collections.Generic.List<string>();
+            void Add(string key)
+            {
+                if(!string.IsNullOrWhiteSpace(key) && seen.Add(key)) keys.Add(key);
+            }
             foreach(int i in Entries())
             {
                 var e=book.Journal[i];
                 if(e.Kind==Kind.Gap || e.Kind==Kind.Seal || e.Kind==Kind.Policy || e.Kind==Kind.Reversal) continue;
                 // As in an exact lot search, include depleted lots and nonposting
                 // records. A receipt total is not a per-lot or additive cash flow.
-                var keys=Book.DetailKeys(e).Concat(e.Lines.Select(l=>l.Item))
-                    .Where(key=>!string.IsNullOrWhiteSpace(key)).Distinct(StringComparer.Ordinal);
+                keys.Clear(); seen.Clear();
+                foreach(var key in Book.DetailKeys(e)) Add(key);
+                foreach(var line in e.Lines) Add(line.Item);
                 decimal? cash=null;
                 string label=null;
                 foreach(string key in keys)
@@ -54,10 +61,13 @@ namespace ProbablyAccountant
                     if(label==null)
                     {
                         label=summary(e);
-                        decimal delta=e.Lines.Sum(l=>l.Delta(A.Cash));
+                        decimal delta=0;
+                        foreach(var line in e.Lines) delta+=line.Delta(A.Cash);
                         if(delta!=0 || e.Kind==Kind.Buy || e.Kind==Kind.Sell) cash=delta;
                     }
-                    row(e.Day,Voucher(i),Status(e.Day),label,key,book.TraceCost(i,key),cash,Flag(e.Estimated),Flag(e.Missing));
+                    row.Integer(e.Day); row.Text(Voucher(i)); row.Text(Status(e.Day)); row.Text(label); row.Text(key);
+                    row.Amount(book.TraceCost(i,key)); row.Amount(cash);
+                    row.Text(Flag(e.Estimated)); row.Text(Flag(e.Missing)); row.End();
                 }
             }
         }

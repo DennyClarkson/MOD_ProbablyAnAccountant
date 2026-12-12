@@ -117,7 +117,7 @@ namespace ProbablyAccountant
         }
 
         // Count units without revaluing every object sharing a candidate key.
-        static Dictionary<string, decimal> ComponentCounts(IEnumerable<GameItem> stock, HashSet<string> keys)
+        internal static Dictionary<string, decimal> ComponentCounts(IEnumerable<GameItem> stock, HashSet<string> keys)
         {
             var counts = new Dictionary<string, decimal>();
             void Add(string key, decimal amount)

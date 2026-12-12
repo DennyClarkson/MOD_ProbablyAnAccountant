@@ -7,7 +7,7 @@ namespace ProbablyAccountant
 {
     // One synchronous RunNight invocation is the observation boundary. Never
     // rerun a recipe, roll a yield, change a tag or attach callbacks to items.
-    internal static class OtherProduction
+    internal static partial class OtherProduction
     {
         [ThreadStatic] static Batch active;
         internal static bool InBatch => active != null;
@@ -23,7 +23,8 @@ namespace ProbablyAccountant
             internal Dictionary<GameItem, decimal> Existing;
             internal Dictionary<string, int> Progress = new Dictionary<string, int>();
             internal Dictionary<string, int> Expected = new Dictionary<string, int>();
-            internal HashSet<GameItem> Stripped = new HashSet<GameItem>();
+            internal NightSalvage Salvage;
+            internal int Day;
         }
 
         static IEnumerable<GameItem> Contents(GameInventory grid) => grid.childItems
@@ -31,16 +32,19 @@ namespace ProbablyAccountant
 
         static Batch Begin(GameItem machine, GameInventory input, GameInventory output, bool recycler)
         {
-            if (active != null) return null;
+            if (active != null) { active.Uncertain = true; return null; }
             string source = recycler ? "recycle" : "deconstruct";
             return active = Economy.Capture(source + ".before", () =>
             {
                 if (input.childItems.Count == 0 || !GeneralHelper.IsItemEffectivelyOwned(machine)) return null;
+                var night = recycler ? null : new NightSalvage(input,output);
                 return new Batch {
-                    Book = Main.Current, Machine = machine, Input = input, Output = output,
+                    Book = Main.Current, Day = Main.Current.Day, Machine = machine, Input = input, Output = output,
+                    Salvage = night,
                     Recycler = recycler, Source = source,
                     Job = Main.Current.Id(source + "/batch/" + Economy.Key(machine)),
-                    Before = Contents(input).Where(GeneralHelper.IsItemEffectivelyOwned)
+                    Before = Contents(input).Where(i => GeneralHelper.IsItemEffectivelyOwned(i)
+                        && (night == null || !Economy.FixedPanel(i)))
                         .ToDictionary(i => i, i => Economy.Components(i).ToArray()),
                     Existing = output.childItems.ToDictionary(i => i, Economy.Quantity)
                 };
@@ -52,7 +56,7 @@ namespace ProbablyAccountant
         internal static string PowerJob(Book b, GameItem machine)
         {
             var s = active;
-            if (s == null || s.Settled || s.Machine != machine || s.Book != b) return null;
+            if (s == null || s.Settled || s.Machine != machine || s.Book != b || s.Day != b.Day) return null;
             if (!b.Lots.ContainsKey(s.Job)) b.Start(b.Id(s.Source + ".power"), s.Job);
             return s.Job;
         }
@@ -62,7 +66,7 @@ namespace ProbablyAccountant
             if (s == null || active != s) return;
             active = null;
             // Failed power checks and empty runs normally produce no entries.
-            if (s.Book == Main.Current && (s.Book.Lots.ContainsKey(s.Job) || !s.Settled && s.Progress.Count != 0))
+            if (s.Book == Main.Current && s.Day == s.Book.Day && (s.Book.Lots.ContainsKey(s.Job) || !s.Settled && s.Progress.Count != 0))
                 Economy.Observe(s.Source + ".aborted", b => Unresolved(b, s));
         }
 
@@ -120,7 +124,7 @@ namespace ProbablyAccountant
             // without creating a new object, including compacted material packs.
             foreach (var item in s.Output.childItems)
             {
-                if (s.Before.ContainsKey(item)) continue;
+                if (s.Before.ContainsKey(item) || s.Salvage?.Carried.ContainsKey(item)==true) continue;
                 s.Existing.TryGetValue(item, out decimal before);
                 decimal made = Economy.Quantity(item) - before;
                 if (made == 0) continue;
@@ -130,6 +134,8 @@ namespace ProbablyAccountant
                 { s.Uncertain = true; continue; }
                 s.Expected[id] = expected - (int)made;
                 var part = Economy.Describe(item);
+                if (s.Salvage != null) part = s.Salvage.Material(item,part,before,made);
+                if (part == null) { s.Uncertain=true; continue; }
                 part.Qty = made;
                 outputs.Add(part);
             }
@@ -139,16 +145,21 @@ namespace ProbablyAccountant
             {
                 if (inputs.Sum(x => x.Qty) != s.Machine.ReadTagInt(RecyclerHelper.LAST_NIGHT_COUNT_INT))
                     s.Uncertain = true;
-                Progress(b, s, inputs, outputs);
+                if (!s.Uncertain) Progress(b, s, inputs, outputs);
             }
-            else if (s.Stripped.Any(remaining.Contains) || inputs.Count == 0)
-                s.Uncertain = true; // partial stripping can expose previously hidden items
+            else if (s.Uncertain || !s.Salvage.Reconcile(s,remaining,moved,inputs,outputs))
+                s.Uncertain = true;
 
             if (s.Uncertain)
             {
                 Unresolved(b, s); // physical differences are left to the common inventory audit
                 return;
             }
+            // Stripping an empty stage or moving an already-owned part may
+            // leave just the same body without a charge or any new output.
+            if (!s.Recycler && inputs.Count == 1 && outputs.Count == 1 &&
+                inputs[0].Key == outputs[0].Key && inputs[0].Qty == outputs[0].Qty &&
+                !b.Lots.ContainsKey(s.Job)) return;
             b.Start(b.Id(s.Source + ".start"), s.Job, inputs.ToArray());
             b.Finish(b.Id(s.Source + ".finish"), s.Job, outputs.ToArray());
         }
@@ -281,14 +292,19 @@ namespace ProbablyAccountant
         [HarmonyPatch(typeof(DeconstructorHelper), "CarryOut")]
         static class Carried
         {
+            static void Prefix(GameItem __0, GameGridInventory __1)
+            {
+                var s = active;
+                if (s?.Salvage == null || s.Settled || s.Output != __1) return;
+                Economy.Observe("deconstruct.reveal", b => {
+                    if (b != s.Book || !s.Salvage.Capture(s,__0)) s.Uncertain = true;
+                });
+            }
             static void Postfix(GameItem __0, GameGridInventory __1, bool __result)
             {
                 var s = active;
-                if (s == null || s.Recycler || s.Output != __1) return;
-                // Packing, spillover and newly revealed loot have no unambiguous
-                // per-item match in the captured input and output grids.
-                if (!__result || __0 == null || !s.Before.ContainsKey(__0) || __0.parentInventory != __1)
-                    s.Uncertain = true;
+                if (s?.Salvage == null || s.Settled || s.Output != __1) return;
+                if (!__result || !s.Salvage.Delivered(s,__0)) s.Uncertain = true;
             }
         }
 
@@ -297,7 +313,7 @@ namespace ProbablyAccountant
         {
             static void Prefix(GameItem __0)
             {
-                if (active != null && !active.Recycler && !active.Settled) active.Stripped.Add(__0);
+                if (active?.Salvage != null && !active.Settled) active.Salvage.Stripped.Add(__0);
             }
         }
 
@@ -309,7 +325,7 @@ namespace ProbablyAccountant
                 Economy.WaterComplete(__0);
                 MoreProduction.FurnaceComplete(__0);
                 var s = active;
-                if (s == null || s.Settled || s.Machine != __0 || s.Book != Main.Current) return;
+                if (s == null || s.Settled || s.Machine != __0 || s.Book != Main.Current || s.Day != s.Book.Day) return;
                 s.Settled = true;
                 Economy.Observe(s.Source, b => Settle(b, s));
             }

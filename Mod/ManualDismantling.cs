@@ -13,7 +13,7 @@ namespace ProbablyAccountant
 
         // An installed fixture is part of its host. Preserve any previously
         // recorded lot, separately priced item or loose/modified component.
-        static bool FixedPanel(GameItem i) => i.IsTag("RUINED_COMPONENT_TAG")
+        internal static bool FixedPanel(GameItem i) => i.IsTag("RUINED_COMPONENT_TAG")
             && Host(i)?.IsTag("RUINED_MACHINE_V2_TAG") == true && Quantity(i) == 1
             && !i.IsTag("BOUGHT_PRICE_TAG") && Charge(i) == 0 && Base(i) == 0
             && Main.Current?.Lots.ContainsKey(Key(i)) != true;
@@ -172,7 +172,7 @@ namespace ProbablyAccountant
 
         // Restrict reveals to the observed vanilla output families. An
         // unrelated new item in the same container cannot establish a cost.
-        static bool StageReward(GameItem item)
+        internal static bool StageReward(GameItem item)
         {
             switch (item.identifier)
             {

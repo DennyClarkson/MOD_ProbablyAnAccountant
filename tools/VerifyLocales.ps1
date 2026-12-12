@@ -110,7 +110,7 @@ foreach ($file in $files) {
                 $source = "$($file.Name)($($node.GetLocation().GetLineSpan().StartLinePosition.Line + 1))"
                 if ($method -cmatch '(^|\.)T$') {
                     foreach ($key in Find-LocaleLiteral $first) { Test-LocaleReference $key $source ($argsList.Count - 1) }
-                } elseif ($file.Name -eq 'ReportExport.cs' -and $method -eq 'Table') {
+                } elseif ($file.Name -eq 'ReportExport.cs' -and $method -in 'Table','Sheet') {
                     foreach ($columns in Find-LocaleLiteral $argsList[1].Expression) {
                         foreach ($key in $columns -split '[ /]') { Test-LocaleReference $key $source 0 }
                     }
