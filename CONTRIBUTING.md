@@ -29,7 +29,7 @@ pwsh -NoProfile -File .\tools\VerifyDocs.ps1
 | [VerifyHooks](tools/VerifyHooks.ps1) | 用游戏随附的 `DseCecil.dll` 读取程序集，检查目标唯一性、参数、状态传递与源码声明数。显式传入 `-DllPath` 时跳过与工作区的部分比对。 |
 | [VerifyLocales](tools/VerifyLocales.ps1) | 静态核对中英键、格式占位符和可识别的代码引用。文字截断、字体和运行时回退需实测。 |
 | [VerifyDesk](tools/VerifyDesk.ps1) | 离线核对透视、边界与两本书的碰撞轮廓。加 `-Preview` 输出 `dist\DeskBooks.png`，只含模组精灵。 |
-| [MeasureLedger](tools/MeasureLedger.ps1) | 以合成交易分别测页查询、存取和 22 份 CSV 的内存生成。使用 `-Days 448 -Pairs 32 -Samples 7 -Hashes`，指定 `-Source` 可对照另一份兼容源码。使用相同环境和参数，另开 PowerShell 进程，不操作游戏和存档。 |
+| [MeasureLedger](tools/MeasureLedger.ps1) | 以合成交易分别测页查询、存取和 22 份 CSV 的内存生成。使用 `-Days 448 -Pairs 32 -Samples 7 -Hashes`，指定 `-Source` 可对照另一份兼容源码。加 `-Charts` 可对照全范围汇总与可见页读取，限含 `ChartWindow.cs` 的源码。使用相同环境和参数，另开 PowerShell 进程，不操作游戏和存档。 |
 | [VerifyDocs](tools/VerifyDocs.ps1) | 检查项目内 Markdown 链接、版本、需求与覆盖表编号、导出表头。仅改文档可单独运行。 |
 
 ## 代码与数据边界

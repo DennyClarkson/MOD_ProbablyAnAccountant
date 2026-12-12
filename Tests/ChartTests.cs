@@ -14,6 +14,30 @@ namespace ProbablyAccountant
         {
             Pages(false);
             Pages(true);
+            for(int n=2;n<=ChartPage.Capacity;n++)
+            {
+                var pointer=new ChartPointer(n);
+                for(int i=0;i<n;i++)
+                {
+                    float x=pointer.X(i);
+                    Check(pointer.Pick(x,false)==i && pointer.Pick(x-1,false)==i && pointer.Pick(x+1,false)==i,
+                        "one hit per reading "+n+"/"+i);
+                }
+                pointer.Label(0,45,146);
+                pointer.Label(n-1,748,154);
+                Check(pointer.Pick(60,true)==0 && pointer.Pick(189,true)==0 && pointer.Pick(750,true)==n-1 &&
+                    pointer.Pick(890,true)==n-1 && pointer.Pick(331,true)==-1 &&
+                    pointer.Pick(10,false)==-1 && pointer.Pick(891,false)==-1,
+                    "date links cover exactly the printed labels "+n);
+            }
+            var curves=new[]{new decimal?[]{0,7,8,null,3},new decimal?[]{0,7,8.0001m,null,3},
+                new decimal?[]{5,7,8,null,3}};
+            Check(ChartPointer.Group(curves,0,1,true)==3 && ChartPointer.Group(curves,1,1,true)==0 &&
+                ChartPointer.Group(curves,0,1,false)==7 && ChartPointer.Group(curves,2,1,true)==4 &&
+                ChartPointer.Group(curves,0,2,true)==5 && ChartPointer.Group(curves,1,2,true)==2 &&
+                ChartPointer.Group(curves,2,2,true)==0 && ChartPointer.Group(curves,0,4,true)==0 &&
+                ChartPointer.Group(curves,0,3,false)==0 && ChartPointer.Group(curves,0,4,false)==7,
+                "equal values share ink once, crossings and missing days never merge segments");
             Check(ChartPage.Difference(15.45m, 30.08m) == -14.63m && ChartPage.Difference(-4, -9) == 5 &&
                 ChartPage.Difference(0, 0) == 0 && ChartPage.Difference(null, 0) == null &&
                 ChartPage.Difference(0, null) == null && ChartPage.Difference(decimal.MaxValue,-1) == null,

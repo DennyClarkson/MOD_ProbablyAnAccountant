@@ -54,8 +54,8 @@ chartProjection,Through day {0} · Projected weekly FCFF · Monthly rate {1}%
 chartDown,Conservative
 chartBase,Base
 chartUp,Optimistic
-chartHint,Hover to read and select a date for closing T-accounts. Dots mark estimates, flags mark events and crosses mark gaps in the books. Missing or inapplicable values break the line.
-chartForecastHint,Dashed lines show projections. Hover to preview and click a week to keep its estimates.
+chartHint,Click the plot to keep a reading, a date for T-accounts or a heading for one line. Dots mark estimates, flags show events and crosses mark gaps.
+chartForecastHint,Dashed lines are forecasts. Click the plot to keep a reading, or a heading to isolate a case. Select it again to show all.
 aCash,Cash
 aRaw,Materials
 aWip,Work in progress
@@ -1320,3 +1320,10 @@ dcfBalance,All days closed, but a balance differs or an amount is unclassified. 
 dcfBridge,Profit and cash do not reconcile under this close’s rules. The estimate is on hold.
 quoteShort,Over {0} full weeks, sales were {1} and free cash after investment was short by {2}.
 quoteEven,Over {0} full weeks, sales were {1} and free cash after investment broke even.
+chartLegend,Select a metric to isolate it. Select it again to show all.
+chartNoEvents,No special events in this reading.
+chartShared,Alternating colors mark equal readings
+chartOnly,Showing {0} only. Select it again to restore all
+chartUsePoint,Reading details
+chartSoloHint,Click the plot to keep a reading, or a date for T-accounts. Dots mark estimates, flags show events and crosses mark gaps.
+chartBlankHint,No values to plot. Pick a date and select Reading details to see the records.

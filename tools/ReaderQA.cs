@@ -199,6 +199,9 @@ namespace ProbablyAccountant
                 }
                 Start(firstSession,"overview",7);
                 Start(firstSession,"overview",28,true);
+                var cashChart=new View{Page="charts",From=8,To=28,Span=21,Weekly=true,Chart=Charts.FreeHistory};
+                special.Add(cashChart,monday);
+                pages.Add((lang,cashChart));
                 Start(monday,"overview",7);
                 Start(monday,"overview",28,true);
                 Start(monday,"tDaily",1);
@@ -303,6 +306,7 @@ namespace ProbablyAccountant
                 Add("charts",1,57,x=>x.ChartDay=22);
                 Add("charts",1,57,x=>x.ChartDay=57);
                 Add("charts",2,23,x=>x.Weekly=true);
+                Add("charts",8,14,x=>{x.Chart=Charts.FreeHistory;x.ChartDay=11;});
                 Add("charts",1,23,x=>x.Weekly=true);
                 Add("charts",2,21,x=>x.Weekly=true);
                 Add("charts",1,1,x=>x.Chart=8);
@@ -599,6 +603,88 @@ namespace ProbablyAccountant
                     v=Back.Pop(); Render(); Canvas.ForceUpdateCanvases();
                 }
             }
+            void CheckChartPointer(RectTransform page,string at)
+            {
+                var picker=page.GetComponentInChildren<PlotPicker>(false);
+                bool forecast=v.Chart==Charts.ProjectionChart;
+                int to=Math.Min(Book.Day-1,v.To);
+                if(to<Math.Max(Book.First,v.From)) return;
+                var days=new ChartPage(Math.Max(Book.First,v.From),to,v.Weekly,v.ChartDay);
+                bool graph=forecast?Book.LastClose(to)?.Seal.Valuation.HasValue==true:days.Columns.Length>1;
+                if(graph!=(picker!=null)) {Emit(at+" wrong pick area");return;}
+                if(!graph) return;
+                if(fixture==monday && v.Chart==Charts.FreeHistory &&
+                    !page.GetComponentsInChildren<TextMeshProUGUI>(false).Any(t=>t.text.StartsWith(T("chartShared"),StringComparison.Ordinal)))
+                    Emit(at+" equal cash flows not identified");
+                var row=picker.transform.parent;
+                var chart=row.GetComponentInChildren<PlotLines>();
+                var columns=row.GetComponentsInChildren<Button>(false).Where(b=>b.GetComponent<PageHint>()).ToArray();
+                int targets=row.GetComponentsInChildren<Button>(false).Length;
+                if(targets>5 || row.GetComponentsInChildren<PlotPicker>().Length!=1) Emit(at+" per-point targets remain "+targets);
+                int initial=picker.Pinned;
+                if(initial!=(forecast?v.ChartPick.Future:days.Selected) || initial!=picker.Reading) Emit(at+" wrong reading on open");
+                if(!forecast && v.ChartDay==0 && fixture!=monday) return;
+                var saved=v.ChartPick;
+                var old=ui;
+                int other=initial==0?1:0;
+                picker.Preview(other);
+                if(picker.Reading!=other || picker.Pinned!=initial) Emit(at+" preview committed a date");
+                picker.OnPointerExit(null);
+                if(picker.Reading!=initial) Emit(at+" preview did not revert");
+                picker.Pin(other);
+                picker.Preview(initial);
+                picker.OnPointerExit(null);
+                if(picker.Reading!=other || picker.Pinned!=other ||
+                    (forecast?v.ChartPick.Future!=other:v.ChartDay!=days.Columns[other].To))
+                    Emit(at+" did not pin chosen reading");
+                int ink=chart.Count;
+                for(int i=0;i<columns.Length;i++)
+                {
+                    var link=columns[i];
+                    link.onClick.Invoke();
+                    if(v.ChartPick.Solo!=i+1 || chart.Count>ink+50 ||
+                        picker.Pinned!=other || !ReferenceEquals(old,ui)) Emit(at+" isolate lost reading or redrew window");
+                    link.onClick.Invoke();
+                    if(v.ChartPick.Solo!=0 || chart.Count!=ink) Emit(at+" missing ink after restore "+i);
+                }
+                picker.Pin(initial);
+                v.ChartPick=saved;
+            }
+
+            void CheckChartLinks(string at)
+            {
+                int to=Math.Min(Book.Day-1,v.To);
+                if(to<Math.Max(Book.First,v.From)) return;
+                var host=ui.Handle.ContentRoot;
+                Button Find(string key)=>host.GetComponentsInChildren<Button>(false).FirstOrDefault(
+                    b=>b.GetComponentInChildren<TextMeshProUGUI>(false)?.text==T(key));
+                bool forecast=v.Chart==Charts.ProjectionChart;
+                var page=new ChartPage(Math.Max(Book.First,v.From),to,v.Weekly,v.ChartDay);
+                var period=page.Columns[page.Selected];
+                var selector=Find("chartUsePoint");
+                if(!selector || r!=null) { Emit(at+" expected lazy chart and reading link");return; }
+                if(v.ChartDay==0 && !forecast && fixture!=monday && v.From!=58 && v.Chart!=Charts.ValueHistory) return;
+                var depth=Back.Count;
+                var before=v.ChartPick;
+                selector.onClick.Invoke();
+                if(Back.Count!=depth+1) { Emit(at+" chart detail not opened");return; }
+                string target=forecast || Back.Peek().Chart==Charts.ValueHistory?"valuation":
+                    Book.HasCloseGap(period.From,period.To)?"review":"overview";
+                if(v.Page!=target || v.To!=(forecast?to:period.To) ||
+                    target!="valuation" && Math.Max(v.From,Book.First)!=period.From) Emit(at+" wrong pinned detail "+v.Page);
+                v=Back.Pop(); Render(); Canvas.ForceUpdateCanvases();
+                if(!v.ChartPick.Equals(before)) Emit(at+" changed pinned reading on return");
+                var expand=Find("chartWhole");
+                if(expand && v.ChartDay>0)
+                {
+                    int pinned=v.ChartDay;
+                    expand.onClick.Invoke();
+                    if(Back.Count!=depth+1) { Emit(at+" missing full history action");return; }
+                    if(v.ChartDay!=pinned || v.From!=Book.First || v.To!=Book.Day-1) Emit(at+" whole history lost reading");
+                    v=Back.Pop(); Render(); Canvas.ForceUpdateCanvases();
+                }
+            }
+
             void CheckChartOptions(RectTransform page,string at)
             {
                 if(!page.GetComponentsInChildren<TMP_Dropdown>(false).Any()) return;
@@ -1155,7 +1241,7 @@ namespace ProbablyAccountant
                         if(v.Page=="history" && !copy.Contains(Range(2,28))) Emit(at+" archive missed observed dates");
                         if(v.Page=="review" && !copy.Contains(T("reviewClear"))) Emit(at+" failed observed balance");
                         if(v.Page=="ratios" && !copy.Any(t=>t.Contains(T("apNamenetMargin")))) Emit(at+" partial ratio missing");
-                        if(v.Page=="charts" && !copy.Contains(v.From==1?T("chartShort",T("chartFirstShort",6)):
+                        if(v.Page=="charts" && v.Chart!=Charts.FreeHistory && !copy.Contains(v.From==1?T("chartShort",T("chartFirstShort",6)):
                             T("chartPriorShort",2))) Emit(at+" short first chart week not marked");
                         if(v.Page=="statements" && v.From==8 && !copy.Contains(T("compareOpening")))
                             Emit(at+" compared partial opening week");
@@ -1267,7 +1353,12 @@ namespace ProbablyAccountant
                             if(v.Page=="voucher" && v.Selected>=0 && Book.Journal[v.Selected].Kind==Kind.Seal) CheckSlip(at);
                             if(v.Page=="notes") CheckSettings(at);
                             if(v.Page=="ratios") CheckRatios(scroll.content,at);
-                            if(v.Page=="charts") CheckChartOptions(scroll.content,at);
+                            if(v.Page=="charts")
+                            {
+                                CheckChartPointer(scroll.content,at);
+                                CheckChartOptions(scroll.content,at);
+                                CheckChartLinks(at);
+                            }
                             if(v.Page=="tDaily") CheckTurns(page,at);
                             if(fixture==loss || fixture==crate)
                             {

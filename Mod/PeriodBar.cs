@@ -46,6 +46,29 @@ namespace ProbablyAccountant
             End();
         }
 
+        static void OpenChartReading()
+        {
+            if(v.Chart==Charts.ProjectionChart || v.Chart==Charts.ValueHistory)
+            {
+                int day=v.Chart==Charts.ProjectionChart?v.To:Selected().To;
+                Jump(day,1,"valuation");
+                return;
+            }
+            ChartPeriod Selected()
+            {
+                var chart=new ChartPage(Math.Max(v.From,Book.First),Math.Min(v.To,Book.Day-1),v.Weekly,v.ChartDay);
+                return chart.Columns[chart.Selected];
+            }
+            var period=Selected();
+            int start=v.Weekly?Period.Start(period.From,Period.Week):period.From;
+            if(start<v.From && v.From>Book.First) start=v.From;
+            int unit=v.Weekly?Period.Week:1;
+            if(Book.HasCloseGap(period.From,period.To)) {ReviewSpan(start,period.To,unit);return;}
+            Navigate("overview",x=>{
+                x.From=start;x.To=period.To;x.Span=unit;x.Matched=period.To-start+1;
+            });
+        }
+
         static void PeriodBar(int to)
         {
             bool live=Live(v.Page);
@@ -99,29 +122,39 @@ namespace ProbablyAccountant
                     End();
                 }
             }
+            else if(v.Page=="charts" && to>=Book.First)
+            {
+                // One close count for the chosen dates. A total report costs
+                // proportional to the entire history and isn't a chart input.
+                Row();
+                int days=ChartWindow.Days(Book,v.From,to);
+                int from=v.From;
+                Compact(days==1?T("closedOne"):T("recordedDays",days),166,true);
+                Button(T("chartUsePoint"),OpenChartReading,235);
+                Button(T("review"),()=>ReviewSpan(from,to,unit),223);
+                bool whole=from==Book.First && to==Book.Day-1;
+                Button(T(whole?"chartRecent":"chartWhole"),()=>{
+                    Push();
+                    if(whole)
+                    {
+                        int day=Book.LastClose(Book.Day-1)?.Seal.Day??Book.Day-1;
+                        ChangePeriod(day,Period.Week);
+                        return;
+                    }
+                    if(v.ChartDay==0) v.ChartDay=to;
+                    v.From=Book.First;v.To=Book.Day-1;v.Span=Math.Max(1,v.To-v.From+1);
+                    v.Anchor=v.Matched=0;
+                    v.Compare=v.Dates=false;
+                    Refresh();
+                },264,enabled:!whole || Period.Start(to,Period.Week)>Book.First);
+                End();
+            }
             else if(!live && v.Page!="overview" && v.Page!="valuation" && r!=null && r.Days>0)
             {
                 Row();
                 if(v.Page!="review") AuditLink(r,unit,225);
                 Compact(PeriodCaption(r,unit),230,true);
-                if(v.Page=="charts")
-                {
-                    bool whole=v.From==Book.First && to==Book.Day-1;
-                    Button(T(whole?"chartRecent":"chartWhole"),()=>{
-                        Push();
-                        if(whole)
-                        {
-                            int day=Book.LastClose(Book.Day-1)?.Seal.Day??Book.Day-1;
-                            ChangePeriod(day,Period.Week);
-                            return;
-                        }
-                        v.From=Book.First;v.To=Book.Day-1;v.Span=Math.Max(1,v.To-v.From+1);
-                        v.Anchor=v.Matched=v.ChartDay=0;
-                        v.Compare=v.Dates=false;
-                        Refresh();
-                    },227,enabled:!whole || Period.Start(to,Period.Week)>Book.First);
-                }
-                else if(v.Page!="review")
+                if(v.Page!="review")
                 {
                     if((unit==Period.Week || unit==Period.Month) && v.From>unit && r.Expected<unit)
                         Button(T(v.Full?"useLikeDays":"useFullPeriod"),()=>{Remember();v.Full=!v.Full;Render();},196);

@@ -54,8 +54,8 @@ chartProjection,截至第 {0} 天 · 未来每周 FCFF · 月折现率 {1}%
 chartDown,保守
 chartBase,基准
 chartUp,乐观
-chartHint,悬停看读数，点日期查期末 T 账。小点表示含估计，旗标提示事件，叉号表示缺档。缺数或不适用时断线。
-chartForecastHint,虚线为预测。悬停可预览，点击可固定该周的情景估计值。
+chartHint,点图固定读数，点日期查 T 账。点列名可单看一条线。小点表示含估计，旗标提示事件，叉号表示缺档。
+chartForecastHint,虚线为预测。点击图表固定读数，点列名可单看一种情景，再点恢复。
 aCash,现金
 aRaw,原材料
 aWip,在制品
@@ -1320,3 +1320,10 @@ dcfBalance,日结齐全，账上还有未归类金额或余额差异，暂不估
 dcfBridge,这段的利润和现金按当时的规则还对不上，暂不估价。
 quoteShort,最近 {0} 个完整周共卖出 {1}，经营和投资后还有 {2} 的现金缺口。
 quoteEven,最近 {0} 个完整周共卖出 {1}，经营和投资后刚好收支相抵。
+chartLegend,点指标只看一条线，再点恢复全部。
+chartNoEvents,这一段没有特别事项。
+chartShared,相同一段用多色交替表示
+chartOnly,只看{0}，再点列名恢复
+chartUsePoint,看这笔数据
+chartSoloHint,点图固定读数，点日期查 T 账。小点表示含估计，旗标提示事件，叉号表示缺档。
+chartBlankHint,没有可画的数值。选定日期后点「看这笔数据」查看依据。

@@ -5,7 +5,6 @@ using System.Linq;
 using System.Text;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using static ProbablyAccountant.L;
 
@@ -33,18 +32,17 @@ namespace ProbablyAccountant
         }
     }
 
-    internal sealed class PlotHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
-    {
-        internal Action Enter, Exit;
-        public void OnPointerEnter(PointerEventData data) => Enter?.Invoke();
-        public void OnPointerExit(PointerEventData data) => Exit?.Invoke();
-    }
-
     // All ink except the movable reading rule lives in one masked UI mesh.
     internal sealed class PlotLines : MaskableGraphic
     {
         private readonly List<(Vector2 a, Vector2 b, float width, Color32 color)> lines =
             new List<(Vector2, Vector2, float, Color32)>();
+
+        internal int Count=>lines.Count;
+        internal void Trim(int keep)
+        {
+            if(keep<lines.Count) lines.RemoveRange(keep,lines.Count-keep);
+        }
 
         internal void Line(Vector2 a, Vector2 b, float width, Color32 ink, bool dashed = false)
         {
@@ -92,114 +90,195 @@ namespace ProbablyAccountant
     internal static partial class Plot
     {
         internal const int Width = 906;
-        private const float Left = 118, Right = 842, Bottom = 40, Top = 257;
+        const int DateWidth=274;
+        private const float Left = ChartPointer.Left, Right = ChartPointer.Right, Bottom = 40, Top = 257;
         private static readonly Color32 Grid = Paper.Rgb(0xd5bf8f);
         private static readonly Color32 Edge = Paper.Rgb(0x966e4d);
         internal static readonly Color32 Parchment = Paper.Rgb(0xf8e8ba);
         private static readonly Color32[] Colors = { Paper.Sea, Paper.Rust, Paper.Rgb(0x484575) };
 
         internal static void Draw(CustomUIBuilder b, string[] names, PlotRow[] rows, bool forecast,
-            bool margins = false, int selected = 0)
+            bool margins,int selected,Action<int> pin,int solo,Action<int> isolate)
         {
-            int n = rows[0].Dates.Length;
-            bool bars = !forecast && n == 1;
-            var series = rows.Length == 1 ? rows[0].Values : rows[0].Values.Concat(rows[1].Values).ToArray();
-            var scale = ChartScale.Fit(series, bars);
-            if (scale?.Offset != null) Charts.Caption(b, T("chartOffset", scale.Offset));
-            float step = (Right - Left) / Math.Max(1, n - 1);
-            float X(int i) => n == 1 ? (Left + Right) / 2 : Left + step * i;
+            int n=rows[0].Dates.Length;
+            bool bars=!forecast && n==1;
+            var series=rows.Length==1?rows[0].Values:rows[0].Values.Concat(rows[1].Values).ToArray();
+            var scale=ChartScale.Fit(series,bars);
+            if(scale?.Offset!=null) Charts.Caption(b,T("chartOffset",scale.Offset));
 
-            int height = 310 + (rows.Length == 2 ? 3 : 1) * 26;
-            var root = Node(b.CurrentContainer, "CSA.Chart", 0, 0, Width, height);
-            var size = root.gameObject.AddComponent<LayoutElement>();
-            size.minWidth = size.preferredWidth = Width;
-            size.minHeight = size.preferredHeight = height;
-            root.gameObject.AddComponent<Image>().color = new Color32(255, 241, 201, 174);
-            var layer = Node(root, "Lines", 0, 0, Width, height);
-            layer.pivot = Vector2.zero;
-            layer.anchoredPosition = Vector2.zero;
-            var lines = layer.gameObject.AddComponent<PlotLines>();
-            lines.raycastTarget = false;
-
-            var read = Ledger(root, lines, height, rows, names, forecast, margins, bars);
-            if (bars)
+            int height=310+(rows.Length==2?3:1)*26;
+            var root=Node(b.CurrentContainer,"CSA.Chart",0,0,Width,height);
+            var size=root.gameObject.AddComponent<LayoutElement>();
+            size.minWidth=size.preferredWidth=Width;
+            size.minHeight=size.preferredHeight=height;
+            root.gameObject.AddComponent<Image>().color=new Color32(255,241,201,174);
+            var layer=Node(root,"Lines",0,0,Width,height);
+            layer.pivot=Vector2.zero;
+            layer.anchoredPosition=Vector2.zero;
+            var lines=layer.gameObject.AddComponent<PlotLines>();
+            lines.raycastTarget=false;
+            var headers=new TextMeshProUGUI[names.Length];
+            var read=Ledger(root,lines,height,rows,names,forecast,margins,bars,headers);
+            if(bars)
             {
                 read(0);
-                Bars(root, lines, scale, rows, names);
+                Bars(root,lines,scale,rows,names);
                 return;
             }
-            int pinned = forecast ? 0 : selected;
-            read(pinned);
-            var notes = new string[n];
-            void Watch(int column, float left, float y, float w, float h)
+            var map=new ChartPointer(n);
+            var notes=new string[n];
+            for(int i=0;i<n;i++)
             {
-                Action click = rows[0].Open[column];
-                if (forecast) click = () => { pinned = column; read(column); };
-                var hit = Hit(root, left, y, w, h, click);
-                var hover = hit.gameObject.AddComponent<PlotHover>();
-                hover.Enter = () => read(column);
-                if (forecast) hover.Exit = () => read(pinned);
-                if (notes[column].Length != 0)
-                    hit.gameObject.AddComponent<CustomUITooltipTrigger>().tooltipText = notes[column];
+                float x=map.X(i);
+                var note=new StringBuilder();
+                PlotMark mark=PlotMark.None;
+                for(int p=0;p<rows.Length;p++)
+                {
+                    if(rows[p].Marks[i]>mark) mark=rows[p].Marks[i];
+                    string events=rows[p].Notes[i];
+                    if(string.IsNullOrEmpty(events)) continue;
+                    if(note.Length!=0) note.Append("     /     ");
+                    string date=rows[p].Dates[i];
+                    note.Append(p==0?date:T("chartPrior",date)).Append("    ").Append(events);
+                }
+                notes[i]=note.ToString();
+                if(mark==PlotMark.Estimate) lines.Rule(x-3,Top+10,x+3,Edge,6);
+                else if(mark==PlotMark.Gap)
+                {
+                    lines.Line(new Vector2(x-5,Top+5),new Vector2(x+5,Top+15),2.5f,Paper.Rust);
+                    lines.Line(new Vector2(x-5,Top+15),new Vector2(x+5,Top+5),2.5f,Paper.Rust);
+                }
+                else if(mark==PlotMark.Event)
+                {
+                    lines.Post(x,Top+4,Top+17,Paper.Rust,2);
+                    lines.Rule(x,Top+14,x+10,Paper.Rust,5);
+                    lines.Rule(x,Top+11,x+6,Paper.Rust,2);
+                }
             }
-            for (int i = 0; i < n; i++)
+            Axes(root,lines,scale,rows[0].Dates,map.X,map.Label);
+            // Keep the reading ledger and all axes in one mesh. Filtering
+            // rewrites just the colored segments, on the same scale.
+            int fixedInk=lines.Count;
+            bool interactive=scale!=null && names.Length>1;
+            bool tied=false;
+            int active=interactive && solo<=names.Length?solo:0;
+            var status=b.AddLabel("").Last.SetFixedWidth(Width);
+            var strip=status.text;
+            status.SetPreferredSize(Width,44);
+            strip.richText=false;
+            strip.name="CSA.Print";
+            strip.enableAutoSizing=true;
+            strip.fontSizeMax=18;
+            strip.fontSizeMin=13;
+            strip.enableWordWrapping=true;
+            strip.overflowMode=TextOverflowModes.Ellipsis;
+            strip.margin=new Vector4(8,0,8,0);
+            strip.raycastTarget=true;
+            strip.color=Paper.Sea;
+            var detail=strip.gameObject.AddComponent<PageHint>();
+            string ordinary=T(forecast?"chartStart":"chartNoEvents");
+            string shared=T("chartShared");
+            int reading=selected;
+            void Note()
             {
-                float x = X(i);
-                var note = new StringBuilder();
-                PlotMark mark = PlotMark.None;
-                for (int p = 0; p < rows.Length; p++)
-                {
-                    if (rows[p].Marks[i] > mark) mark = rows[p].Marks[i];
-                    string events = rows[p].Notes[i];
-                    if (string.IsNullOrEmpty(events)) continue;
-                    if (note.Length != 0) note.AppendLine();
-                    string date = rows[p].Dates[i];
-                    note.Append(p == 0 ? date : T("chartPrior", date)).AppendLine().Append(events);
-                }
-                // Cost estimates often persist across an entire month. Reserve
-                // flags for specific events, and break the line at missing data.
-                if (mark == PlotMark.Estimate)
-                    lines.Rule(x - 3, Top + 10, x + 3, Edge, 6);
-                else if (mark == PlotMark.Gap)
-                {
-                    lines.Line(new Vector2(x-5, Top+5), new Vector2(x+5, Top+15), 2.5f, Paper.Rust);
-                    lines.Line(new Vector2(x-5, Top+15), new Vector2(x+5, Top+5), 2.5f, Paper.Rust);
-                }
-                else if (mark == PlotMark.Event)
-                {
-                    lines.Post(x, Top + 4, Top + 17, Paper.Rust, 2);
-                    lines.Rule(x, Top + 14, x + 10, Paper.Rust, 5);
-                    lines.Rule(x, Top + 11, x + 6, Paper.Rust, 2);
-                }
-                float from = i == 0 ? Left - 14 : x - step / 2;
-                float to = i == n - 1 ? Right + 14 : x + step / 2;
-                notes[i] = note.ToString();
-                Watch(i, from, 32, to - from, Top + 19 - 32);
+                detail.Dismiss();
+                string info=notes[reading];
+                string message=active>0?T("chartOnly",names[active-1]):tied?shared:"";
+                if(string.IsNullOrEmpty(info)) info=message.Length>0?"":ordinary;
+                strip.text=detail.tooltipText=message+(message.Length>0 && info.Length>0?"    ·    ":"")+info;
             }
-            // On a dense graph one printed date spans several data columns. The
-            // entire date label must open its own close, even at its left or right edge.
-            Axes(root, lines, scale, rows[0].Dates, X, (i, left, width) => Watch(i, left, 0, width, 32));
-            // Prior first. The solid current line stays visible on exact overlaps.
-            if (scale != null)
-                for (int p = rows.Length - 1; p >= 0; p--)
-                    for (int s = 0; s < names.Length; s++)
-                        Trace(lines, rows[p].Values[s], scale, X, Colors[s], forecast || p > 0);
+            void Ink()
+            {
+                lines.Trim(fixedInk);
+                tied=false;
+                for(int s=0;s<names.Length;s++)
+                {
+                    headers[s].fontStyle=active==s+1?FontStyles.Bold:FontStyles.Normal;
+                    headers[s].color=active==0 || active==s+1?Colors[s]:Paper.Secondary;
+                }
+                if(scale==null) return;
+                for(int p=rows.Length-1;p>=0;p--)
+                    tied|=Trace(lines,rows[p].Values,scale,map,forecast || p>0,active);
+                lines.SetVerticesDirty();
+            }
+            if(interactive)
+            {
+                float slot=(Width-DateWidth)/(float)names.Length;
+                for(int s=0;s<names.Length;s++)
+                {
+                    int chosen=s+1;
+                    var hit=Hit(root,DateWidth+slot*s,height-30,slot,30,()=>{
+                        active=active==chosen?0:chosen;
+                        isolate(active);
+                        Ink();
+                        Note();
+                    });
+                    hit.gameObject.AddComponent<PageHint>().tooltipText=T("chartLegend");
+                }
+            }
+            Ink();
+            void Read(int i) {reading=i;read(i);Note();}
+            var pointer=Hit(root,0,0,Width,Top+19,null).gameObject.AddComponent<PlotPicker>();
+            pointer.Bind(map,selected,Read,pin,forecast?null:rows[0].Open);
         }
 
-        private static void Trace(PlotLines lines, decimal?[] values, ChartScale scale, Func<int, float> x,
-            Color32 ink, bool dashed)
+        // Exact ties keep their true coordinates. Alternate the inks along
+        // a shared segment and divide each common point amongst its series.
+        static int Members(int mask)=>mask==7?3:(mask&(mask-1))==0?1:2;
+        static Color32 Part(int mask,int index)
         {
-            var points = new Vector2?[values.Length];
-            for (int i = 0; i < values.Length; i++)
-            {
-                if (!values[i].HasValue) continue;
-                var point = new Vector2(x(i), Bottom + scale.Position(values[i].Value) * (Top - Bottom));
-                points[i] = point;
-                if (i > 0 && points[i - 1].HasValue)
-                    lines.Line(points[i - 1].Value, point, dashed ? 2.6f : 3, ink, dashed);
-            }
-            foreach (var point in points)
-                if (point.HasValue) lines.Point(point.Value, ink, dashed);
+            for(int s=0;s<Colors.Length;s++)
+                if((mask&(1<<s))!=0 && index--==0) return Colors[s];
+            return Paper.Ink;
+        }
+
+        static bool Trace(PlotLines lines,decimal?[][] series,ChartScale scale,ChartPointer map,bool dashed,int active)
+        {
+            bool tied=false;
+            for(int pass=0;pass<2;pass++)
+                for(int s=0;s<series.Length;s++)
+                {
+                    if(active>0 && active!=s+1) continue;
+                    var values=series[s];
+                    Vector2 At(int i)=>new Vector2(map.X(i),Bottom+scale.Position(values[i].Value)*(Top-Bottom));
+                    bool segment=pass==0;
+                    for(int i=segment?1:0;i<values.Length;i++)
+                    {
+                        if(!values[i].HasValue || segment && !values[i-1].HasValue) continue;
+                        int mask=active>0?1<<s:ChartPointer.Group(series,s,i,segment);
+                        if(mask==0) continue;
+                        int members=Members(mask);
+                        var point=At(i);
+                        if(!segment)
+                        {
+                            if(members==1) lines.Point(point,Colors[s],dashed);
+                            else
+                            {
+                                if(dashed) lines.Point(point,Colors[s],true);
+                                float width=(dashed?7:10)/(float)members;
+                                float x=point.x-width*members/2;
+                                for(int k=0;k<members;k++)
+                                    lines.Rule(x+k*width,point.y,x+(k+1)*width,Part(mask,k),dashed?6:9);
+                            }
+                            continue;
+                        }
+                        var start=At(i-1);
+                        if(members==1)
+                        {
+                            lines.Line(start,point,dashed?2.8f:3.3f,Colors[s],dashed);
+                            continue;
+                        }
+                        tied=true;
+                        int count=Math.Max(members,Mathf.RoundToInt((point-start).magnitude/14));
+                        for(int k=0;k<count;k++)
+                        {
+                            Vector2 a=Vector2.Lerp(start,point,k/(float)count);
+                            Vector2 z=Vector2.Lerp(start,point,(k+(dashed?.68f:1f))/count);
+                            lines.Line(a,z,dashed?3.5f:4.4f,Part(mask,k%members));
+                        }
+                    }
+                }
+            return tied;
         }
 
         private static void Axes(RectTransform root, PlotLines lines, ChartScale scale, string[] dates,
@@ -239,9 +318,9 @@ namespace ProbablyAccountant
         // The legend doubles as a fixed reading table. It stays put while the pointer
         // moves to one of the two date links, including the prior period's close.
         private static Action<int> Ledger(RectTransform root, PlotLines lines, int height, PlotRow[] rows,
-            string[] names, bool forecast, bool margins, bool bars)
+            string[] names, bool forecast, bool margins, bool bars, TextMeshProUGUI[] headers)
         {
-            const int dates = 274;
+            const int dates = DateWidth;
             float slot = (Width - dates) / (float)names.Length;
             bool pair = rows.Length == 2;
             int readings = pair ? 3 : 1;
@@ -267,7 +346,7 @@ namespace ProbablyAccountant
                 float x = dates + s * slot;
                 lines.Post(x, 283, height - 4, Grid, 1.5f);
                 lines.Rule(x + 13, height - 16, x + 45, Colors[s], 3, forecast);
-                Label(root, names[s], x + 53, height - 16, slot - 59, TextAlignmentOptions.MidlineLeft, Colors[s]);
+                headers[s]=Label(root, names[s], x + 53, height - 16, slot - 59, TextAlignmentOptions.MidlineLeft, Colors[s]);
             }
 
             int selected = -1;

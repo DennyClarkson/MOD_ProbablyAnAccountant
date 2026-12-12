@@ -58,6 +58,44 @@ namespace ProbablyAccountant
             Time("One month",()=>new Report(b,days-27,days),12);
             Time("All reports",()=>new Report(b,1,days));
             Time("Overview",()=>new ShopSummary(b,1,b.Day));
+#if CHART_WINDOW
+            // Only summary lookup. Event captions, canvas and mouse handling
+            // belong to the in-game QA timings. Compare the two algorithms
+            // with the same input and independently check the expected profit.
+            foreach(bool weekly in new[]{false,true})
+            {
+                var page=new ChartPage(1,days,weekly,days);
+                int shift=ReportWindow.ComparisonShift(1,days,days);
+                var repeated=new ChartWindow();
+                string unit=weekly?"weeks":"days";
+                void Read(bool reuse,bool totals)
+                {
+                    var view=reuse && totals?new ChartWindow():repeated;
+                    if(!reuse && totals)
+                    {
+                        var full=new ReportWindow(b,1,days,days,false,false);
+                        if(full.Current.Days!=days || full.Shift!=shift) throw new Exception("Bad chart interval");
+                    }
+                    if(reuse)
+                    {
+                        if(totals && (ChartWindow.Days(b,1,days)!=days || b.HasCloseGap(1,days)))
+                            throw new Exception("Bad chart dates");
+                        view.Prepare(b,page,shift);
+                    }
+                    decimal profit=0;
+                    for(int i=0;i<page.Columns.Length;i++)
+                    {
+                        var p=page.Columns[i];
+                        profit+=(reuse?view.Read(p,i,false):p.Read(b)).Profit;
+                    }
+                    if(profit!=(page.Last-page.First+1)*(pairs*6m-5)) throw new Exception("Incorrect chart");
+                }
+                Time("With total "+unit,()=>Read(false,true),3);
+                Time("Just page "+unit,()=>Read(true,true),6);
+                Time("New series "+unit,()=>Read(false,false),6);
+                Time("Reuse page "+unit,()=>Read(true,false),1000);
+            }
+#endif
             Time("Re-save",()=>Token());
             Time("Reload",()=>Storage.Decode(saved,b.Run,k=>mem[k]));
             IEnumerable<KeyValuePair<string,byte[]>> Export()=>ReportExport.Files(b,1,days,days,false,k=>k,e=>e.Id);

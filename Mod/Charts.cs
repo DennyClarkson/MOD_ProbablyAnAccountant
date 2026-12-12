@@ -6,6 +6,12 @@ using static ProbablyAccountant.L;
 
 namespace ProbablyAccountant
 {
+    // Value type so Back and a bookmark retain independent chart readings.
+    internal struct ChartPick
+    {
+        internal int Day, Future, Solo;
+    }
+
     internal static class Charts
     {
         private sealed class Metric
@@ -46,17 +52,21 @@ namespace ProbablyAccountant
         internal static readonly int FreeHistory=Array.FindIndex(Views,v=>v.Key=="chartFlows");
 
         internal static void Show(CustomUIBuilder b, Book book, int from, int to, int shift, Action<int> openDay,
-            int view, bool weekly, bool compare, Action<int, bool, bool> changed, int focus, Action<int> remember, Action openQuote)
+            int view, bool weekly, bool compare, Action<int, bool, bool> changed, ChartPick pick, Action<ChartPick> keep, Action openQuote)
         {
             int cutoff = Math.Min(to, book.Day - 1);
             if (cutoff < from || cutoff < book.First) { Caption(b, T("noClose")); return; }
             from = Math.Max(from, book.First);
+            var windowReports=new ChartWindow();
+            int focus=pick.Day;
             if (focus < from || focus > cutoff) focus = cutoff;
+            void Remember(int day) {focus=pick.Day=day;keep(pick);}
+            void Isolate(int oneBased) {pick.Solo=oneBased;keep(pick);}
+            void Future(int week) {pick.Future=week;keep(pick);}
             Action redraw = null;
             void Focus(int day)
             {
-                focus = day;
-                remember(day);
+                Remember(day);
                 redraw?.Invoke();
             }
             // The native toggle caption has almost the same ink as our paper.
@@ -64,7 +74,7 @@ namespace ProbablyAccountant
             b.BeginRow(6, UnityEngine.TextAnchor.MiddleLeft);
             b.AddDropdown(Views.Select(v => T(v.Key)).ToArray(), view, i => {
                 if (view == i) return;
-                view = i; redraw?.Invoke();
+                Isolate(0); view = i; redraw?.Invoke();
             });
             b.Last.SetPreferredSize(320, 40).SetFixedWidth(320);
             CustomUIElement Option(string key,int width,bool time,bool value)
@@ -112,8 +122,8 @@ namespace ProbablyAccountant
                 Select(singleButton,!compare);
                 Select(compareButton,compare);
                 forecastNote.SetVisible(forecast);
-                if (forecast) Projection(content, book, cutoff, openQuote);
-                else History(content, book, new ChartPage(from, cutoff, weekly, focus), shift, view, compare, Focus, openDay, remember);
+                if (forecast) Projection(content, book, cutoff, openQuote, pick, Isolate, Future);
+                else History(content, book, windowReports, new ChartPage(from, cutoff, weekly, focus), shift, view, compare, Focus, openDay, Remember, pick.Solo, Isolate);
                 // Reader applies the paper style to the entire page on first render.
                 if (!initial) Paper.Letter(host, false);
             };
@@ -131,10 +141,11 @@ namespace ProbablyAccountant
             label.fontSize = 18;
         }
 
-        private static void History(CustomUIBuilder b, Book book, ChartPage page, int shift, int view,
-            bool compare, Action<int> focus, Action<int> openDay, Action<int> remember)
+        private static void History(CustomUIBuilder b, Book book, ChartWindow window,ChartPage page, int shift, int view,
+            bool compare, Action<int> focus, Action<int> openDay, Action<int> remember, int solo, Action<int> isolate)
         {
             // The offset belongs to the whole statement, even on a short page or a single Monday.
+            window.Prepare(book,page,shift);
             var metrics = Views[view].Items;
             var names = metrics.Select(m => T(m.Key)).ToArray();
             bool previous = compare && book.LastClose(page.Last - shift)?.Seal.Day >= page.First - shift;
@@ -187,7 +198,7 @@ namespace ProbablyAccountant
                         int selected = page.Columns[i].To;
                         row.Open[i] = () => { remember(selected); openDay(period.To); };
                     }
-                    var report = period.Read(book);
+                    var report = window.Read(period,i,p!=0);
                     if (report == null)
                     {
                         row.Notes[i] = row.Unavailable = T("chartMissing");
@@ -207,8 +218,14 @@ namespace ProbablyAccountant
                 c.From-shift < book.First && c.To-shift >= book.First))
                 Caption(b, T("chartPriorShort",book.First));
             if (legacyPower) Caption(b, T("legacyPower"));
-            Plot.Draw(b, names, rows, false, Views[view].Key == "chartMargins", page.Selected);
-            if (page.Columns.Length > 1) { Caption(b, T("chartHint")); return; }
+            Plot.Draw(b, names, rows, false, Views[view].Key == "chartMargins", page.Selected,
+                i=>remember(page.Columns[i].To),solo,isolate);
+            if (page.Columns.Length > 1)
+            {
+                bool any=rows.Any(row=>row.Values.Any(line=>line.Any(value=>value.HasValue)));
+                Caption(b,T(!any?"chartBlankHint":metrics.Length==1?"chartSoloHint":"chartHint"));
+                return;
+            }
             if (rows.All(row => row.Unavailable != null)) { Caption(b, T("chartDateHint")); return; }
             foreach (var row in rows)
                 if (row.Unavailable != null) Caption(b, T("chartNoReading", row.Dates[0], row.Unavailable));
@@ -264,7 +281,8 @@ namespace ProbablyAccountant
             return string.Join(" · ", events);
         }
 
-        private static void Projection(CustomUIBuilder b, Book book, int cutoff, Action openQuote)
+        private static void Projection(CustomUIBuilder b, Book book, int cutoff, Action openQuote, ChartPick pick,
+            Action<int> isolate, Action<int> future)
         {
             var seal = book.IsClosed(cutoff) ? book.LastClose(cutoff).Seal : null;
             var model = Dcf.AtClose(book, seal);
@@ -285,7 +303,7 @@ namespace ProbablyAccountant
             row.Notes[0] = T("chartStart");
             row.Marks[0] = PlotMark.Event;
             Caption(b, T("chartProjection", cutoff, Percent(seal.Rate)));
-            Plot.Draw(b, names, new[] { row }, true);
+            Plot.Draw(b, names, new[] { row }, true,false,pick.Future,future,pick.Solo,isolate);
             Caption(b, T("chartForecastHint"));
             Details();
         }

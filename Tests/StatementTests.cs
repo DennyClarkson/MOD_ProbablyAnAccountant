@@ -102,7 +102,30 @@ namespace ProbablyAccountant
             Check(other.Cash==b.Cash && other.Journal.Count==b.Journal.Count &&
                 new ReportWindow(other,22,28,7,false,reuse:first).Current.Revenue==70,
                 "same cash and record count on a different branch");
+            var plot=new ChartWindow();
+            var weeks=new ChartPage(1,30,true,28);
+            var selected=weeks.Columns[weeks.Selected];
+            Report Point(Book branch)
+            {
+                plot.Prepare(branch,weeks,first.Shift);
+                return plot.Read(selected,weeks.Selected,false);
+            }
+            var firstPoint=Point(b);
+            Check(firstPoint.Revenue==now.Revenue && ReferenceEquals(firstPoint,Point(b)) &&
+                ChartWindow.Days(b,1,30)==30 && ChartWindow.Days(b,31,30)==0,
+                "chart reuses only the exact local reading");
+            var oldPoint=plot.Read(selected.Earlier(first.Shift),weeks.Selected,true);
+            Check(oldPoint.From==15 && firstPoint.From==22 && !ReferenceEquals(firstPoint,oldPoint) &&
+                ReferenceEquals(firstPoint,Point(b)),"chart comparison has its own slot");
+            Check(Point(other).Revenue==70 && Point(b).Revenue==45,
+                "chart repaints on branch changes even with identical day, cash and count");
+            var priorIndex=Point(b);
             b.RestoreIndex();
+            Check(!ReferenceEquals(priorIndex,Point(b)),"chart drops values on an in-place index restore");
+            var days=new ChartPage(1,30,false,28);
+            plot.Prepare(b,days,30);
+            Check(plot.Read(days.Columns[days.Selected],days.Selected,false).Days==1 &&
+                Point(b).Days==7,"switching interval discards incompatible samples");
             Check(!ReferenceEquals(new ReportWindow(b,22,28,7,false,reuse:first).Current,now),
                 "in-place index replacement invalidates both periods");
             var empty=new ReportWindow(b,31,30,1,false);

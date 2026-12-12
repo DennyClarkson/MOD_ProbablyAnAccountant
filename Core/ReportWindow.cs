@@ -11,6 +11,8 @@ namespace ProbablyAccountant
         readonly Book.Closing last;
         internal readonly Report Current,Prior;
         internal readonly int Shift;
+        internal static int ComparisonShift(int from,int cutoff,int span)=>
+            Math.Max(span,Math.Max(1,cutoff-from+1));
         internal ReportWindow(Book book,int from,int cutoff,int span,bool full,bool compare=true,ReportWindow reuse=default)
         {
             last=book.LastClose(book.Day-1);
@@ -25,7 +27,7 @@ namespace ProbablyAccountant
                 return new Report(book,a,b);
             }
             Current=Read(from,cutoff);
-            Shift=Math.Max(span,Math.Max(1,Current.Expected));
+            Shift=ComparisonShift(from,cutoff,span);
             int start=from-Shift,end=full?from-1:cutoff-Shift;
             Prior=null;
             if(compare && Current.Days>0 && start>=1 && end>=book.First && start<=end)
