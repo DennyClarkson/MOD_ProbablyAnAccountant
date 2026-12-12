@@ -153,6 +153,9 @@ namespace ProbablyAccountant
                 Add("history",1,61,x=>x.HistoryUnit=7);
                 Add("history",1,61,x=>x.HistoryUnit=28);
                 Add("lots",60,61,x=>x.Account=6);
+                foreach(var key in new[]{jug.Key, jar.Key, ProbablyAccountant.Book.CommissaryKey,
+                    "test/coffee", "item/760/wine_berry", "item/398/wine_bottle"})
+                    Add("lotCard",62,62,x=>x.Filter=key);
                 foreach(LotOrder order in Enum.GetValues(typeof(LotOrder))) Add("lots",60,61,x=>x.LotSort=order);
                 foreach(int index in new[]{paid,loan,pour,tap}) Add("voucher",1,61,x=>x.Selected=index);
                 Add("tDaily",1,56,x=>x.Account=Array.IndexOf(Accounts,A.RentDue));

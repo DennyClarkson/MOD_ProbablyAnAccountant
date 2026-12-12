@@ -190,7 +190,7 @@ qty,Quantity
 cost,Gross cost
 reserve,Deductions
 carrying,Book value
-lotToday,Live costs include today's activity. Select a lot to trace its history.
+lotToday,Live stock. Select a name for history or book value for details.
 lotSort,Sort by
 lotSortId,Lowest ID first
 lotSortNet,Highest value first
@@ -378,6 +378,9 @@ txn28,Report reward
 txn29,Customer reward
 txn30,Information fee
 txn31,Equipment upgrade
+txnImprove,Inventory item upgrade
+txnImproveCheck,Check upgrade cost
+improveReview,Check the item ID, upgrade level and material cost against stock.
 txn32,Wholesale purchase
 txn33,Vending sale
 txn34,Fountain sale
@@ -754,3 +757,23 @@ tapeCorrupt,Tape {0} (corrupted)
 rentShort,{0} due {1}    ·    Book cash {2}    ·    Rent shortfall {3}
 comparePriorGap,The prior period has gaps. Only recorded amounts are shown. Change is unavailable.
 compareThisGap,This period has gaps. Only recorded amounts are shown. Change is unavailable.
+lotCard,Stock card
+openLotCard,View current stock card
+lotJournal,All linked vouchers  ›
+lotSpent,This lot has no current balance. Its vouchers remain available.
+lotRecorded,Recorded
+lotBasis,Cost breakdown
+lotShell,Container
+lotInside,Contents
+lotTotal,Total
+lotSplit,Book value     Container {0}%    /    Contents {1}%
+lotReduction,Gross cost     Net {0}%    /    Deductions {1}%
+lotIncomplete,Unit value unavailable. Check quantity and cost evidence.
+lotEach,Book value per unit     {0}
+lotAccount,Today’s account in T form
+lotAsset,Equipment includes acquisition and upgrade costs. No depreciation is charged.
+lotLegacyAsset,Accumulated depreciation comes from an older ledger. No further depreciation is charged.
+lotRecent,Recent vouchers
+lotRecentHint,Each amount belongs to one step. Do not add the rows. A dash means unavailable or not applicable.
+lotPourOut,Liquid out
+lotPourIn,Liquid in

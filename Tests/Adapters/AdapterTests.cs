@@ -60,6 +60,7 @@ namespace ProbablyAccountant
             CraftingReplay();
             StackReceiptReplay();
             FermentationReplay();
+            ImprovementReplay();
             LiquidReplay();
             int production = checks - story;
             VendingAndLease();

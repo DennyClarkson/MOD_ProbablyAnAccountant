@@ -15,6 +15,17 @@ namespace ProbablyAccountant
         internal static string Units(decimal value) =>
             value.ToString("#,##0.############################",CultureInfo.InvariantCulture);
 
+        // An average is a display aid. Do not price a sale from it or imply
+        // that a partially known cost pool has a verified unit cost.
+        internal static string UnitValue(Lot lot)
+        {
+            if(lot.Missing || lot.Qty<=0) return null;
+            if(lot.Net==0) return "0";
+            if(lot.Qty<1 && lot.Net>decimal.MaxValue*lot.Qty) return null;
+            decimal unit=lot.Net/lot.Qty;
+            return unit<.0001m?"<0.0001":Units(decimal.Round(unit,4,MidpointRounding.AwayFromZero));
+        }
+
         static bool Digit(char c) => c>='0' && c<='9';
 
         // Compare whole digit runs without converting them to a bounded integer.

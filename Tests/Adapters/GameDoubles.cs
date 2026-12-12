@@ -151,13 +151,14 @@ namespace ProbablyAccountant
         internal int ReadTagInt(string tag) => tags.TryGetValue(tag, out int value) ? value :
             tag == PowerHelper.POWER_SOURCE_ITEM_ENERGY ? charge : count;
         internal bool ReadTagBool(string tag) => tags.TryGetValue(tag, out int value) && value != 0;
+        internal string slipTitle="";
         internal string ReadTagString(string tag) => tag == MachineProgressHelper.MACHINE_STATE_TAG && IsTag(tag)
-            ? MachineProgressHelper.STATE_WORKING : "";
+            ? MachineProgressHelper.STATE_WORKING : tag=="SLIP_TITLE" ? slipTitle : "";
         internal GameSlotInventory batterySlot;
         internal bool IsGameItemType(string type) => type == TypeHelper.MACHINE ? machine :
             type == TypeHelper.DOCUMENT ? IsTag(TypeHelper.DOCUMENT) :
             type == TypeHelper.FOOD ? identifier == "snack" :
-            type == TypeHelper.MATERIAL && identifier == "wood";
+            type == TypeHelper.MATERIAL && (identifier == "wood" || IsTag(TypeHelper.MATERIAL));
         internal int GetComplexeItemValue() => 0;
         internal int GetItemMiscValue(bool a, bool b, bool c, bool d, bool e) => 0;
     }
@@ -217,7 +218,9 @@ namespace ProbablyAccountant
     }
     class CurrentConverterHelper
     {
-        internal static bool IsCurrentConverter(GameItem item) => item.identifier == "converter";
+        internal const string CURRENT_CONVERTER_UPGRADE_COUNT_INT = "converterLevel";
+        internal const int MAX_UPGRADES = 5;
+        internal static bool IsCurrentConverter(GameItem item) => item.identifier == "converter" || item.identifier == "current_converter";
         internal static bool isNightCycle;
         public void GetHostUsage() { }
         public void GetRate() { }
@@ -255,7 +258,12 @@ namespace ProbablyAccountant
     }
     static class FoodItemHelper { internal const string CALORIE_VALUE_TAG = "calories"; }
     static class SerpicoStoryline { public static void OnLeaveDumpingGround() { } }
-    static class HypertechBatteryHelper { internal static bool IsHypertechBattery(GameItem item) => false; }
+    static class HypertechBatteryHelper
+    {
+        internal const string HYPERTECH_BATTERY_OUTPUT_INT = "batteryOutput", HYPERTECH_BATTERY_UPGRADE_COUNT_INT = "batteryLevel";
+        internal const int OUTPUT_UPGRADE_STEP = 10;
+        internal static bool IsHypertechBattery(GameItem item) => item.identifier == "energy_credit_hyp";
+    }
     class StoreService
     {
         internal const string POWER_SERVICE = "power", CURRENT_CONVERTER_SERVICE = "CURRENT_CONVERTER_SERVICE";
@@ -264,11 +272,12 @@ namespace ProbablyAccountant
     }
     class MaterialCompactorHelper
     {
-        internal const string COMPACTED_TAG = "pack";
+        internal const string COMPACTED_TAG = "pack", COMPACTED_COUNT_INT = "packed";
         internal string materialId { get; private set; }
         internal static MaterialCompactorHelper KindOfCompacted(GameItem item) =>
             item?.IsTag(COMPACTED_TAG) != true ? null :
             item.identifier == "wood_pack" ? new MaterialCompactorHelper { materialId = "wood" } :
+            item.identifier == "common_electronic_tray" ? new MaterialCompactorHelper { materialId = "common_electronic" } :
             item.identifier == "compacted_scrap_metal" ? new MaterialCompactorHelper { materialId = "scrap_metal" } : null;
         internal static int GetCount(GameItem item) => Math.Max(1, item.tags.TryGetValue("packed", out int n) ? n : item.unitCount);
         internal static GameInventory GetGrid(GameItem item) => item.children;
@@ -304,7 +313,12 @@ namespace ProbablyAccountant
     class MachinePrinter { public void StampPrintMaterials() { } public void FinishPrinting() { } public void CancelPrinting() { } }
     class CraftingRecipe { public void Craft() { } public void TryCraftInside() { } }
     partial class NegociationUIManager { public void OnWholesaleClick() { } }
-    class ScavHelper { public void ScavengeDumpingGrounds() { } }
+    class ScavHelper
+    {
+        internal const string SCAV_SCANNER_DOUBLE_CHANCE = "scanner";
+        internal const int SCAV_SCANNER_MAX_DOUBLE_CHANCE = 100;
+        public void ScavengeDumpingGrounds() { }
+    }
     partial class HealthData { public void ConsumeImmunivax() { } public void ConsumeNarcotic() { } }
     partial class HusbandryHelper { public void CreateButcherCuts() { } public void OnButcher() { } }
     class MachineAutoButcher { }
@@ -339,6 +353,7 @@ namespace ProbablyAccountant
     class RuinedMachineHelper { public void StripNextPart() { } }
     class MachineHelper
     {
+        internal const string STANDARD_MACHINE_TAG = "standard", MODULE_UPGRADE_STAGE_INT = "moduleStage";
         public void TryDrawCyclePower() { }
         public void OnMachineActioned() { }
         internal static GameSlotInventory GetBatterySlot(GameItem item) => item.batterySlot;

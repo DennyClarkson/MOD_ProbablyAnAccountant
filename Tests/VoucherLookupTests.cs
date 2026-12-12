@@ -146,6 +146,21 @@ namespace ProbablyAccountant
             b.Sell("dispose",38,device);
             Check(b.TraceCost(16,device.Key)==39 && b.TraceCost(17,device.Key)==null,
                 "asset disposal is outside commodity cost");
+            var body=new Part("item/713/toolbox","toolbox");
+            var kit=new Part("item/715/kit","kit");
+            var machine=new Part("item/714/converter","converter",1,40,A.Equipment);
+            var raw=new Part("pool/raw","raw",1,5,A.Raw);
+            b.Buy("body",15,body);
+            b.Buy("kit",9,kit);
+            Check(b.Improve(kit,body) && b.TraceCost(20,body.Key)==9 && b.TraceCost(20,kit.Key)==9,
+                "nonposting upgrade under both material and body");
+            b.Buy("machine",60,machine);
+            b.Buy("raw",5,raw);
+            Check(b.Improve(raw,machine) && b.TraceCost(23,machine.Key)==5 && b.TraceCost(23,raw.Key)==5
+                && b.TraceCost(23,body.Key)==null,"capitalized material affects just its target");
+            b.Gift("scrap",raw);
+            Check(b.Improve(raw,body) && b.TraceCost(25,raw.Key)==0 && b.TraceCost(25,body.Key)==0,
+                "confirmed zero-cost improvement");
         }
 
         internal static void Run()

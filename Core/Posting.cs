@@ -56,6 +56,7 @@ namespace ProbablyAccountant
                 if(lot==null || lot.Qty==0)
                     changed[p.Key]=lot=new Lot{Type=p.Type??"",Account=p.Account};
                 if(lot.Account!=p.Account || cost<reserve || reserve<0) throw new ArgumentException("Lot conflict");
+                if(lot.Qty>0) lot.Shell=null;
                 lot.Qty+=p.Qty; lot.Cost+=cost; lot.Reserve+=reserve;
                 lot.Estimated|=basisEstimated??E.Estimated; lot.Missing|=E.Missing;
                 return lot;
@@ -74,6 +75,7 @@ namespace ProbablyAccountant
                 allowance=n==lot.Qty?lot.Reserve:Math.Max(cost-lot.Net,
                     Math.Min(Math.Min(lot.Reserve,cost),Round(lot.Reserve*n/lot.Qty)));
                 E.Missing|=lot.Missing; E.Estimated|=lot.EstimatedBasis(allowance);
+                lot.Shell=null;
                 lot.Qty-=n; lot.Cost-=cost; lot.Reserve-=allowance;
                 if (lot.Account==A.Equipment)
                     Pair(A.Accum,A.Equipment,allowance,Flow.None,p.Key);
@@ -178,6 +180,7 @@ namespace ProbablyAccountant
                     throw new ArgumentException("Invalid fraction");
                 decimal cost=Math.Min(l.Cost,Round(l.Cost*fraction));
                 decimal reserve=Math.Max(cost-l.Net,Math.Min(Math.Min(l.Reserve,cost),Round(l.Reserve*fraction)));
+                l.Shell=null;
                 l.Cost-=cost; l.Reserve-=reserve; l.Estimated=d.E.Estimated=true;
                 d.E.Missing=l.Missing;
                 d.Pair(A.Cost,l.Account,cost-reserve,Flow.None,key);
@@ -316,7 +319,9 @@ namespace ProbablyAccountant
                         Record("nrv/"+Day+"/"+key,Kind.Impairment,key,d=>{
                             d.E.Estimated=true;
                             d.Pair(A.Loss,l.Account,reserve-l.Reserve,Flow.None,key);
-                            d.Get(key).Reserve=reserve;
+                            var stock=d.Get(key);
+                            stock.Reserve=reserve;
+                            if(stock.Shell.HasValue) stock.Shell=RevalueShell(stock,stock.Shell.Value.Cost);
                         });
                 }
             }

@@ -2,6 +2,8 @@
 
 ## 备份和升级
 
+**降版前还原配对备份。** 0.10.0 能读 0.9.0 账套。已保存瓶身成本的新版根有额外字段，旧版不会忽略它们。双版本离线实测中，0.9.0 拒读带分拆的根并保留原指针。切勿依赖停用后再开启旧版来降级。
+
 1. 退出游戏，把游戏存档（含要保留的历史档）和整个 `ModData/probably_accountant` 一起备份。Windows 下可在资源管理器打开 `%USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen\ModData\probably_accountant\`。
 2. 升级时保留旧版安装包，只替换 `Mods/probably_accountant` 中的程序和资源。换设备时一并迁移存档和模组数据，别假定 Steam 云会同步外部文件。
 3. 用测试档核对日号、现金、批次和最近几张凭证，保存后重启再读一次。需要回退时先另存当前文件，再用匹配的模组版本和同一份备份恢复。不同槽位和历史分支可能共用 `ledger/v1` 里的文件，请保留其他分支所需的块，勿按修改日期清理。
@@ -86,11 +88,14 @@
 
 | 对象 | 写入顺序 |
 | --- | --- |
-| 根 | `Run, First, Day, Impairment, AssetLife, Rate`，批次数和按键序排列的批次，凭证总数、分块标记，随后是全部凭证或有序的块摘要 |
+| 根 | `Run, First, Day, Impairment, AssetLife, Rate`，批次数和按键序排列的批次，凭证总数、分块标记，随后是全部凭证或有序的块摘要，最后可选瓶身成本扩展 |
+| 瓶身成本扩展 | 从 0.10.0 起。四字节 `53 48 4C 01`，32 位正整数条数，按根批次索引递增写入每条的 32 位零基索引、瓶身原值与抵减额两个 `decimal`。共 `8 + 36 × 条数` 字节 |
 | 批次 | 键、`Type, Account, Qty, Cost, Reserve, Missing, Estimated, Life, Used` |
 | 凭证块 | `Run`、从 0 起的首条索引、至多 256 张凭证。末块条数由总数推得 |
 | 凭证 | `Day, Id, Item, Kind, Estimated, Missing, Impairment, Rate, Value, Model`，分录数及各行 |
 | 分录 | `Debit, Credit, Amount, Flow, Item` |
+
+无分拆的根省略整个扩展，旧根和凭证块的格式保持原样。只允许有独立编号的单件商品、原料和符合条件的在制酒瓶保留分拆。瓶身金额包含在批次总数内。索引不递增、越界、截断、尾随字节或瓶身与内容物净额为负均拒绝载入。见[旧档、外置根和损坏回放](../Tests/LiquidBasisTests.cs)。
 
 凭证内的可选十进制数 `Value` 按类别解释。日结存 DCF 估值，0.5.0 起的转移、开工和完工可存同科目转批净额，两者互斥。原有读取器只对日结取估值。旧凭证未保存这笔备查数时仍可原样往返。
 

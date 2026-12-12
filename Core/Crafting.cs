@@ -44,6 +44,7 @@ namespace ProbablyAccountant
             decimal cost = Share(lot.Cost);
             decimal reserve = Math.Max(cost - lot.Net, Math.Min(cost, Share(lot.Reserve)));
             d.E.Estimated |= lot.EstimatedBasis(reserve);
+            lot.Shell = null;
             lot.Qty -= share.Exhausted;
             lot.Cost -= cost;
             lot.Reserve -= reserve;

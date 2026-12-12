@@ -33,7 +33,14 @@ namespace ProbablyAccountant
                         return null;
                     return Known(lines.Where(l => l.Debit == A.Cost && Stock(l.Credit)).Sum(l => l.Amount));
                 case Kind.Move:
-                    if (e.Id.StartsWith("liquid.move/", StringComparison.Ordinal) && Exact())
+                    // One material improves one existing body. The same net
+                    // addition appears under both keys, including a free part.
+                    if ((Voucher("upgrade") || Voucher("upgrade.item")) && Exact() &&
+                        e.Item.Split(DetailSeparators, StringSplitOptions.None).Length == 2)
+                        return e.InternalCost ?? e.Lines.Where(l => l.Debit == A.Goods || l.Debit == A.Equipment)
+                            .Sum(l => l.Amount);
+                    if ((e.Id.StartsWith("liquid.move/", StringComparison.Ordinal) ||
+                        Voucher("liquid.tap/fill") || Voucher("liquid.tap/mix")) && Exact())
                         return e.InternalCost;
                     if (Voucher("wine.water") && e.Item.Split(DetailSeparators, StringSplitOptions.None).Length == 2
                         && Exact()) return TransferCost(index);
@@ -55,7 +62,12 @@ namespace ProbablyAccountant
                 case Kind.Use:
                     var issues = lines.Where(l => Stock(l.Credit) && !Stock(l.Debit)).ToList();
                     if (issues.Count > 0) return issues.Sum(l => l.Amount);
-                    if (e.Lines.Count == 0 && Exact() && (Voucher("afterhours.abandon") ||
+                    // A paid shell can be the sole WIP-to-goods line when
+                    // the discarded water and ingredients were all free.
+                    if (Voucher("wine.discard") && Exact() && e.Lines.Count == 1
+                        && lines.Any(l => l.Debit == A.Goods && l.Credit == A.Wip)) return 0;
+                    if (e.Lines.Count == 0 && Exact() && (Voucher("liquid.drain") || Voucher("fountain.cost") ||
+                        Voucher("wine.discard") || Voucher("personal.drink") || Voucher("afterhours.abandon") ||
                         Voucher("story.serpico.food") || Voucher("front.clear"))) return 0;
                     return null;
                 default:

@@ -50,6 +50,8 @@ namespace ProbablyAccountant
     class WildUIManager { public void OnUnlockClicked() { } }
     class VendingMachineHelper
     {
+        internal const string VENDING_ATTRACTIVENESS = "appeal";
+        internal const int ATTRACTIVENESS_PER_UPGRADE = 5, MAX_ATTRACTIVENESS = 100;
         public void UnlockVendingMachine() { }
         public void UpgradeCapacity() { }
         public void UpgradeAttractiveness() { }
@@ -106,16 +108,30 @@ namespace ProbablyAccountant
     }
     partial class StartingPerkContent { public void TakeZeroChew() { } }
     static partial class HiddenStashHelper { public static void Repair() { } }
-    class AnimalCage { public void Repair() { } public void UpgradeSize() { } }
-    class MachineFridge { public void UpgradeStorage() { } public void UpgradePowerEfficiency() { } }
-    class MachineBottlePrinter { public void UpgradePrinter() { } }
+    class AnimalCage
+    {
+        internal const string CAGE_TAG = "cage", CAGE_SIZE_TAG = "cageSize";
+        internal const int MAX_SIZE = 8, STARTING_HEIGHT = 3;
+        public void Repair() { }
+    }
+    class MachineFridge
+    {
+        internal const string FRIDGE_TAG = "fridge", FRIDGE_STORAGE_UPGRADE_COUNT_TAG = "fridgeSize",
+            FRIDGE_POWER_UPGRADE_COUNT_TAG = "fridgePower";
+        internal const int FRIDGE_MAX_UPGRADES = 7;
+        public void UpgradeStorage() { }
+        public void UpgradePowerEfficiency() { }
+    }
+    class MachineBottlePrinter { internal const string PRINTER_UPGRADE_COUNT_TAG = "printerLevel"; }
     class MachineRAS
     {
+        internal const string RAS_TAG = "ras", RAS_WIDTH_UPGRADE_COUNT_TAG = "width", RAS_POWER_UPGRADE_COUNT_TAG = "rasPower";
+        internal const int MAX_SIZE_UPGRADES = 4, MAX_POWER_UPGRADES = 12;
         public void UpgradeWidth() { }
         public void UpgradeHeight() { }
         public void UpgradePowerEfficiency() { }
     }
-    class ReactorHelper { public void Upgrade() { } }
-    class WaterTankHelper { public void Upgrade() { } }
-    partial class HusbandryHelper { public void UpgradeVacuumRobot() { } }
+    class ReactorHelper { internal const string REACTOR_TAG = "reactor"; public void Upgrade() { } }
+    class ReactorUpgradeGraph { internal const string POINTS_INT = "points"; }
+    partial class HusbandryHelper { internal const string VACUUM_INCINERATOR_UPGRADED_TAG = "incinerator"; }
 }

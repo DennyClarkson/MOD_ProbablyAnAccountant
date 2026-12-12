@@ -143,7 +143,7 @@ namespace ProbablyAccountant
             foreach (int i in latest.Reverse()) yield return i;
         }
 
-        IEnumerable<int> PreviousMentions(string key, int index)
+        internal IEnumerable<int> PreviousMentions(string key, int index)
         {
             if (index <= DirectScan)
             {

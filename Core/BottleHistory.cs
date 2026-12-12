@@ -29,6 +29,8 @@ namespace ProbablyAccountant
                 bool Is(string tag) => e.Id.StartsWith(tag + "#", StringComparison.Ordinal);
                 if (e.Kind == Kind.Start && Is("wine.start") && e.Item.EndsWith(" → " + key, StringComparison.Ordinal))
                     return BottleStage.Fermenting;
+                if (e.Kind == Kind.Move && (Is("liquid.tap/fill") || Is("liquid.tap/mix")) && e.Item == key)
+                    return BottleStage.Filled;
                 if (e.Kind == Kind.Use && Is("liquid.drain") && e.Item == key) return BottleStage.Empty;
                 if (e.Kind == Kind.Move && e.Id.StartsWith("liquid.move/", StringComparison.Ordinal))
                 {

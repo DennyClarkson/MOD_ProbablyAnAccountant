@@ -82,6 +82,49 @@ namespace ProbablyAccountant
             Check(!Mod.Blocked && B.Balance(A.Sales) == -57, "read-only flag leaked across runs");
         }
 
+        static void LiquidBranches()
+        {
+            var jug = new Part("item/21/jug", "jug", 1, 50);
+            var bottle = new Part("item/22/wine_bottle", "wine_bottle", 1, 10);
+            var fruit = new Part("item/23/berry", "berry", 1, 3);
+            Load(28, new Data());
+            B.Import(jug, 25, false);
+            B.Import(bottle, 12, false);
+            B.Import(fruit, 6, false);
+            Fill(); // Force external journal chunks shared by both branches.
+            Check(B.Pour(jug, bottle, true, 1, 2, 40, null) && B.Tap(jug, false)
+                && B.SellWater(jug.Key, 0, 0, 1, 5), "split, dilute and vend before the checkpoint");
+            B.GrowInput("farm", 1, null, jug.Key, B.ShellBasis(jug.Key, 0, 0, out _), 1, 4, false);
+            var split = Save();
+            var start = B.Id("wine.start");
+            Check(B.BottleInputs(start, bottle, new[] { fruit }, true)
+                && B.BottleInputs(start, bottle, new[] { fruit }, true), "replayed start");
+            var batch = Night();
+            Load(29, batch);
+            Check(B.Lots[bottle.Key].Shell?.Net == 12 && B.Balance(A.Wip) == 30
+                && B.Journal.Count(e => e.Id == start) == 1, "month close and reload keep both live batches");
+            B.Finish(B.Id("wine.finish"), bottle.Key, bottle);
+            B.Sell("future-sale", 0, bottle);
+            var sold = Save();
+            Load(28, split);
+            Check(!B.HasPosting(start) && !B.HasPosting("future-sale") && !B.IsClosed(28)
+                && B.Balance(A.Cost) == 2 && B.Balance(A.Wip) == 2 && B.Lots[jug.Key].Net == 11
+                && B.Lots[bottle.Key].Net == 22 && B.Lots.ContainsKey(fruit.Key),
+                "rollback restores pre-fermentation lots and no later postings");
+            Check(B.Pour(bottle, null, false, 1, 1, 0, null), "alternate branch drain");
+            var drained = Night();
+            Load(29, drained);
+            Check(!B.HasPosting("future-sale") && B.Lots[bottle.Key].Net == 12
+                && B.Balance(A.Wip) == 2 && Save()["ledger"] == drained["ledger"],
+                "alternate branch persists its own shell and journal");
+            Load(29, sold);
+            Check(!B.Lots.ContainsKey(bottle.Key) && B.Balance(A.Cost) == 28
+                && B.HasPosting("future-sale"), "same-day sale branch stays independently readable");
+            Load(28, sold);
+            Check(!B.HasPosting("future-sale") && !B.Lots.Any() && !Active.ContainsKey("ledger"),
+                "future token detached before any batch can be reused");
+        }
+
         static Action LoseBlock(Data data)
         {
             string path = null;
@@ -547,6 +590,7 @@ namespace ProbablyAccountant
             HiddenKeys(later);
             SaveDuringPosting(later);
             InterruptedClose(later);
+            LiquidBranches();
             NewGame(later);
             mod.OnDisable();
             Check(B == null, "disable retained a book");

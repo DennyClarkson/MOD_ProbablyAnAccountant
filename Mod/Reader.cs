@@ -199,13 +199,13 @@ namespace ProbablyAccountant
             int to=Math.Min(v.To,Book.Day-1);
             int shift=Math.Max(v.Span,Math.Max(1,to-v.From+1));
             int pFrom=v.From-shift,pTo=v.Full?v.From-1:to-shift;
-            bool needsReport=v.Page!="lots" && v.Page!="history" && v.Page!="voucher" &&
+            bool needsReport=v.Page!="lotCard" && v.Page!="lots" && v.Page!="history" && v.Page!="voucher" &&
                 !(Live(v.Page) && v.To==Book.Day);
             r=needsReport?new Report(Book,v.From,to):null;
             prior=needsReport && v.Page!="notes" && v.Page!="review" && v.Page!="valuation" && v.Page!="charts"
                 && pFrom>=1 && pTo>=Book.First && pFrom<=pTo?new Report(Book,pFrom,pTo):null;
             if(prior!=null && prior.Days==0) prior=null;
-            bool daily=v.Page=="tDaily" || v.Page=="journal" || v.Page=="voucher" || v.Page=="lots";
+            bool daily=v.Page=="tDaily" || v.Page=="journal" || v.Page=="voucher" || v.Page=="lots" || v.Page=="lotCard";
             ui=CustomUIManager.Window(Window,"C S A     /     "+T(daily?"daily":"reports")+"     ·     "+T("day",Book.Day),
                 CustomUIManager.LAYER_PAPER).SetSize(Paper.Width,Paper.Height).SetDraggable(true);
             Contents();
@@ -218,6 +218,7 @@ namespace ProbablyAccountant
                 case "journal": Journal(); break;
                 case "voucher": Voucher(v.Selected); break;
                 case "lots": Lots(); break;
+                case "lotCard": LotCard(); break;
                 case "review": Review(); break;
                 case "history": History(); break;
                 case "premises": Premises(); break;
@@ -427,6 +428,9 @@ namespace ProbablyAccountant
                 case "customer.reward": return T("txn29");
                 case "information": return T("txn30");
                 case "upgrade": return T("txn31");
+                case "upgrade.item": return T("txnImprove");
+                case "upgrade.unmatched":
+                case "upgrade.check.error": return T("txnImproveCheck");
                 case "wholesale": return T("txn32");
                 case "vending.sale": return T("txn33");
                 case "fountain.sale": return T("txn34");

@@ -61,8 +61,13 @@ namespace ProbablyAccountant
             if(v.Until>0) Text(T("sourceLimit",VoucherId(v.Until-1)),896,true);
             if(v.Exact)
             {
-                Text(T("exactLot",ItemNames.Lot(v.Filter)),896,true);
-                ui.WithTooltip(v.Filter.Replace("<","(").Replace(">",")"));
+                string key=v.Filter;
+                bool available=Book.Lots.ContainsKey(key);
+                Row();
+                Text(T("exactLot",ItemNames.Lot(key)),available?627:896,true);
+                ui.WithTooltip(key.Replace("<","(").Replace(">",")"));
+                if(available) Button(T("openLotCard"),()=>OpenLot(key),260);
+                End();
             }
             int day=v.From;
             string query=v.Filter;
@@ -146,7 +151,7 @@ namespace ProbablyAccountant
             {
                 int i=matches==null?hi-1-row:matches[count-1-row];
                 var e=Book.Journal[i];
-                string id=VoucherId(i), label=Summary(e);
+                string id=VoucherId(i), label=v.Exact?LotStep(e,v.Filter):Summary(e);
                 string details=ItemNames.Details(e.Item,Book,i,v.Exact?v.Filter:null,out string units);
                 string shown=v.Exact?ItemNames.At(Book,v.Filter,i):details;
                 string context=v.Exact && details!=shown+units?shown+units+"\n":"";
@@ -238,7 +243,9 @@ namespace ProbablyAccountant
                 LotLink(p.Key,318); Figure(LotIndex.Units(lot.Qty),98);
                 bool unknown=lot.Missing && lot.Cost==0;
                 Figure(unknown?"—":N(lot.Cost),111);Figure(unknown?"—":N(lot.Reserve),111);
-                Figure(unknown?"—":N(lot.Net),111);
+                if(unknown) Button("—",()=>OpenLot(p.Key),111);
+                else Amount(lot.Net,()=>OpenLot(p.Key),111);
+                ui.WithTooltip(T("openLotCard"));
                 Compact("  "+(lot.Missing?T("missingShort"):lot.HasEstimatedCost?T("estShort"):
                     lot.Cost==0?T("freeShort"):""),112,lot.Missing);
                 End();

@@ -77,14 +77,14 @@ namespace ProbablyAccountant
                     item.IsTag(WaterHelper.LIQUID_CONTAINER_TAG) && left >= 0 &&
                     Stage(item) == (wine ? 0 : from.InitialStage);
                 if (valid && s.Mode == Action.Tap && other.identifier == "faucet" && left > from.Volume &&
-                    b.Tap(from.Body, from.Volume == 0)) return;
+                    b.Tap(from.Body, from.Volume == 0, from.Liquid)) return;
                 if (valid && s.Mode == Action.Drain && other.identifier == "drain" && left == 0 &&
                     b.Pour(from.Body, null, false, from.Volume, from.Volume, from.Liquid, null)) return;
                 if (valid && to != null && !s.Filter && to.Present(other) &&
                     other.IsTag(WaterHelper.LIQUID_CONTAINER_TAG) && Stage(other) == to.InitialStage &&
                     (!wine || left == 0) && added > 0 && from.Volume - left == added &&
                     b.Pour(from.Body, to.Body, to.Volume == 0, added, from.Volume, from.Liquid,
-                        wine ? Economy.Describe(item) : null)) return;
+                        wine ? Economy.Describe(item) : null, to.Liquid)) return;
                 b.Issue(b.Id("liquid.check"), from.Body.Key + (to == null ? "" : " → " + to.Body.Key));
             });
         }

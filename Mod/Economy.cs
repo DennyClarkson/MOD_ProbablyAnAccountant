@@ -166,8 +166,13 @@ namespace ProbablyAccountant
         static bool InfoSlip(GameItem x) => x.identifier=="slip" && x.IsTag("SLIP_TITLE")
             && x.IsTag("SLIP_BODY") && x.IsTag("SLIP_DATA");
 
+        // Repossession hands over a different form of slip, without
+        // SLIP_DATA. Do not exempt user-defined slips with other titles.
+        static bool RepoSlip(GameItem x) => x.identifier=="slip" && x.IsTag("SLIP_TITLE")
+            && x.IsTag("SLIP_BODY") && !x.IsTag("SLIP_DATA") && x.ReadTagString("SLIP_TITLE")=="Repo Slip";
+
         static bool Memorandum(GameItem x) => x.IsGameItemType(TypeHelper.DOCUMENT)
-            && (x.IsTag(GeneralHelper.IMPORTANT_TAG) || InfoSlip(x)
+            && (x.IsTag(GeneralHelper.IMPORTANT_TAG) || InfoSlip(x) || RepoSlip(x)
                 || x.identifier=="sec_slip" && x.IsTag("title") && x.IsTag("body")
                 || x.identifier=="procurement_slip" && x.IsTag("PROCUREMENT_HEADER")
                     && x.IsTag("PROCUREMENT_ORDER_BODY") && x.IsTag("PROCUREMENT_DAY"))

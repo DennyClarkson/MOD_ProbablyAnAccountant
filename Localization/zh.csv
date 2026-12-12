@@ -190,7 +190,7 @@ qty,数量
 cost,原始成本
 reserve,累计扣减
 carrying,账面价值
-lotToday,当前实物成本台账，含今日交易。点击批次追溯历史。
+lotToday,今日在库。点名称查流水，点账面价值看明细。
 lotSort,排序
 lotSortId,编号从小到大
 lotSortNet,账面净额从高到低
@@ -378,6 +378,9 @@ txn28,举报奖励
 txn29,顾客奖励
 txn30,情报支出
 txn31,设备升级
+txnImprove,库存物品升级
+txnImproveCheck,升级成本待核
+improveReview,请对照库存核实物品编号、升级幅度和耗材成本。
 txn32,折扣批购
 txn33,售货机销售
 txn34,饮水机销售
@@ -754,3 +757,23 @@ tapeCorrupt,磁带 {0}（损毁）
 rentShort,{0} 应付 {1}     ·     账上现金 {2}     ·     房租还差 {3}
 comparePriorGap,上期缺少记录。上期只列已记录金额，暂不计算变动。
 compareThisGap,本期缺少记录。本期只列已记录金额，暂不计算变动。
+lotCard,批次明细
+openLotCard,查看当前批次
+lotJournal,全部相关凭证  ›
+lotSpent,此批次目前没有在库余额。仍可查阅历史凭证。
+lotRecorded,已入账
+lotBasis,价值构成
+lotShell,瓶身
+lotInside,内容物
+lotTotal,合计
+lotSplit,账面价值占比    瓶身 {0}%    /    内容物 {1}%
+lotReduction,原值占比    净额 {0}%    /    抵减 {1}%
+lotIncomplete,成本证据不全，暂不计算单位净额。
+lotEach,单位账面价值    {0}
+lotAccount,查看本科目今日 T 账
+lotAsset,设备计入实际取得和升级成本，持有期间不计折旧。
+lotLegacyAsset,保留旧账中的累计折旧，持有期间不再新增折旧。
+lotRecent,最近相关凭证
+lotRecentHint,本笔成本仅说明此步涉及的金额，不能逐行加总。横线表示不适用或缺少依据。
+lotPourOut,转出液体
+lotPourIn,转入液体

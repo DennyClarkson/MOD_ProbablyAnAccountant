@@ -42,6 +42,7 @@ namespace ProbablyAccountant
             internal GameInventory Origin;
             internal int Water;
             internal LiquidTransfer.Change Liquid;
+            internal Improvement Upgrade;
             internal bool Done;
             internal readonly Dictionary<GameItem, Part> Before = new Dictionary<GameItem, Part>();
 
@@ -88,7 +89,8 @@ namespace ProbablyAccountant
                 if (!used && !added) return;
                 if (used && added && Stage(__0) == 0) ReviewPrior(b, __state.Body);
                 if (!used || !added || Stage(__0) != 0 || !__state.Before.TryGetValue(__1, out var ration)
-                    || !b.BottleInputs(b.Id("wine.water"), __state.Body, new[] { ration }, false))
+                    || !b.BottleInputs(b.Id("wine.water"), __state.Body, new[] { ration }, false,
+                        emptyBottle: __state.Water == 0))
                     b.Issue(b.Id("wine.check"), __state.Body.Key);
             });
         }
@@ -128,6 +130,8 @@ namespace ProbablyAccountant
 
             static void Prefix(GameItem __instance, GameItem __0, out Change __state)
             {
+                var upgrade = Economy.Capture("upgrade.check", () => Improvement.Begin(__instance, __0));
+                if (upgrade != null) { __state = new Change { Upgrade = upgrade }; return; }
                 __state = Economy.Capture("liquid.check", () =>
                 {
                     var liquid = LiquidTransfer.BeforeTarget(__instance, __0);
@@ -144,6 +148,11 @@ namespace ProbablyAccountant
             static void Postfix(GameItem __instance, GameItem __0, Change __state)
             {
                 if (__state == null) return;
+                if (__state.Upgrade != null)
+                {
+                    __state.Upgrade.End(__instance, __0);
+                    return;
+                }
                 if (__state.Liquid != null)
                 {
                     LiquidTransfer.End(__instance, __0, __state.Liquid);

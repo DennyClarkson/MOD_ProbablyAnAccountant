@@ -19,7 +19,7 @@ namespace ProbablyAccountant
             leaf.anchorMin=leaf.anchorMax=leaf.pivot=new Vector2(0,1);
             leaf.anchoredPosition=new Vector2(26,-18);
             leaf.sizeDelta=new Vector2(174,712);
-            string current=v.Page=="voucher"?"journal":v.Page=="account"?"trial":v.Page=="review"?"statements":v.Page=="evidence"?"ratios":v.Page;
+            string current=v.Page=="lotCard"?"lots":v.Page=="voucher"?"journal":v.Page=="account"?"trial":v.Page=="review"?"statements":v.Page=="evidence"?"ratios":v.Page;
             for(int i=0;i<Menu.Length;i++)
             {
                 if(i==0 || i==3 || i==7)
@@ -59,7 +59,7 @@ namespace ProbablyAccountant
 
         static void Toolbar(int to)
         {
-            bool period=v.Page!="history" && v.Page!="lots" && v.Page!="voucher" && v.Page!="notes";
+            bool period=v.Page!="lotCard" && v.Page!="history" && v.Page!="lots" && v.Page!="voucher" && v.Page!="notes";
             Row();
             Compact(T(v.Page),308,true);
             var heading=ui.Last.text;
@@ -70,7 +70,8 @@ namespace ProbablyAccountant
             Button("‹ "+T("back"),()=>{v=Back.Pop();Render();},100,enabled:Back.Count!=0);
             Button(T("bookmark"),()=>{Remember();mark=v.Copy();notice=T("savedMark",T(v.Page));Render();},121);
             Button(T("recall"),()=>{Push();v=mark.Copy();Render();},114,enabled:mark!=null);
-            if(mark!=null) ui.WithTooltip(T(mark.Page)+" · "+Range(mark.From,mark.To));
+            if(mark!=null) ui.WithTooltip(T(mark.Page)+" · "+(mark.Page=="lotCard"?
+                ItemNames.At(Book,mark.Filter).Replace("<","(").Replace(">",")"):Range(mark.From,mark.To)));
             if(period)
             {
                 Button(T("export"),Export,138,enabled:v.From<=v.To && v.Until==0);

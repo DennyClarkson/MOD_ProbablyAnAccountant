@@ -25,16 +25,10 @@ namespace ProbablyAccountant
                 {
                     if (!target || e.Kind != Kind.Start || !e.Id.StartsWith("wine.start#", StringComparison.Ordinal))
                         break;
-                    var contents = ContentsCost(bottle.Key, i);
-                    // A previous write-down can make gross liquid history and
-                    // the net goods-to-WIP charge incomparable.
-                    foreach (int earlier in PreviousMentions(bottle.Key, i))
-                    {
-                        var prior = Journal[earlier];
-                        if (prior.Kind == Kind.Impairment) contents = null;
-                        if (prior.Kind != Kind.Move) break;
-                    }
-                    if (contents.HasValue)
+                    var contents = ContentsCost(bottle.Key, i, out var sinceRevaluation);
+                    // Only amounts added after the last revaluation can
+                    // safely be deducted in full from the net WIP charge.
+                    if (contents.HasValue && (!sinceRevaluation.HasValue || sinceRevaluation == contents))
                     {
                         decimal combined = e.Lines.Where(l => l.Item == bottle.Key && l.Debit == A.Wip &&
                             l.Credit == A.Goods).Sum(l => l.Amount);
@@ -80,7 +74,7 @@ namespace ProbablyAccountant
                 || !returned.Key.StartsWith("item/", StringComparison.Ordinal)
                 || !Lots.TryGetValue(returned.Key, out var prior) || prior.Account != A.Wip
                 || prior.Type != returned.Type || prior.Qty != 1 || (discarded && finished)) return false;
-            decimal? basis = finished ? prior.Net : BottleBasis(returned);
+            decimal? basis = finished ? prior.Net : prior.Shell?.Net ?? BottleBasis(returned);
             if (basis < 0 || basis > prior.Net) basis = null;
             bool unpriced = !basis.HasValue && returned.Weight <= 0;
             decimal kept = basis ?? Math.Min(prior.Net, Math.Max(0, Round(returned.Weight)));
@@ -99,7 +93,8 @@ namespace ProbablyAccountant
 
         // Physical work in progress keeps the bottle's key. Any sale, return
         // or loss before completion must still find the same single unit.
-        internal bool BottleInputs(string id, Part bottle, Part[] inputs, bool start, bool incomplete = false)
+        internal bool BottleInputs(string id, Part bottle, Part[] inputs, bool start, bool incomplete = false,
+            bool emptyBottle = false)
         {
             if (ids.Contains(id)) return true;
             if (bottle == null || inputs == null || bottle.Qty != 1 || bottle.Account != A.Goods
@@ -117,11 +112,21 @@ namespace ProbablyAccountant
                 if (start)
                 {
                     decimal body = d.Take(bottle, A.Wip, out _);
-                    d.Add(new Part(bottle.Key, bottle.Type, 1, 0, A.Wip), body + additions);
+                    var work = d.Add(new Part(bottle.Key, bottle.Type, 1, 0, A.Wip), body + additions);
+                    // A start releases net to WIP. Retain just the shell's
+                    // net share in case this batch is drained before finish.
+                    var shell = existing.Shell ?? ShellBasis(bottle.Key, 0, 0, out _);
+                    if (shell.HasValue)
+                        work.Shell = new BottleCost(shell.Value.Net, 0);
                 }
                 else
                 {
                     var lot = d.Get(bottle.Key);
+                    if (emptyBottle)
+                    {
+                        lot.Shell = new BottleCost(lot.Cost, lot.Reserve);
+                        EmptyShell(bottle.Key, lot);
+                    }
                     lot.Cost += additions;
                     lot.Missing |= d.E.Missing;
                     lot.Estimated |= d.E.Estimated;

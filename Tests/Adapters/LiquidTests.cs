@@ -120,6 +120,20 @@ namespace ProbablyAccountant
             Check(b.Journal.Count == before, "replacement ledger ignores in-flight liquid transfer");
 
             b = Start();
+            src = Vessel(101, 500000, 40, 25);
+            dst = Vessel(102, 500000, 10, 12);
+            Run("Target", src, tap, () => { src.volume = 1000000; src.unitValue = 80; });
+            b = Reload(b);
+            Run("Move", src, dst, () => { src.volume = 500000; src.unitValue = 40;
+                dst.volume = 1000000; dst.unitValue = 50; });
+            Check(b.Lots[sk].Cost == 15 && b.Lots[dk].Cost == 22,
+                "first tap fixes the purchased split before dilution and a mixed pour");
+            b = Reload(b);
+            Run("Target", dst, drain, () => { dst.volume = 0; dst.unitValue = 0; });
+            Check(b.Lots[dk].Cost == 6 && b.Balance(A.Loss) == 16,
+                "existing contents of a mixed target keep their own pre-transfer basis");
+
+            b = Start();
             src = Vessel(101, 1000000, 40, 25);
             dst = Vessel(102, 0, 0, 12);
             b.Nrv[sk] = 20;
@@ -155,7 +169,33 @@ namespace ProbablyAccountant
             Check(b.Lots[sk].Net == 9 && b.Balance(A.Cost) == 0 && b.Balance(A.Receivable) == 15,
                 "free tap water vending leaves the whole shell and actual till credit");
             b = Start();
+            vendor = Install(true);
+            slot = new GameSlotInventory { parent = vendor };
+            src = Vessel(101, 1000000, 40, 25);
+            src.MoveTo(slot);
+            sale = new object[] { slot, vendor, null };
+            Call(typeof(ExtraEconomy), "Fountain", "Prefix", sale);
+            src.volume = 500000;
+            src.unitValue = 20;
+            vendor.till = 15;
+            Call(typeof(Economy), "Fountain", "Postfix", 15);
+            Call(typeof(ExtraEconomy), "Fountain", "Postfix", vendor, sale[2]);
+            b = Reload(b);
+            Run("Target", src, tap, () => { src.volume = 1000000; src.unitValue = 40; });
+            Run("Target", src, drain, () => { src.volume = 0; src.unitValue = 0; });
+            Check(b.Lots[sk].Cost == 5 && b.Balance(A.Cost) == 10 && b.Balance(A.Loss) == 10,
+                "fountain first draw survives refill, drain and reload");
+            b = Start();
             var farm = new Farm();
+            farm.Bottle.tags[WaterHelper.LIQUID_CONTAINER_TAG] = 1;
+            farm.Tick(20);
+            b = Reload(b);
+            Run("Target", farm.Bottle, tap, () => { farm.Bottle.volume = 100; farm.Bottle.unitValue = 15; });
+            farm.Tick(100);
+            Check(b.Lots[Economy.Key(farm.Bottle)].Net == 5 && b.Lots[farm.Job].Net == 15,
+                "hydroponic first draw preserves the full shell after tap dilution");
+            b = Start();
+            farm = new Farm();
             farm.Bottle.tags[WaterHelper.LIQUID_CONTAINER_TAG] = 1;
             Run("Target", farm.Bottle, drain, () => { farm.Bottle.volume = 0; farm.Bottle.unitValue = 0; });
             Run("Target", farm.Bottle, tap, () => { farm.Bottle.volume = 100; farm.Bottle.unitValue = 15; });

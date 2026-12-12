@@ -123,6 +123,13 @@ namespace ProbablyAccountant
 
         internal static void Run()
         {
+            Check(LotIndex.UnitValue(new Lot{Cost=10,Reserve=2,Qty=3})=="2.6667" &&
+                LotIndex.UnitValue(new Lot{Cost=0.01m,Qty=1000})=="<0.0001" &&
+                LotIndex.UnitValue(new Lot{Cost=1,Qty=.005m})=="200" &&
+                LotIndex.UnitValue(new Lot{Cost=13,Reserve=13,Qty=1})=="0" &&
+                LotIndex.UnitValue(new Lot{Cost=4,Qty=10,Missing=true})==null &&
+                LotIndex.UnitValue(new Lot{Cost=decimal.MaxValue,Qty=.1m})==null,
+                "Unit value uses net cost and preserves missing and sub-cent data");
             Ordering();
             Quantities();
             Console.WriteLine("PASS: {0} offline lot order and exact trace checks.",checks);

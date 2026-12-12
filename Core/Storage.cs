@@ -12,6 +12,7 @@ namespace ProbablyAccountant
     // overwrite old objects, even when saving the same day in the same slot.
     internal static class Storage
     {
+        const uint ShellsV1 = 0x014C4853; // SHL + version byte
         const int ChunkSize = 256;
         const int InlineBytes = 2250; // 3000 Base64 characters plus header and SHA-256
         const int MaxBlock = 32 * 1024 * 1024; // uncompressed limit per object
@@ -114,6 +115,7 @@ namespace ProbablyAccountant
                 };
                 Require(book.Day >= book.First);
                 int lots = Count(r);
+                var ordered = new List<string>();
                 for (int i = 0; i < lots; i++)
                 {
                     string key = r.ReadString();
@@ -126,6 +128,7 @@ namespace ProbablyAccountant
                     Require(!string.IsNullOrWhiteSpace(key) && lot.Account <= A.Shop &&
                         lot.Qty > 0 && lot.Reserve >= 0 && lot.Cost >= lot.Reserve);
                     book.Lots.Add(key, lot);
+                    ordered.Add(key);
                 }
                 int total = Count(r);
                 if (!r.ReadBoolean()) ReadEntries(r, book, total);
@@ -135,6 +138,26 @@ namespace ProbablyAccountant
                     Require(block.ReadString() == run && block.ReadInt32() == start);
                     ReadEntries(block, book, Math.Min(ChunkSize, total - start));
                     End(block);
+                }
+                // Old roots end here. The optional trailer refers to the
+                // original on-disk order, independent of dictionary ordering.
+                if (r.BaseStream.Position != r.BaseStream.Length)
+                {
+                    Require(r.BaseStream.Length - r.BaseStream.Position >= 8 && r.ReadUInt32() == ShellsV1);
+                    int count = Count(r);
+                    Require(count > 0 && count <= lots && r.BaseStream.Length - r.BaseStream.Position == count * 36L);
+                    int last = -1;
+                    for (int i = 0; i < count; i++)
+                    {
+                        int index = r.ReadInt32();
+                        Require(index > last && index < lots);
+                        string key = ordered[index];
+                        var lot = book.Lots[key];
+                        var shell = new BottleCost(r.ReadDecimal(), r.ReadDecimal());
+                        Require(key.StartsWith("item/", StringComparison.Ordinal) && shell.Fits(lot));
+                        lot.Shell = shell;
+                        last = index;
+                    }
                 }
                 End(r);
             }
@@ -147,9 +170,17 @@ namespace ProbablyAccountant
             w.Write(b.Run); w.Write(b.First); w.Write(b.Day);
             w.Write(b.Impairment); w.Write(b.AssetLife); w.Write(b.Rate);
             w.Write(b.Lots.Count);
+            var shells = new List<(int Index, BottleCost Shell)>();
+            int index = 0;
             foreach (var key in b.Lots.Keys.OrderBy(k => k, StringComparer.Ordinal))
             {
                 var lot = b.Lots[key];
+                if (lot.Shell.HasValue)
+                {
+                    Require(key.StartsWith("item/", StringComparison.Ordinal) && lot.Shell.Value.Fits(lot));
+                    shells.Add((index, lot.Shell.Value));
+                }
+                index++;
                 w.Write(key); Text(w, lot.Type); w.Write((byte)lot.Account);
                 w.Write(lot.Qty); w.Write(lot.Cost); w.Write(lot.Reserve);
                 w.Write(lot.Missing); w.Write(lot.Estimated); w.Write(lot.Life); w.Write(lot.Used);
@@ -158,6 +189,16 @@ namespace ProbablyAccountant
             w.Write(chunks != null);
             if (chunks == null) WriteEntries(w, b.Journal, 0, b.Journal.Count);
             else foreach (string hash in chunks) w.Write(hash);
+            // Leave roots without a split and all journal chunks byte-compatible.
+            if (shells.Count == 0) return;
+            w.Write(ShellsV1);
+            w.Write(shells.Count);
+            foreach (var pair in shells)
+            {
+                w.Write(pair.Index);
+                w.Write(pair.Shell.Cost);
+                w.Write(pair.Shell.Reserve);
+            }
         });
 
         static void WriteEntries(BinaryWriter w, List<Entry> entries, int start, int count)

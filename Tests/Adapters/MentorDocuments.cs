@@ -185,6 +185,22 @@ namespace ProbablyAccountant
             foreach (var item in new[] { bare, foreignSlip, priced, valuable }) Sale(item, 0);
             Check(b.Journal.Skip(5).Count(e => e.Missing) == 4,
                 "no blanket exemption for zero-price vouchers");
+            b = GiftDay(28);
+            var repo=Slip("slip", 997, "SLIP_TITLE", "SLIP_BODY");
+            repo.slipTitle="Repo Slip";
+            Economy.Audit(b);
+            Check(!Economy.Stock().Any() && b.Journal.Count==1 && !b.Lots.Any(),
+                "repossession receipt has no value and is not a fresh stock receipt");
+            Sale(repo,0);
+            Check(b.Journal.Count==2 && b.Journal.Last().Id.StartsWith("paper.delivery#") &&
+                !b.Journal.Last().Missing && b.Cash==100, "repossession receipt handover is a memo only");
+            var similar=Slip("slip", 998, "SLIP_TITLE", "SLIP_BODY");
+            similar.slipTitle="Repo Slip II";
+            var bought=Slip("slip", 999, "SLIP_TITLE", "SLIP_BODY", "BOUGHT_PRICE_TAG");
+            bought.slipTitle="Repo Slip";
+            var noBody=Slip("slip", 1000, "SLIP_TITLE");
+            noBody.slipTitle="Repo Slip";
+            Check(Economy.Stock().Count==3, "no receipt shortcut for similar titles, paid or incomplete papers");
         }
     }
 }

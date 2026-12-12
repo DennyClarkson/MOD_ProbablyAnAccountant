@@ -114,6 +114,7 @@ namespace ProbablyAccountant
             internal Part Part;
             internal Book Owner;
             internal Drink Drink;
+            internal int UpgradePosition;
             internal Commissary.Stamp Stamp;
             internal bool Personal, Nested;
         }
@@ -270,13 +271,26 @@ namespace ProbablyAccountant
             static void Postfix(ActionItem __state) => Repair(__state);
         }
 
-        static ActionItem Material(GameItem item) =>
-            Economy.Capture("upgrade.start", () => Snapshot(item));
+        // One electronic part is offered to several upgrade callbacks in
+        // sequence. Later callbacks can still see its ownership tag after use.
+        // Packed parts run these same helpers with a detached temporary item.
+        // Improvement observes the surrounding inventory change instead.
+        static ActionItem Material(GameItem item) => Economy.Capture("upgrade.start", () =>
+        {
+            if (item?.parentInventory == null || item is GameItemElement e && e.IsDestroyed()) return null;
+            var input = Snapshot(item);
+            if (input == null) return null;
+            input.Owner = Main.Current;
+            input.UpgradePosition = input.Owner.Journal.Count;
+            return input;
+        });
 
         static void Capitalize(GameItem target, ActionItem input, bool vendingCore = false) => Economy.Observe("upgrade", b =>
         {
             // Tinkerer can retain the material. A successful button press
             // without an actual consumption is not an additional asset cost.
+            if (input?.Owner != b) return;
+            input.Owner = null;
             if (!Gone(input)) return;
             // Both vending upgrades receive the core. Only its host carries the equipment cost.
             var machine = vendingCore ? Economy.Host(target) : target;
@@ -286,10 +300,9 @@ namespace ProbablyAccountant
                 return;
             }
             var key = Economy.Key(machine);
-            if (GeneralHelper.IsItemEffectivelyOwned(machine) && b.Lots.TryGetValue(key, out var asset)
-                && asset.Account == A.Equipment && asset.Qty == 1 && input.Part.Key != key)
-                b.Upgrade(b.Id("upgrade"), input.Part, key);
-            else b.Issue(b.Id("upgrade.unmatched"), key);
+            if (input.UpgradePosition != b.Journal.Count || !GeneralHelper.IsItemEffectivelyOwned(machine)
+                || !machine.IsGameItemType(TypeHelper.MACHINE) || !b.Improve(input.Part, Economy.Describe(machine)))
+                b.Issue(b.Id("upgrade.unmatched"), key);
         });
 
         [HarmonyPatch(typeof(MachineFridge), nameof(MachineFridge.UpgradeStorage))]
@@ -301,13 +314,6 @@ namespace ProbablyAccountant
 
         [HarmonyPatch(typeof(MachineFridge), nameof(MachineFridge.UpgradePowerEfficiency))]
         static class MachineFridgeUpgradePowerEfficiency
-        {
-            static void Prefix(GameItem __1, out ActionItem __state) => __state = Material(__1);
-            static void Postfix(GameItem __0, ActionItem __state) => Capitalize(__0, __state);
-        }
-
-        [HarmonyPatch(typeof(MachineBottlePrinter), nameof(MachineBottlePrinter.UpgradePrinter))]
-        static class MachineBottlePrinterUpgradePrinter
         {
             static void Prefix(GameItem __1, out ActionItem __state) => __state = Material(__1);
             static void Postfix(GameItem __0, ActionItem __state) => Capitalize(__0, __state);
@@ -355,27 +361,6 @@ namespace ProbablyAccountant
             static void Postfix(GameItem __0, ActionItem __state) => Capitalize(__0, __state, vendingCore: true);
         }
 
-        [HarmonyPatch(typeof(WaterTankHelper), nameof(WaterTankHelper.Upgrade))]
-        static class WaterTankHelperUpgrade
-        {
-            static void Prefix(GameItem __1, out ActionItem __state) => __state = Material(__1);
-            static void Postfix(GameItem __0, ActionItem __state) => Capitalize(__0, __state);
-        }
-
-        [HarmonyPatch(typeof(HusbandryHelper), nameof(HusbandryHelper.UpgradeVacuumRobot))]
-        static class HusbandryHelperUpgradeVacuumRobot
-        {
-            static void Prefix(GameItem __1, out ActionItem __state) => __state = Material(__1);
-            static void Postfix(GameItem __0, ActionItem __state) => Capitalize(__0, __state);
-        }
-
-        [HarmonyPatch(typeof(AnimalCage), nameof(AnimalCage.UpgradeSize))]
-        static class AnimalCageUpgradeSize
-        {
-            static void Prefix(GameItem __1, out ActionItem __state) => __state = Material(__1);
-            static void Postfix(GameItem __0, ActionItem __state) => Capitalize(__0, __state);
-        }
-
         sealed class Water
         {
             internal GameItem Source;
@@ -410,15 +395,8 @@ namespace ProbablyAccountant
                 __state.Done = true;
                 string key = Economy.Key(__state.Source);
                 int used = __state.Volume - WaterHelper.GetCurrentCapacityUL(__state.Source);
-                decimal? share = b.LiquidShare(key, __state.Liquid, __state.Total, out _);
-                if (used <= 0 || used > __state.Volume || !share.HasValue || key != __state.Key
-                    || !b.Lots.TryGetValue(key, out var lot) || lot.Qty != 1
-                    || (lot.Account != A.Goods && lot.Account != A.Raw))
-                {
+                if (key != __state.Key || !b.SellWater(key, __state.Liquid, __state.Total, used, __state.Volume))
                     b.Issue(b.Id("fountain.unmatched"), key);
-                    return;
-                }
-                if (share.Value > 0) b.Portion(b.Id("fountain.cost"), key, share.Value * used / __state.Volume);
             });
         }
     }

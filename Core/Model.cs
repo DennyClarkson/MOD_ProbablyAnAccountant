@@ -44,6 +44,8 @@ namespace ProbablyAccountant
         public decimal Qty, Cost, Reserve;
         public bool Missing, Estimated;
         public int Life, Used;
+        // Optional split within this lot. Included in Cost and Reserve already.
+        internal BottleCost? Shell;
         public decimal Net => Cost-Reserve;
         // Keep the original cost flag independent of a reversible write-down.
         // Legacy equipment also uses Reserve, for accumulated depreciation.

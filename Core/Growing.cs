@@ -6,7 +6,8 @@ namespace ProbablyAccountant
     {
         // The container stays in stock, even at zero volume. Carry the game's
         // progress as the WIP quantity so a stale batch cannot silently resume.
-        internal void GrowInput(string job, int progress, Part seed, string water, decimal fraction, bool partial)
+        internal void GrowInput(string job, int progress, Part seed, string water, BottleCost? shell,
+            int used, int volume, bool partial)
         {
             string detail = (seed == null ? "" : Detail(new[] { seed })) +
                 (water == null ? "" : (seed == null ? "" : " · ") + water);
@@ -18,19 +19,17 @@ namespace ProbablyAccountant
                 {
                     var bottle = d.Get(water);
                     if (bottle == null || bottle.Qty != 1 || (bottle.Account != A.Goods && bottle.Account != A.Raw)
-                        || fraction < 0 || fraction > 1)
+                        || !shell.HasValue || !shell.Value.Fits(bottle) || used <= 0 || used > volume)
                         d.E.Missing = true;
                     else
                     {
-                        decimal cost = Math.Min(bottle.Cost, Round(bottle.Cost * fraction));
-                        decimal reserve = Math.Max(cost - bottle.Net,
-                            Math.Min(Math.Min(bottle.Reserve, cost), Round(bottle.Reserve * fraction)));
-                        bottle.Cost -= cost;
-                        bottle.Reserve -= reserve;
-                        bottle.Estimated = d.E.Estimated = true;
+                        var drawn = DrawLiquid(bottle, shell.Value, used, volume);
+                        bottle.Estimated |= drawn.Cost > 0;
+                        d.E.Estimated |= bottle.EstimatedBasis(drawn.Reserve);
                         d.E.Missing |= bottle.Missing;
-                        net += cost - reserve;
-                        d.Pair(A.Wip, bottle.Account, cost - reserve, Flow.None, water);
+                        if (used == volume) EmptyShell(water, bottle);
+                        net += drawn.Net;
+                        d.Pair(A.Wip, bottle.Account, drawn.Net, Flow.None, water);
                     }
                 }
                 var work = d.Get(job);

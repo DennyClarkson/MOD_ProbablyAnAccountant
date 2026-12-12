@@ -15,8 +15,8 @@ namespace ProbablyAccountant
             internal GameItem Machine, Seed, Source, Bottle;
             internal Part Input;
             internal string Job, BottleKey, Water;
-            internal int Before, Volume;
-            internal decimal LiquidShare, Fraction;
+            internal int Before, Volume, Used;
+            internal BottleCost? Shell;
             internal Entry Power;
             internal NightCharge Night;
             internal bool Invalid, Restart, WaterSeen, WaterMissing;
@@ -130,13 +130,12 @@ namespace ProbablyAccountant
                     if (!s.Current(b) || !Held(bottle) || Host(bottle) != __0 || Quantity(bottle) != 1 ||
                         bottle.uniqueId <= 0 || !Key(bottle).StartsWith("item/", StringComparison.Ordinal) ||
                         bottle.FindAllChildItems().Count != 0) return;
-                    var share = b.LiquidShare(Key(bottle), bottle.IsTag(WineHelper.WINE_CONTAINER_TAG) ? 0 : bottle.unitValue,
+                    s.Shell = b.ShellBasis(Key(bottle), bottle.IsTag(WineHelper.WINE_CONTAINER_TAG) ? 0 : bottle.unitValue,
                         Describe(bottle).Weight, out _);
-                    if (!share.HasValue) return;
+                    if (!s.Shell.HasValue) return;
                     s.Bottle = bottle;
                     s.BottleKey = Key(bottle);
                     s.Volume = WaterHelper.GetCurrentCapacityUL(bottle);
-                    s.LiquidShare = share.Value;
                 });
             }
 
@@ -151,7 +150,7 @@ namespace ProbablyAccountant
                     int used = s.Volume - WaterHelper.GetCurrentCapacityUL(s.Bottle);
                     if (used <= 0 || used > s.Volume) return;
                     s.Water = s.BottleKey;
-                    s.Fraction = s.LiquidShare * used / s.Volume;
+                    s.Used = used;
                     s.WaterMissing = false;
                 });
             }
@@ -219,7 +218,7 @@ namespace ProbablyAccountant
                 // The measured bottle fraction is no longer in stock, even
                 // when a missing delivery prevents attribution to the outputs.
                 string pending = s.Job ?? b.Id("harvest/batch");
-                if (s.Water != null) b.GrowInput(pending, 1, null, s.Water, s.Fraction, true);
+                if (s.Water != null) b.GrowInput(pending, 1, null, s.Water, s.Shell, s.Used, s.Volume, true);
                 PendingGrowth(b, pending);
                 return;
             }
@@ -233,7 +232,7 @@ namespace ProbablyAccountant
             if (!spent && s.Water == null && s.Power == null && s.Night == null && !b.Lots.ContainsKey(job))
                 partial = true;
             var outputs = complete ? Parts(s.Output.Keys) : null;
-            b.GrowInput(job, after, spent ? s.Input : null, s.Water, s.Fraction, partial);
+            b.GrowInput(job, after, spent ? s.Input : null, s.Water, s.Shell, s.Used, s.Volume, partial);
             if (s.Power != null) b.ReclassifyPower(job, s.Power);
             else s.Night?.Assign(b, job);
             if (complete) b.Finish(b.Id("harvest.finish"), job, outputs);
