@@ -67,6 +67,7 @@ namespace ProbablyAccountant
             WaterProcessingReplay();
             int production = checks - story;
             VendingAndLease();
+            ServiceQuotes();
             int vending = checks - story - production;
             ConsumptionReplay();
             Console.WriteLine($"PASS offline adapters, {story} inventory/story/trade + {production} production + {vending} vending/lease + {checks-story-production-vending} consumption/stash = {checks} checks.");

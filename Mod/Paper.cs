@@ -12,6 +12,7 @@ namespace ProbablyAccountant
     {
         internal const int Width=1260, Height=844;
         static readonly Sprite[] Pages=new Sprite[2];
+        static readonly Sprite[] Covers=new Sprite[2];
         static Sprite ticket,chevron;
         internal static readonly Color32 Ink=Rgb(0x392f35), Rust=Rgb(0x8c3b30), Sea=Rgb(0x235656);
         internal static readonly Color32 Secondary=Rgb(0x694931), Bronze=Rgb(0xad7546);
@@ -52,6 +53,47 @@ namespace ProbablyAccountant
                 for(int k=0;k<3;k++) px[(y+k)*16+x]=Rgb(0xffffff);
             }
             return chevron=Make(px,16,16);
+        }
+
+        // A pair of tiny leather covers cue the same two routes as the
+        // desk books. They belong to the index and never consume a click.
+        static Sprite Cover(bool daily)
+        {
+            int i=daily?0:1;
+            if(Covers[i]) return Covers[i];
+            const int w=15,h=13;
+            var p=new Color32[w*h];
+            void Box(int x,int y,int dx,int dy,Color32 c)
+            {
+                for(int v=y;v<y+dy;v++) for(int u=x;u<x+dx;u++) p[(h-v-1)*w+u]=c;
+            }
+            Box(1,0,13,12,Ink); Box(0,1,15,10,Ink);
+            Box(1,1,13,9,daily?Rust:Sea);
+            Box(1,10,12,1,Mark); Box(2,10,10,1,Cream);
+            Box(2,1,1,8,daily?Rgb(0xc47351):Rgb(0x5e9890));
+            if(daily)
+            {
+                Box(5,3,7,1,Cream); Box(8,4,1,4,Cream);
+            }
+            else for(int k=0;k<3;k++) Box(5+3*k,6-k*2,2,2+k*2,k==1?Mark:Cream);
+            Box(10,10,2,3,daily?Rust:Sea);
+            return Covers[i]=Make(p,w,h);
+        }
+
+        internal static void Chapter(TMP_Text text,bool daily)
+        {
+            text.name=daily?"CSA.Daily":"CSA.Results";
+            text.margin=new Vector4(38,0,0,0);
+            var go=new GameObject("CSA.Cover",typeof(RectTransform),typeof(Image));
+            go.layer=text.gameObject.layer;
+            var rect=(RectTransform)go.transform;
+            rect.SetParent(text.transform,false);
+            rect.anchorMin=rect.anchorMax=rect.pivot=new Vector2(0,.5f);
+            rect.anchoredPosition=new Vector2(1,0);
+            rect.sizeDelta=new Vector2(30,26);
+            var icon=go.GetComponent<Image>();
+            icon.sprite=Cover(daily);
+            icon.raycastTarget=false;
         }
 
         static Sprite Page(bool daily)
@@ -155,7 +197,7 @@ namespace ProbablyAccountant
                 if(!sprite) return;
                 Object.Destroy(sprite.texture); Object.Destroy(sprite);
             }
-            for(int i=0;i<Pages.Length;i++){ Free(Pages[i]); Pages[i]=null; }
+            for(int i=0;i<Pages.Length;i++){ Free(Pages[i]); Pages[i]=null; Free(Covers[i]); Covers[i]=null; }
             Free(ticket);ticket=null; Free(chevron);chevron=null;
         }
 
@@ -261,7 +303,8 @@ namespace ProbablyAccountant
                 if(txt.GetComponentInParent<Selectable>(true)) continue;
                 Color32 color=txt.color;
                 if(name=="Label" && color.r==55) continue;
-                Color32 ink=name=="CSA.Section" || color.r==253 && color.g==210?(daily?Rust:Sea):Ink;
+                Color32 ink=name=="CSA.Daily"?Rust:name=="CSA.Results"?Sea:
+                    color.r==253 && color.g==210?(daily?Rust:Sea):Ink;
                 txt.color=name=="CSA.Band"?Cream:name=="CSA.Warning"?Rust:
                     name=="CSA.Figure"?ValueInk(txt.text,ink):ink;
                 Typeface(txt,name=="CSA.Figure");

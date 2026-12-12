@@ -57,6 +57,9 @@ namespace ProbablyAccountant
     partial class PlayerStore
     {
         internal static PlayerStore Instance;
+        internal enum StoreState { CLOSED, OPEN, MORNING }
+        internal StoreState storeState;
+        internal List<StoreService> storeService;
         internal StoreClient currentClientInstance = new StoreClient();
         internal bool dumpingGroundStashFound;
         internal sealed class AfterhourData { internal int serpicoFoodKcal; }
@@ -268,6 +271,9 @@ namespace ProbablyAccountant
     class StoreService
     {
         internal const string POWER_SERVICE = "power", CURRENT_CONVERTER_SERVICE = "CURRENT_CONVERTER_SERVICE";
+        internal const string DEBRIS_REMOVAL_SERVICE = "DEBRIS_REMOVAL_SERVICE";
+        internal bool unlocked, isUsing, isMandatory;
+        internal int currentCooldown;
         internal string id;
         internal int cost;
     }

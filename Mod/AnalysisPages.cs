@@ -36,9 +36,10 @@ namespace ProbablyAccountant
             ? x.Unit == "pct" ? Percent(x.Value.Value) : T("apUnit" + x.Unit, Number(x.Value.Value))
             : T("apNA", T("apWhy" + x.Reason));
 
-        private static void Text(CustomUIBuilder b, string key, params object[] args)
+        private static void Text(CustomUIBuilder b, string key, params object[] args)=>Paragraph(b,T(key,args));
+        private static void Paragraph(CustomUIBuilder b,string copy)
         {
-            var e=b.AddLabel(T(key,args)).Last.SetFixedWidth(878);
+            var e=b.AddLabel(copy).Last.SetFixedWidth(878);
             e.text.fontSize=19;
             e.text.enableWordWrapping=true;
             e.text.richText=false;
@@ -258,10 +259,8 @@ namespace ProbablyAccountant
             Text(b, "basePolicy");
             Text(b, "leasePolicy");
             Text(b, "apMortgage");
-            var store=PlayerStore.Instance;
-            if(store.IsPayingRent()) Text(b,"rentStatus",store.rentValue,store.temporaryRent,store.GetRentDayCounter());
-            else if(store.isPayingMortgage) Text(b,"mortgageStatus",store.mortgageWeekLeft,store.mortgageWeeklyPayment);
-            else Text(b,"ownedStatus");
+            var terms=Reader.CurrentContract();
+            if(terms!=null) Paragraph(b,terms);
             Title(b,T("apLimits"));
             Text(b, "apLimitsPower");
             Text(b, "apLimitsOther");

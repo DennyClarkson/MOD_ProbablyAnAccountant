@@ -76,8 +76,8 @@ namespace ProbablyAccountant
         {
             var b=new Book("forecast",19);
             b.Opening(A.Cash,244);
-            RentPlan Read(int days=1,decimal quote=219)=>RentPlan.Read(b,b.Day,b.Cash,days,quote);
-            Check(Read().LastBill==null && Read().AtPayment==null && Read().AfterRent==25,
+            RentPlan Read(int days=1,decimal quote=219)=>NightBudget.Read(b,b.Day,b.Cash)?.Rent(days,quote);
+            Check(Read().Night.LastBill==null && Read().AtPayment==null && Read().AfterRent==25,
                 "no invoice history is different from free nights");
             b.Power("converter#1",null,3);
             b.Post("daytime",A.Expense,A.Cash,24,Flow.Operating);
@@ -89,15 +89,24 @@ namespace ProbablyAccountant
             b.Close(19,202);
             string before=Storage.Encode(b,null,null);
             var plan=Read();
-            Check(plan.Day==20 && plan.DueDay==21 && plan.LastBill==15 && plan.AfterRent==-17 &&
+            Check(plan.Day==20 && plan.DueDay==21 && plan.Night.LastBill==15 && plan.AfterRent==-17 &&
                 plan.AtPayment==-32 && plan.AfterNight==-47 && before==Storage.Encode(b,null,null),
                 "cash to rent differs from cash through the night without changing the book");
             Check(Read(0).AtPayment==-17 && Read(0).AfterNight==-32 &&
                 Read(6,100).AtPayment==12 && Read(6,100).AfterNight==-3,
                 "no extra night charged before the visit, including the start of the week");
             Check(Read(-1)==null && Read(7)==null && Read(0,0)==null &&
-                RentPlan.Read(b,19,b.Cash,1,219)==null && RentPlan.Read(b,20,203,1,219)==null,
+                NightBudget.Read(b,19,b.Cash)==null && NightBudget.Read(b,20,203)==null,
                 "reject invalid quotes, stale dates and unconfirmed cash");
+            var fresh=NightBudget.Read(b,20,202,17);
+            Check(fresh.LastBill==15 && fresh.Rate==17 && fresh.AfterServices==185 &&
+                fresh.Rent(1,219).AtPayment==-34 && fresh.Rent(1,219).AfterNight==-51 &&
+                fresh.Rent(0,219).AtPayment==-17 && fresh.Rent(0,219).AfterNight==-34,
+                "new quote replaces but never adds to the last paid basket");
+            Check(NightBudget.Read(b,20,202,0).Rent(2,219).AfterNight==-17 &&
+                NightBudget.Read(b,20,202,-1)==null && NightBudget.Read(b,20,202,(decimal)int.MaxValue+1)==null,
+                "an explicitly free quote differs from missing or malformed prices");
+            Check(Storage.Encode(b,null,null)==before,"forecast does not store a quote");
             b.Post("sale",A.Cash,A.Sales,32,Flow.Operating);
             Check(Read().AtPayment==0 && Read().AfterNight==-15,"break-even payment including current receipts");
             b.RentGrace(219);
@@ -106,6 +115,25 @@ namespace ProbablyAccountant
             Check(Read().AtPayment==-32,"restore recomputes the estimate");
             b.RentPayment(219);
             Check(Read()==null,"no second warning after payment");
+            b=Storage.Decode(before,"forecast",null);
+            b.Post("sale",A.Cash,A.Sales,45,Flow.Operating);
+            Check(Read().AtPayment==13 && Read().AfterNight==-2,"rent covered, following services short");
+            var closed=NightBudget.Read(b,20,247,17).Rent(1,219);
+            Check(closed.AtPayment==11 && closed.AfterNight==-6,"quote after shutter closure");
+            b.Power("service/20/POWER_SERVICE",null,7);
+            b.Post("service/20/INSURANCE_SERVICE",A.Expense,A.Cash,5,Flow.Operating);
+            b.Post("service/20/JANITORIAL_SERVICE",A.Expense,A.Cash,5,Flow.Operating);
+            Check(NightBudget.Read(b,20,230,17)==null,"no estimate while charging services");
+            b.Close(20,230);
+            Check(Read(0).AtPayment==11 && Read(0).AfterNight==-6,"payment date after a price increase");
+            b.RentPayment(219);
+            var paid=NightBudget.Read(b,21,11);
+            Check(paid.Settled && paid.Rent(0,219)==null && paid.AfterServices==-6,
+                "after paying rent only services remain");
+            Check(NightBudget.Read(b,21,11,11).AfterServices==0,"new evening price after rent");
+            b.Close(21,b.Cash);
+            Check(NightBudget.Read(b,22,11).AfterServices==null && NightBudget.Read(b,22,11,8).AfterServices==3,
+                "quote works without a previous paid night");
 
             void WithNight(Action events)
             {
@@ -117,29 +145,29 @@ namespace ProbablyAccountant
             }
             WithNight(()=>{});
             b.Close(2,b.Cash);
-            Check(Read().LastBill==null,"do not reuse an old paid night");
+            Check(Read().Night.LastBill==null,"do not reuse an old paid night");
             WithNight(()=>b.Reconcile(83));
-            Check(Read().LastBill==null,"unclassified cash during the last night");
+            Check(Read().Night.LastBill==null,"unclassified cash during the last night");
             WithNight(()=>b.Post("service/1/UNKNOWN",A.Expense,A.Cash,3));
-            Check(Read().LastBill==null,"incomplete invoice set");
+            Check(Read().Night.LastBill==null,"incomplete invoice set");
             WithNight(()=>{
                 b.Post("service/1/FEE",A.Expense,A.Cash,4,Flow.Operating);
                 b.ReversePost("service/1/FEE");
             });
-            Check(Read().LastBill==null,"do not assume a reversed bill repeats");
+            Check(Read().Night.LastBill==null,"do not assume a reversed bill repeats");
             WithNight(()=>{
                 b.Gift("material",new Part("gift","grain"));
                 b.Start("work","job",new Part("gift","grain"));
                 b.Power("service/1/CURRENT_CONVERTER_SERVICE",null,4);
                 Check(b.AssignConverter("job",b.Journal.Last(),0,4,false),"invoice allocated");
             });
-            Check(Read().LastBill==9,"production power counted once at the cash invoice");
+            Check(Read().Night.LastBill==9,"production power counted once at the cash invoice");
             b.ResumeAfterGap(5);
             b.Opening(A.Cash,200);
             Check(Read()==null,"no forecast across an unfinished restart");
             b.Power("service/5/POWER_SERVICE",null,5);
             b.Close(5,b.Cash);
-            Check(Read().LastBill==null,"no extrapolation from a restart");
+            Check(Read().Night.LastBill==null,"no extrapolation from a restart");
         }
 
         public static void Run()

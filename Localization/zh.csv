@@ -741,7 +741,6 @@ rentImport,期初导入与重建调整 {0}，这部分不计入租金费用。
 rentUntil,当天截至 {0} 的变动
 rentSettlement,前几天已逐日计提。本次只补计差额，付款冲销应付租金。
 rentGrace,宽限保留了欠租。本次没有支付现金。
-rentTodayPaid,今天已向房东付款，本周房租已结清。
 rentToday,今天
 rentLive,回到本周
 rentNext,{0} 应付 {1}     ·     账上现金 {2}     ·     预留后 {3}
@@ -924,8 +923,8 @@ copyFolder,复制文件夹路径
 pasteFolder,在资源管理器地址栏粘贴即可打开。
 folderCopied,已复制文件夹路径。
 copyFailed,复制失败，请按上方路径查找文件。
-deskDaily,01   店里的账
-deskResults,02   经营结果
+deskDaily,店里的账
+deskResults,经营结果
 navJournal,交易明细
 navRent,房租与买店
 navLots,库存成本
@@ -1071,9 +1070,8 @@ todayExportBalance,只选今天时，资产负债表显示第 {0} 天结账时�
 startsLate,这本账从第 {0} 天开始。更早的日子不计入合计。
 planLeft,剩 {0}
 planShort,差 {0}
-planReminder,{0} 交租 {1}    ·    若每晚仍付 {2}，交租时预计{3}
-planNights,交租前 {0} 晚 × {1} ＝ {2}    ·    交租时预计{3}，再过一晚{4}
-planTonight,今晚服务费若仍为 {0}，交租和付费后预计{1}。
+planNights,交租前 {0} 晚 × {1} ＝ {2}    ·    交租后{3}，再付当晚服务费{4}
+planTonight,今晚服务费按 {0} 计算，交租和付费后预计{1}。
 planInvoices,昨晚账单
 servicePayments,夜间服务费
 planAssume,按昨晚实付服务费估算，不含后续买卖或其他收支。实际扣款时才记账。
@@ -1114,3 +1112,10 @@ lotClass,类别
 lotGoods,商品
 lotWip,制作中
 lotEquipment,设备
+planWhen,{0}交租 {1}
+planPay,交租时预计{0}
+planEnd,付完夜费预计{0}
+planQuote,按关店时所选服务的报价估算，假定每晚相同，不含其他收支。实际付款时才记账。
+planOnly,今晚服务费预计 {0}    ·    只扣这笔后{1}
+planDetails,查看预算
+rentSettledAt,今天已付房租 {0}，本周房租已结清。

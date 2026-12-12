@@ -741,7 +741,6 @@ rentImport,Opening and restart adjustment {0}. Excluded from rent expense.
 rentUntil,Day to voucher {0}
 rentSettlement,Only the adjustment affects today's expense. Payment clears rent payable.
 rentGrace,The grace period carries unpaid rent forward. No cash was paid.
-rentTodayPaid,Today's payment has settled this week's rent.
 rentToday,Today
 rentLive,This week
 rentNext,{0} due {1}    ·    Book cash {2}    ·    After reserving rent {3}
@@ -924,8 +923,8 @@ copyFolder,Copy folder path
 pasteFolder,Paste into the File Explorer address bar to open.
 folderCopied,Folder path copied.
 copyFailed,Could not copy. Use the path above to find the file.
-deskDaily,01   Daily books
-deskResults,02   Results
+deskDaily,Daily books
+deskResults,Results
 navJournal,Transactions
 navRent,Rent & property
 navLots,Stock costs
@@ -1071,9 +1070,8 @@ todayExportBalance,For today alone, the balance sheet shows balances at the clos
 startsLate,This book starts on day {0}. Totals exclude earlier days.
 planLeft,{0} left
 planShort,{0} short
-planReminder,Rent {1} due {0}   ·   At {2} per night, expect {3} at payment
-planNights,{0} × {1} = {2} before rent. Estimate {3} after rent and {4} after that night.
-planTonight,If tonight costs {0}, expect {1} after rent and services.
+planNights,{0} × {1} = {2} before rent. Estimate {3} after rent and {4} after bills.
+planTonight,At {0} for services, expect {1} after rent and bills.
 planInvoices,Last bill
 servicePayments,Night services
 planAssume,Based on last night’s bill. Excludes other cash movements. Only actual payments are posted.
@@ -1114,3 +1112,10 @@ lotClass,Category
 lotGoods,Goods
 lotWip,In progress
 lotEquipment,Equipment
+planWhen,Rent {1} · {0}
+planPay,Est. at rent  {0}
+planEnd,After bills  {0}
+planQuote,Uses closing prices for the selected services each night. Excludes other activity. Only payments are posted.
+planOnly,Est. services tonight  {0}    ·    {1} after services alone
+planDetails,Budget
+rentSettledAt,Paid {0} today. This week’s rent is settled.

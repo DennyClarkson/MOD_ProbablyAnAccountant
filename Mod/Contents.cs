@@ -76,7 +76,7 @@ namespace ProbablyAccountant
                         heading.fontSizeMin=14;heading.fontSizeMax=18;
                         heading.enableWordWrapping=false;
                         heading.fontStyle=FontStyles.Bold;
-                        heading.name="CSA.Section";
+                        Paper.Chapter(heading,i==0);
                     }
                     if(i==AdvancedStart)
                     {

@@ -228,6 +228,10 @@ namespace ProbablyAccountant
                 Add("premises",62,62);
                 Add("premises",57,62,x=>{x.Span=7;x.Advanced=true;});
                 Add("premises",62,62,x=>x.Dates=true);
+                Add("premises",62,62,x=>{x.Compare=true;x.Raw=true;});
+                Add("premises",62,62,x=>{x.Compare=true;x.Dates=false;});
+                Add("tDaily",62,62,x=>{x.Compare=true;x.Raw=true;});
+                Add("tDaily",62,62,x=>{x.Compare=true;x.Dates=true;});
                 Add("journal",61,61,x=>{x.Activity=ActivityFilter.Paid;x.Services=true;x.SealedOnly=true;});
                 Add("tDaily",62,62,x=>x.Advanced=true);
                 Add("tDaily",62,62,x=>x.Dates=true);
@@ -445,6 +449,9 @@ namespace ProbablyAccountant
                     var page=ui.Handle.ContentRoot;
                     var at=(Language=="English"?"en":"zh")+"/"+v.Page;
                     if(shell!=ui.Handle || sameIndex && indexLeaf!=section) Emit(at+" replaced window or index");
+                    var covers=indexLeaf.GetComponentsInChildren<Image>(false).Where(i=>i.name=="CSA.Cover").ToArray();
+                    if(covers.Length!=2 || covers.Any(i=>!i.sprite || i.raycastTarget || i.rectTransform.rect.width<28) ||
+                        covers[0].sprite==covers[1].sprite) Emit(at+" missing or interactive book emblem");
                     foreach(var button in page.GetComponentsInChildren<Button>(true))
                         if(button.name.StartsWith("CSA.",StringComparison.Ordinal) && button.colors.fadeDuration!=0)
                             Emit(at+" fading "+button.name);

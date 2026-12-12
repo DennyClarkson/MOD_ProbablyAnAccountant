@@ -93,103 +93,136 @@ namespace ProbablyAccountant
         static bool CurrentTerms=>ReferenceEquals(Book,Main.Current) && !Main.Blocked &&
             PlayerStore.HasInstance && PlayerStore.Instance!=null && StoreStation.GetDayCounter()==Book.Day;
 
-        static RentPlan TodayRent()
+        static NightBudget TodayBudget(out RentPlan plan)
         {
+            plan=null;
 #if READER_QA
-            if(fixture!=null) return RentPlan.Read(Book,Book.Day,Book.Cash,v.Dates?0:2,v.Advanced?12:111234.56m);
+            if(fixture!=null)
+            {
+                var example=NightBudget.Read(Book,Book.Day,Book.Cash,v.Compare?17:(decimal?)null);
+                if(!v.Raw) plan=example?.Rent(v.Dates?0:2,v.Advanced?12:111234.56m);
+                return example;
+            }
 #endif
             if(!CurrentTerms) return null;
             var store=PlayerStore.Instance;
-            return store.IsPayingRent()?RentPlan.Read(Book,Book.Day,Economy.Cash,
-                store.GetRentDayCounter(),store.GetRentValue()):null;
+            var panel=EndOfDayUIManager.Instance;
+            var night=NightBudget.Read(Book,Book.Day,Economy.Cash,ServiceQuote.Total(store,panel && panel.IsOpen));
+            if(night!=null && !night.Settled && store.IsPayingRent())
+                plan=night.Rent(store.GetRentDayCounter(),store.GetRentValue());
+            return night;
+        }
+
+        // On payment day the game already exposes the NEXT rent amount but
+        // the countdown stays at zero. Show the dated voucher until tomorrow.
+        internal static string CurrentContract()
+        {
+            if(!CurrentTerms) return null;
+            var store=PlayerStore.Instance;
+            if(!store.IsPayingRent())
+                return store.isPayingMortgage?T("mortgageStatus",store.mortgageWeekLeft,store.mortgageWeeklyPayment)
+                    :T("ownedStatus");
+            var today=new ShopTrace(Book,Book.Day,Book.Day);
+            if(today.PaidToday) return T("rentSettledAt",N(today.Paid));
+            if(today.GraceToday) return T("rentGrace");
+            return T("rentStatus",store.rentValue,store.temporaryRent,store.GetRentDayCounter());
         }
 
         static string RentDate(RentPlan plan)=>plan.Days==0?T("rentToday"):T("day",plan.DueDay);
 
         static string Budget(decimal balance)=>T(balance<0?"planShort":"planLeft",N(Math.Abs(balance)));
-        static string BudgetDetail(RentPlan plan)
+        static string BudgetSource(NightBudget night)=>T(night.Quote.HasValue?"planQuote":"planAssume");
+        static string BudgetDetail(NightBudget night,RentPlan plan)
         {
-            if(!plan.LastBill.HasValue) return "";
-            string night=Budget(plan.AfterNight.Value);
-            return plan.Days==0?T("planTonight",N(plan.LastBill.Value),night):
-                T("planNights",plan.Days,N(plan.LastBill.Value),N(plan.LastBill.Value*plan.Days),
-                    Budget(plan.AtPayment.Value),night);
+            if(!night.Rate.HasValue) return "";
+            decimal bill=night.Rate.Value;
+            if(plan==null) return T("planOnly",N(bill),Budget(night.AfterServices.Value));
+            string end=Budget(plan.AfterNight.Value);
+            return plan.Days==0?T("planTonight",N(bill),end):
+                T("planNights",plan.Days,N(bill),N(bill*plan.Days),Budget(plan.AtPayment.Value),end);
         }
 
         static string RentSummary(RentPlan plan)=>T(plan.AfterRent<0?"rentShort":"rentNext",
             RentDate(plan),N(plan.Quote),N(plan.Cash),N(Math.Abs(plan.AfterRent)));
 
-        // Quote and estimate are distinct. Never count tonight on the day
-        // the landlord visits, even when services are usually paid nightly.
+        // The landlord is paid before that night's services. Put both figures
+        // on the front page, even when the payment alone would be affordable.
         static void RentReminder()
         {
             if(v.To!=Book.Day) return;
-            var plan=TodayRent();
-            if(plan==null) return;
-            bool project=plan.Days>0 && plan.LastBill.HasValue;
-            decimal remaining=plan.AtPayment??plan.AfterRent;
-            string date=RentDate(plan),quote=N(plan.Quote);
-            string text=project?T("planReminder",date,quote,N(plan.LastBill.Value),Budget(remaining)):
-                T(plan.AfterRent<0?"upcomingShort":"upcomingDue",date,quote,N(Math.Abs(plan.AfterRent)));
-            string tip=RentSummary(plan)+"\n"+(plan.LastBill.HasValue?
-                BudgetDetail(plan)+"\n"+T("planAssume"):T("rentReminderHint"));
+            var night=TodayBudget(out var plan);
+            if(night==null || plan==null && !night.Rate.HasValue) return;
+            string tip=plan==null?"":RentSummary(plan)+"\n";
+            tip+=night.Rate.HasValue?BudgetDetail(night,plan)+"\n"+BudgetSource(night):T("rentReminderHint");
             Row();
             var line=OpenRow(TWidth,39,()=>OpenShop(Book.Day),tip,true);
-            line.Cell(text,TWidth-168,ink:remaining<0?Paper.Rust:Paper.Ink,gap:0,bold:true);
-            line.Cell(T("viewLease")+"  ›",168,true,Paper.Sea,gap:0,bold:true);
+            const int link=160;
+            if(plan==null)
+            {
+                line.Cell(BudgetDetail(night,null),TWidth-link,ink:night.AfterServices<0?Paper.Rust:Paper.Ink,gap:0,bold:true);
+            }
+            else if(night.Rate.HasValue)
+            {
+                decimal at=plan.AtPayment.Value,end=plan.AfterNight.Value;
+                line.Cell(T("planWhen",RentDate(plan),N(plan.Quote)),260,gap:0,bold:true);
+                line.Cell(T("planPay",Budget(at)),228,ink:at<0?Paper.Rust:Paper.Ink,gap:0,bold:true);
+                line.Cell(T("planEnd",Budget(end)),TWidth-link-488,ink:end<0?Paper.Rust:Paper.Sea,gap:0,bold:true);
+            }
+            else
+            {
+                string text=T(plan.AfterRent<0?"upcomingShort":"upcomingDue",RentDate(plan),N(plan.Quote),N(Math.Abs(plan.AfterRent)));
+                line.Cell(text,TWidth-link,ink:plan.AfterRent<0?Paper.Rust:Paper.Ink,gap:0,bold:true);
+            }
+            line.Cell(T(plan==null?"planDetails":"viewLease")+"  ›",link,true,Paper.Sea,gap:0,bold:true);
             line.Show();
             End();
         }
 
-        static void ShowPlan(RentPlan plan)
+        static void ShowPlan(NightBudget night,RentPlan plan)
         {
-            Text(RentSummary(plan),890,true);
-            if(plan.AfterRent<0) ui.Last.text.name="CSA.Warning";
-            if(!plan.LastBill.HasValue) return;
-            string detail=BudgetDetail(plan);
-            void Invoices()=>Navigate("journal",x=>{
-                x.From=x.To=plan.Day-1; x.Span=1; x.Activity=ActivityFilter.Paid;
-                x.Services=true; x.SealedOnly=true;
-            });
-            Row();
-            var line=OpenRow(890,42,Invoices,detail+"\n"+T("planAssume"),true);
-            line.Cell(detail,710,ink:plan.AfterNight<0?Paper.Rust:Paper.Ink,gap:0,bold:true,wrap:true);
-            line.Cell(T("planInvoices")+"  ›",180,true,Paper.Sea,gap:0,bold:true);
-            line.Show();
-            End();
-            Compact(T("planAssume"),890);
+            if(plan!=null)
+            {
+                Text(RentSummary(plan),890,true);
+                if(plan.AfterRent<0) ui.Last.text.name="CSA.Warning";
+            }
+            if(night==null || !night.Rate.HasValue) return;
+            string detail=BudgetDetail(night,plan);
+            bool shortfall=(plan?.AfterNight??night.AfterServices)<0;
+            if(night.LastBill.HasValue)
+            {
+                void Invoices()=>Navigate("journal",x=>{
+                    x.From=x.To=night.Day-1; x.Span=1; x.Activity=ActivityFilter.Paid;
+                    x.Services=true; x.SealedOnly=true;
+                });
+                Row();
+                var line=OpenRow(890,42,Invoices,detail+"\n"+BudgetSource(night),true);
+                line.Cell(detail,710,ink:shortfall?Paper.Rust:Paper.Ink,gap:0,bold:true,wrap:true);
+                line.Cell(T("planInvoices")+"  ›",180,true,Paper.Sea,gap:0,bold:true);
+                line.Show();
+                End();
+            }
+            else
+            {
+                Compact(detail,890,true);
+                if(shortfall) ui.Last.text.name="CSA.Warning";
+            }
+            Compact(BudgetSource(night),890);
         }
 
-        // Today's contract is quoted only on the live page. The amounts in
-        // the receipt and its timeline are always computed from journal lines.
         static void LiveQuote(ShopTrace s)
         {
             if(v.To!=Book.Day) return;
+            var night=TodayBudget(out var plan);
 #if READER_QA
-            if(fixture!=null)
-            {
-                var example=TodayRent();
-                if(example!=null) ShowPlan(example);
-                return;
-            }
+            if(fixture!=null) { ShowPlan(night,plan);return; }
 #endif
             if(!CurrentTerms) return;
             var store=PlayerStore.Instance;
-            if(!store.IsPayingRent())
-            {
-                Text(store.isPayingMortgage?T("mortgageStatus",store.mortgageWeekLeft,store.mortgageWeeklyPayment)
-                    :T("ownedStatus"),890,true);
-                return;
-            }
-            if(s.PaidToday || s.GraceToday)
-            {
-                Text(T(s.PaidToday?"rentTodayPaid":"rentGrace"),890,true);
-                return;
-            }
-            var plan=TodayRent();
-            if(plan==null) return;
-            ShowPlan(plan);
-            if(store.temporaryRent>0) Compact(T("rentStatus",store.rentValue,store.temporaryRent,plan.Days),890);
+            if(!store.IsPayingRent() || s.PaidToday || s.GraceToday)
+                Text(CurrentContract(),890,true);
+            ShowPlan(night,plan);
+            if(plan!=null && store.temporaryRent>0)
+                Compact(T("rentStatus",store.rentValue,store.temporaryRent,plan.Days),890);
         }
 
         static void Premises()

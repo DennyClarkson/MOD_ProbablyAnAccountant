@@ -2,35 +2,42 @@ using System;
 
 namespace ProbablyAccountant
 {
-    // A live what-if calculation. Quotes never enter the journal or a seal.
-    // Rent is collected during trading, before that day's service bill.
-    internal sealed class RentPlan
+    // A quote is a what-if scenario, not evidence for a journal line. Capture
+    // one set of values for the header, detail, tooltip and CSV description.
+    internal sealed class NightBudget
     {
-        internal readonly int Day, Days;
-        internal readonly decimal Quote, Cash;
-        internal readonly decimal? LastBill;
-        internal int DueDay=>Day+Days;
-        internal decimal AfterRent=>Cash-Quote;
-        internal decimal? AtPayment=>Days==0?AfterRent:AfterRent-Days*LastBill;
-        internal decimal? AfterNight=>AfterRent-(Days+1)*LastBill;
+        internal readonly int Day;
+        internal readonly decimal Cash;
+        internal readonly decimal? LastBill, Quote;
+        internal readonly bool Settled;
+        internal decimal? Rate=>Quote??LastBill;
+        internal decimal? AfterServices=>Cash-Rate;
 
-        RentPlan(Book book,int days,decimal quote,decimal? bill)
+        NightBudget(Book book,bool settled,decimal? quote)
         {
             Day=book.Day;
-            Days=days;
-            Quote=quote;
             Cash=book.Cash;
-            LastBill=bill;
+            LastBill=LastNight(book,Day-1);
+            Quote=quote;
+            Settled=settled;
         }
 
-        internal static RentPlan Read(Book book,int day,decimal cash,int days,decimal quote)
+        internal static NightBudget Read(Book book,int day,decimal cash,decimal? quote=null)
         {
-            if(book==null || day!=book.Day || cash!=book.Cash || quote<=0 || days<0 ||
-                days>=Period.Week || day>int.MaxValue-days) return null;
+            if(book==null || day!=book.Day || cash!=book.Cash || quote<0 || quote>int.MaxValue) return null;
+            bool settled=false;
             foreach(var e in book.Entries(day,day))
-                if(e.Kind==Kind.RentPayment || e.Kind==Kind.Grace || e.Kind==Kind.Gap ||
-                   e.Id.StartsWith("service/",StringComparison.Ordinal)) return null;
-            return new RentPlan(book,days,quote,LastNight(book,day-1));
+            {
+                if(e.Kind==Kind.Gap || e.Id.StartsWith("service/",StringComparison.Ordinal)) return null;
+                if(e.Kind==Kind.RentPayment || e.Kind==Kind.Grace) settled=true;
+            }
+            return new NightBudget(book,settled,quote);
+        }
+
+        internal RentPlan Rent(int days,decimal rent)
+        {
+            if(Settled || rent<=0 || days<0 || days>=Period.Week || Day>int.MaxValue-days) return null;
+            return new RentPlan(this,days,rent);
         }
 
         static decimal? LastNight(Book book,int day)
@@ -53,6 +60,28 @@ namespace ProbablyAccountant
                 bill+=l.Amount;
             }
             return bill>0?bill:(decimal?)null;
+        }
+    }
+
+    // Rent is collected during trading, before the service bill that night.
+    // Use the same basket for each projected night and label the assumption.
+    internal sealed class RentPlan
+    {
+        internal readonly NightBudget Night;
+        internal readonly int Days;
+        internal readonly decimal Quote;
+        internal int Day=>Night.Day;
+        internal decimal Cash=>Night.Cash;
+        internal int DueDay=>Day+Days;
+        internal decimal AfterRent=>Cash-Quote;
+        internal decimal? AtPayment=>Days==0?AfterRent:AfterRent-Days*Night.Rate;
+        internal decimal? AfterNight=>AfterRent-(Days+1)*Night.Rate;
+
+        internal RentPlan(NightBudget night,int days,decimal quote)
+        {
+            Night=night;
+            Days=days;
+            Quote=quote;
         }
     }
 }

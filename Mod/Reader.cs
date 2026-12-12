@@ -207,7 +207,7 @@ namespace ProbablyAccountant
             prior=needsReport && r.Days>0 && v.Page!="tDaily" && v.Page!="notes" && v.Page!="review" && v.Page!="valuation" && v.Page!="charts"
                 && pFrom>=1 && pTo>=Book.First && pFrom<=pTo?new Report(Book,pFrom,pTo):null;
             if(prior!=null && prior.Days==0) prior=null;
-            bool daily=v.Page=="tDaily" || v.Page=="journal" || v.Page=="voucher" || v.Page=="memoGroup" || v.Page=="lots" || v.Page=="lotCard";
+            bool daily=v.Page=="tDaily" || v.Page=="journal" || v.Page=="voucher" || v.Page=="memoGroup" || v.Page=="lots" || v.Page=="lotCard" || v.Page=="premises";
             string title="C S A     /     "+T(daily?"daily":"reports")+"     ·     "+T("day",Book.Day);
             // Creating a second window with this ID closes the first. Its old
             // frame survives until the end of the Unity frame and can flash
