@@ -40,6 +40,9 @@ namespace ProbablyAccountant
                 }
                 if (e.Kind == Kind.Move && Is("wine.water") && e.Item.EndsWith(" → " + key, StringComparison.Ordinal))
                     return BottleStage.Filled;
+                if (e.Kind == Kind.Finish && (Is("water.collect") || Is("water.collect/fill") || Is("water.purify"))
+                    && e.Item.EndsWith(" → " + key, StringComparison.Ordinal))
+                    return BottleStage.Filled;
                 if ((e.Kind == Kind.Finish || e.Kind == Kind.Base) && Is("wine.finish")
                     && e.Item == key + " → " + key + " ×1") return BottleStage.Finished;
                 if (e.Kind == Kind.Use && (Is("wine.discard") || Is("personal.drink"))

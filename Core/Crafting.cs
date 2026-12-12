@@ -53,6 +53,34 @@ namespace ProbablyAccountant
             return cost - reserve;
         }
 
+        internal const string RecipeMaterials = "recipe.start/material/";
+
+        // Start vouchers share a single batch. The draw happened before the
+        // battery was destroyed, so it takes its weighted average share first.
+        internal bool RecipeInputs(string job, Part[] materials, Part[] draws)
+        {
+            string inputId = RecipeMaterials + job, meterId = "power.batch/" + job;
+            if (ids.Contains(inputId) || ids.Contains(meterId) || Lots.ContainsKey(job)) return false;
+            if (materials.Any(p => p.Key == job) || draws.Any(p => p.Key == job || p.Account != A.Energy))
+                throw new ArgumentException("Invalid recipe inputs");
+            if (draws.Length == 0 || materials.Length == 0)
+            {
+                if (draws.Length != 0) Start(meterId, job, draws);
+                else if (materials.Length != 0) Start(inputId, job, materials);
+                return true;
+            }
+            var meter = new Draft(this, meterId, Kind.Start, job + " ← " + Detail(draws));
+            var feed = new Draft(meter, inputId, job + " ← " + Detail(materials));
+            decimal cost = 0;
+            foreach (var part in draws) cost += meter.Take(part, A.Wip, out _);
+            foreach (var part in materials) cost += feed.Take(part, A.Wip, out _);
+            var work = feed.Add(new Part(job, job, 1, 1, A.Wip), cost);
+            work.Estimated |= meter.E.Estimated;
+            work.Missing |= meter.E.Missing;
+            feed.Commit();
+            return true;
+        }
+
         // Post the whole feed as one draft so a rejected batch cannot leave a
         // partially charged tool behind. The usual Start path has no shares.
         internal void CraftStart(string id, string job, Part[] inputs, UseShare[] shares, bool partial)

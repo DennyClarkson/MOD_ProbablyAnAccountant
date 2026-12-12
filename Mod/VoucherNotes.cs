@@ -14,6 +14,7 @@ namespace ProbablyAccountant
             if (e.Id.StartsWith("power.batch/service/",StringComparison.Ordinal)) return T("basisPower");
             if (e.Id.StartsWith("personal.drink#",StringComparison.Ordinal)) return T("basisBottle");
             if (e.Id.StartsWith("liquid.",StringComparison.Ordinal)) return T("liquidBasis");
+            if (e.Id.StartsWith("water.",StringComparison.Ordinal)) return T("waterBasis");
             if (e.Id.StartsWith("harvest.start#",StringComparison.Ordinal)) return T("basisGrow");
             switch (e.Kind)
             {
@@ -36,6 +37,8 @@ namespace ProbablyAccountant
 
         static bool ZeroExit(Entry e) => e.Kind==Kind.Use && e.Lines.Count==0 && !e.Missing &&
             (e.Id.StartsWith("afterhours.abandon#",StringComparison.Ordinal)
+            || e.Id.StartsWith("repair.extractor#",StringComparison.Ordinal)
+            || e.Id.StartsWith("repair.reactor#",StringComparison.Ordinal)
             || e.Id.StartsWith("story.serpico.food#",StringComparison.Ordinal)
             || e.Id.StartsWith("front.clear#",StringComparison.Ordinal));
 

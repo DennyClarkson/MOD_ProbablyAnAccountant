@@ -89,6 +89,14 @@ namespace ProbablyAccountant
             ja.Table.Add("item_topical_bandage_name","テスト");
             zh.UI.Add("ui_aug_guide_name","测试指南");
             en.UI.Add("ui_aug_guide_name","Sample guide");
+            zh.UI.Add("book_hand_name","手册");
+            zh.Mechanic.Add("husbandry_cage_name","兽笼");
+            en.Mechanic.Add("husbandry_cage_name","Cage");
+            zh.Table.Add("husbandry_mouse_trap_name","捕鼠器");
+            en.Table.Add("husbandry_mouse_trap_name","Mouse trap");
+            zh.Table.Add("husbandry_vacuum_robot_name","吸尘机");
+            zh.Table.Add("husbandry_feces_medium_name","中型");
+            zh.Table.Add("livestock_feed_dispenser_name","喂食器");
             zh.Table.Add("item_hemostatic_bandage_name","第二种");
             zh.Table.Add("item_bandage_name","第一种");
             zh.Table.Add("item_genetic_scanner_name","样例设备");
@@ -105,6 +113,12 @@ namespace ProbablyAccountant
             Equal("测试绷带  #43",Lot("item/43/"+id));
             Check(zh.Table.Queries==2,"Repeated lookups of one identifier in a single render");
             Equal("测试指南  #744",Lot("item/744/aug_id_guide"));
+            Equal("手册",Lot("pool/hand_guide"));
+            Equal("兽笼",Lot("pool/animal_cage"));
+            Equal("捕鼠器  #1177",Lot("item/1177/mouse_trap"));
+            Equal("吸尘机",Lot("pool/vacuum_robot"));
+            Equal("中型",Lot("pool/feces"));
+            Equal("喂食器",Lot("pool/animal_feeder"));
             Equal("第二种",Lot("pool/hemostatic_bandage_item"));
             Equal("第一种",Lot("pool/bandage_item"));
             Equal("样例设备  #7",Lot("item/7/gene_scanner"));
@@ -120,6 +134,8 @@ namespace ProbablyAccountant
             Prepare();
             Equal("Sample wrap  #42",Lot(lot));
             Equal("Sample guide  #744",Lot("item/744/aug_id_guide"));
+            Equal("Cage",Lot("pool/animal_cage"));
+            Equal("Mouse trap  #1177",Lot("item/1177/mouse_trap"));
             Equal("Sample wrap  #42 ×2 -> Commissary credit ×5",Details(lot+" ×2 → "+Book.CommissaryKey+" ×5"));
             Equal("Charge · Sample wrap  #42",Lot("power/"+lot));
             Equal("Tape 3 (corrupted)  #5",Lot("item/5/cassette3d"));

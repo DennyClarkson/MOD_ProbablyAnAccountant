@@ -11,10 +11,13 @@ using static ProbablyAccountant.L;
 
 namespace ProbablyAccountant
 {
+    internal enum PlotMark { None, Estimate, Event, Gap }
+
     internal sealed class PlotRow
     {
         internal readonly string[] Dates, Notes;
         internal readonly Action[] Open;
+        internal readonly PlotMark[] Marks;
         internal readonly decimal?[][] Values;
 
         internal PlotRow(int metrics, int count)
@@ -22,6 +25,7 @@ namespace ProbablyAccountant
             Dates = new string[count];
             Notes = new string[count];
             Open = new Action[count];
+            Marks = new PlotMark[count];
             Values = Enumerable.Range(0, metrics).Select(_ => new decimal?[count]).ToArray();
         }
     }
@@ -91,7 +95,8 @@ namespace ProbablyAccountant
         internal static readonly Color32 Parchment = Paper.Rgb(0xf8e8ba);
         private static readonly Color32[] Colors = { Paper.Sea, Paper.Rust, Paper.Rgb(0x484575) };
 
-        internal static void Draw(CustomUIBuilder b, string[] names, PlotRow[] rows, bool forecast)
+        internal static void Draw(CustomUIBuilder b, string[] names, PlotRow[] rows, bool forecast,
+            bool margins = false, int selected = 0)
         {
             var scale = ChartScale.Fit(rows.SelectMany(r => r.Values).ToArray());
             if (scale?.Offset != null) Charts.Caption(b, T("chartOffset", scale.Offset));
@@ -99,7 +104,7 @@ namespace ProbablyAccountant
             float step = (Right - Left) / Math.Max(1, n - 1);
             float X(int i) => n == 1 ? (Left + Right) / 2 : Left + step * i;
 
-            int height = 310 + rows.Length * 26;
+            int height = 310 + (rows.Length == 2 ? 3 : 1) * 26;
             var root = Node(b.CurrentContainer, "CSA.Chart", 0, 0, Width, height);
             var size = root.gameObject.AddComponent<LayoutElement>();
             size.minWidth = size.preferredWidth = Width;
@@ -111,8 +116,8 @@ namespace ProbablyAccountant
             var lines = layer.gameObject.AddComponent<PlotLines>();
             lines.raycastTarget = false;
 
-            var read = Ledger(root, lines, height, rows, names, forecast);
-            int pinned = forecast ? 0 : n - 1;
+            var read = Ledger(root, lines, height, rows, names, forecast, margins);
+            int pinned = forecast ? 0 : selected;
             read(pinned);
             var notes = new string[n];
             void Watch(int column, float left, float y, float w, float h)
@@ -130,16 +135,26 @@ namespace ProbablyAccountant
             {
                 float x = X(i);
                 var note = new StringBuilder();
+                PlotMark mark = PlotMark.None;
                 for (int p = 0; p < rows.Length; p++)
                 {
+                    if (rows[p].Marks[i] > mark) mark = rows[p].Marks[i];
                     string events = rows[p].Notes[i];
                     if (string.IsNullOrEmpty(events)) continue;
                     if (note.Length != 0) note.AppendLine();
                     string date = rows[p].Dates[i];
                     note.Append(p == 0 ? date : T("chartPrior", date)).AppendLine().Append(events);
                 }
-                // Small pennants leave the grid legible even if every close carries estimates.
-                if (note.Length != 0)
+                // Cost estimates often persist across an entire month. Reserve
+                // flags for specific events, and break the line at missing data.
+                if (mark == PlotMark.Estimate)
+                    lines.Rule(x - 3, Top + 10, x + 3, Edge, 6);
+                else if (mark == PlotMark.Gap)
+                {
+                    lines.Line(new Vector2(x-5, Top+5), new Vector2(x+5, Top+15), 2.5f, Paper.Rust);
+                    lines.Line(new Vector2(x-5, Top+15), new Vector2(x+5, Top+5), 2.5f, Paper.Rust);
+                }
+                else if (mark == PlotMark.Event)
                 {
                     lines.Post(x, Top + 4, Top + 17, Paper.Rust, 2);
                     lines.Rule(x, Top + 14, x + 10, Paper.Rust, 5);
@@ -213,12 +228,14 @@ namespace ProbablyAccountant
         // The legend doubles as a fixed reading table. It stays put while the pointer
         // moves to one of the two date links, including the prior period's close.
         private static Action<int> Ledger(RectTransform root, PlotLines lines, int height, PlotRow[] rows,
-            string[] names, bool forecast)
+            string[] names, bool forecast, bool margins)
         {
             const int dates = 274;
             float slot = (Width - dates) / (float)names.Length;
-            var figures = new TextMeshProUGUI[rows.Length, names.Length];
-            var exact = new CustomUITooltipTrigger[rows.Length, names.Length];
+            bool pair = rows.Length == 2;
+            int readings = pair ? 3 : 1;
+            var figures = new TextMeshProUGUI[readings, names.Length];
+            var exact = new CustomUITooltipTrigger[readings, names.Length];
             var days = new TextMeshProUGUI[rows.Length];
             var links = new Button[rows.Length];
             var cursor = Node(root, "CSA.Rule", 0, Bottom - 4, 3, Top - Bottom + 22);
@@ -239,14 +256,23 @@ namespace ProbablyAccountant
             }
 
             int selected = -1;
-            for (int p = 0; p < rows.Length; p++)
+            string change = T(margins ? "marginChange" : "readingChange");
+            for (int p = 0; p < readings; p++)
             {
                 float y = height - 43 - 26 * p;
                 bool dashed = forecast || p > 0;
-                lines.Rule(14, y, 50, Paper.Ink, dashed ? 2.5f : 3, dashed);
-                lines.Point(new Vector2(32, y), Paper.Ink, dashed);
-                days[p] = Label(root, "", 59, y, dates - 66, TextAlignmentOptions.MidlineLeft, Paper.Ink);
-                if (!forecast)
+                if (p == 2)
+                {
+                    lines.Rule(2, y, Width - 2, new Color32(51, 100, 82, 28), 25);
+                    Label(root, change, 16, y, dates - 24, TextAlignmentOptions.MidlineLeft, Paper.Ink);
+                }
+                else
+                {
+                    lines.Rule(14, y, 50, Paper.Ink, dashed ? 2.5f : 3, dashed);
+                    lines.Point(new Vector2(32, y), Paper.Ink, dashed);
+                    days[p] = Label(root, "", 59, y, dates - 66, TextAlignmentOptions.MidlineLeft, Paper.Ink);
+                }
+                if (!forecast && p < rows.Length)
                 {
                     int row = p;
                     links[p] = Hit(root, 5, y - 13, dates - 8, 26, () => rows[row].Open[selected]?.Invoke())
@@ -255,7 +281,7 @@ namespace ProbablyAccountant
                 for (int s = 0; s < names.Length; s++)
                 {
                     var value = figures[p, s] = Label(root, "", dates + slot * s + 13, y, slot - 21,
-                        TextAlignmentOptions.MidlineLeft, Colors[s], true);
+                        TextAlignmentOptions.MidlineRight, Colors[s], true);
                     value.raycastTarget = true;
                     exact[p, s] = value.gameObject.AddComponent<CustomUITooltipTrigger>();
                 }
@@ -281,6 +307,16 @@ namespace ProbablyAccountant
                         exact[p, s].tooltipText = value.HasValue ? days[p].text + " · " + names[s] + "\n" +
                             value.Value.ToString("G29", CultureInfo.InvariantCulture) : "";
                     }
+                }
+                if (!pair) return;
+                for (int s = 0; s < names.Length; s++)
+                {
+                    var difference = ChartPage.Difference(rows[0].Values[s][i], rows[1].Values[s][i]);
+                    var cell = figures[2, s];
+                    cell.text = (difference > 0 ? "+" : "") + Number(difference);
+                    cell.color = difference < 0 ? Paper.Rust : difference > 0 ? Paper.Sea : Paper.Ink;
+                    exact[2, s].tooltipText = change + " · " + names[s] + "\n" +
+                        (difference?.ToString("G29", CultureInfo.InvariantCulture) ?? T("chartNoValue"));
                 }
             };
         }

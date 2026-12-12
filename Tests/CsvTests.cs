@@ -14,7 +14,7 @@ namespace ProbablyAccountant
         }
 
         // Parse logical records, including embedded delimiters, quotes and newlines.
-        static List<string[]> Read(byte[] bytes)
+        internal static List<string[]> Read(byte[] bytes)
         {
             Check(bytes.Take(3).SequenceEqual(new byte[] { 0xef, 0xbb, 0xbf }), "UTF-8 BOM");
             string text = new UTF8Encoding(false, true).GetString(bytes, 3, bytes.Length - 3);

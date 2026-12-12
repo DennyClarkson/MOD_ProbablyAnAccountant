@@ -71,9 +71,9 @@ namespace ProbablyAccountant
                     guide=test.Journal.Count;
                     test.Gift(test.Id("story.mentor.grant"),new Part("item/744/aug_id_guide","aug_id_guide"));
                     var found=new Part("pool/junk","junk");
-                    test.Gift(test.Id("scavenge"),found);
+                    for(int i=0;i<13;i++) test.Gift(test.Id("scavenge"),found);
                     left=test.Journal.Count;
-                    test.Use(test.Id("afterhours.abandon"),found,A.Loss);
+                    for(int i=0;i<11;i++) test.Use(test.Id("afterhours.abandon"),found,A.Loss);
                     missing=test.Journal.Count;
                     test.Issue(test.Id("power.unmatched"),"print/item/501/printer");
                     rental=test.Journal.Count;
@@ -177,6 +177,10 @@ namespace ProbablyAccountant
                 Add("tDaily",1,1);
                 Add("tDaily",58,58);
                 Add("journal",57,57,x=>x.CashFlow=Flow.None);
+                Add("journal",57,57,x=>x.Individual=true);
+                Add("journal",1,61,x=>x.Individual=true);
+                Add("memoGroup",57,57,x=>{x.Selected=left-13;x.Until=left;});
+                Add("memoGroup",57,57,x=>{x.Selected=left;x.Until=left+11;x.Offset=1;});
                 Add("journal",1,62,x=>{x.Filter="item/398/wine_bottle";x.Exact=true;});
                 Add("voucher",57,57,x=>x.Selected=sale-1);
                 for(int j=0;j<summaryKeys.Length;j+=Rows) Add("journal",1,56,x=>x.Selected=j);
@@ -196,6 +200,8 @@ namespace ProbablyAccountant
                     Render();
                 }
                 if(summaries!=2*summaryKeys.Length) Emit("summary coverage="+summaries+" expected="+2*summaryKeys.Length);
+                if(test.TraceCost(redeem,ProbablyAccountant.Book.CommissaryKey)!=17 ||
+                    test.TraceCost(purchase,ProbablyAccountant.Book.CommissaryKey)!=5.10m) Emit("commissary transfer cost");
                 Main.Warn("QA result pages="+count+" labels="+labels+" summaries="+summaries+" flags="+warnings+" synthetic="+
                     test.LastClose(56).Seal.Valuation+" sourceUnchanged="+ReferenceEquals(source,Main.Current));
             }
@@ -214,6 +220,13 @@ namespace ProbablyAccountant
                     Render();
                     var page=ui.Handle.ContentRoot;
                     var at=(Language=="English"?"en":"zh")+"/"+v.Page;
+                    if(v.Page=="memoGroup" || v.Page=="voucher" && (v.Selected==tap || v.Selected==pour))
+                    {
+                        var copy=page.GetComponentsInChildren<TextMeshProUGUI>(false).Select(label=>label.text).ToArray();
+                        bool grouped=v.Page=="memoGroup";
+                        if(!copy.Contains(T(grouped?"memoGroupHint":"memoHint")) ||
+                            copy.Contains(T(grouped?"memoHint":"memoGroupHint"))) Emit(at+" wrong memo explanation");
+                    }
                     if(v.Page=="journal" && v.Selected>=0)
                     {
                         // Exercise every localised summary in the real cell,

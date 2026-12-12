@@ -23,7 +23,6 @@ chartForecast,Projected FCFF
 chartWeekly,Weekly
 chartCompare,Compare prior period
 chartPrior,Prior · {0}
-chartPair,Days {0}–{1} · Prior days {2}–{3}
 chartNoPrior,No prior records in range
 chartDay,Day {0}
 chartSpan,Days {0}–{1}
@@ -55,7 +54,7 @@ chartProjection,Through day {0} · Projected weekly FCFF · Monthly rate {1}%
 chartDown,Conservative
 chartBase,Base
 chartUp,Optimistic
-chartHint,Hover for values and events. Select a date to inspect its close. Gaps mean missing or inapplicable data.
+chartHint,Hover to read and select a date for closing T-accounts. Dots mark estimates, flags mark events and crosses mark gaps in the books. Missing or inapplicable values break the line.
 chartForecastHint,Dashed lines show projections. Hover to preview and click a week to keep its estimates.
 aCash,Cash
 aRaw,Materials
@@ -397,6 +396,10 @@ txn44,Loan income
 txn45,Network cost
 txn46,Permit fee
 txn47,Repair supplies
+txnExtractorRepair,Extractor repair
+txnReactorRepair,Reactor repair
+txnRepairCheck,Check repair supplies
+repairReview,Check the item, its condition before and after repair, and the cost of materials used.
 txn48,Theft
 txn49,Discard
 txnFrontClear,Overnight front counter disposal
@@ -490,6 +493,9 @@ txnDividend,Goods dividend
 txnSupplier,Supplier sample
 txnStoryCheck,Check story event
 txnResumePrint,Resume print batch
+txnBottleStart,Bottle print started
+txnBottleDone,Empty bottle printed
+txnBottleCheck,Check bottle power cost
 txnPrint,Print inputs
 txnPrinted,Print complete
 txnPrintLoss,Print cancelled
@@ -595,6 +601,7 @@ memoCost,Cost transferred within account
 memoOnly,Memo only
 memoReceipt,From the original receipt
 memoHint,This shifts cost between lots in one account. It adds no debit, credit or cash movement.
+memoGroupHint,Only consecutive zero-cost records of one kind on one day are grouped. Select an ID to inspect it. Exports keep every entry.
 memoGross,Gross profit on goods sold
 memoEstGross,Estimated gross profit on goods sold
 priorEvidence,Earlier related vouchers  ·  Up to three
@@ -718,6 +725,14 @@ txnLiquidMove,Transfer liquid
 txnLiquidTap,Fill from tap
 txnLiquidDrain,Drain liquid
 txnLiquidCheck,Check liquid transfer
+txnWaterStart,Water processing
+txnWaterCollect,Water collected
+txnWaterPurify,Water purified
+txnWaterCheck,Check water processing
+lotWaterBatch,Water batch #{0}
+waterBasis,Estimates can come from the power source, a shared invoice or splitting the original container and liquid cost.
+waterNote,Only the power cost of this run is added to the liquid. Container cost and quantity stay unchanged.
+waterReview,Check the container, liquid change and power cost. Filters or additional products may affect the allocation.
 premises,Rent & property
 shopWeek,Open this week's rent
 rentStart,Opening due
@@ -777,3 +792,14 @@ lotRecent,Recent vouchers
 lotRecentHint,Each amount belongs to one step. Do not add the rows. A dash means unavailable or not applicable.
 lotPourOut,Liquid out
 lotPourIn,Liquid in
+txnWasteGeorgio,Waste returned by Georgio
+txnWasteCounter,Waste back on counter
+memoGroup,Zero-cost records
+memoCount,{0} entries · {1} rows
+memoFold,Group memos
+memoExpand,Show all
+memoSize,+ {0}
+legacyPower,Older recipe power costs may include charge left in batteries used as ingredients.
+marginChange,Change · percentage points
+readingChange,Current less prior
+chartPair,Current {0} · Prior {1}

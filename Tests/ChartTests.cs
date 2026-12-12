@@ -14,6 +14,17 @@ namespace ProbablyAccountant
         {
             Pages(false);
             Pages(true);
+            Check(ChartPage.Difference(15.45m, 30.08m) == -14.63m && ChartPage.Difference(-4, -9) == 5 &&
+                ChartPage.Difference(0, 0) == 0 && ChartPage.Difference(null, 0) == null &&
+                ChartPage.Difference(0, null) == null && ChartPage.Difference(decimal.MaxValue,-1) == null,
+                "pair readings retain signs and never turn a gap into zero");
+            foreach (var weekly in new[] { false, true })
+                for (int selected = 12; selected <= 484; selected++)
+                {
+                    var page = new ChartPage(12, 484, weekly, selected);
+                    var reading = page.Columns[page.Selected];
+                    Check(reading.From <= selected && selected <= reading.To, "return to selected pair");
+                }
             var monday = new ChartPage(29, 29, true, 0).Columns.Single();
             Check(monday.Earlier(28).To == 1 && monday.Earlier(7).To == 22, "Monday uses statement offset");
             var weeks = new ChartPage(31, 44, true, 0).Columns;

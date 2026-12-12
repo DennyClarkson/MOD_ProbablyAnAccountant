@@ -129,9 +129,52 @@ namespace ProbablyAccountant
                 var candidates=v.Exact?Book.MentionIndices(v.Filter,lo,hi):Enumerable.Range(lo,Math.Max(0,hi-lo));
                 matches=candidates.Where(i=>Match(Book.Journal[i],i)).ToList();
             }
-            int count=matches?.Count??Math.Max(0,hi-lo);
-            var display=PageIndices(count);
-            if(count==0) return;
+            var folded=new JournalRows(Book.Journal,lo,hi,matches,!v.Exact);
+            var rows=v.Individual?new JournalRows(Book.Journal,lo,hi,matches,false):folded;
+            JournalTable(rows,PageIndices(rows.Rows,memos:folded));
+            if(rows.Rows>0 && Sibling(-1)>0)
+                Button(T("compareItems"),()=>{Push();v.Matched=v.To-v.From+1;Browse(-1);},221);
+        }
+
+        static void MemoGroup()
+        {
+            // A bookmark remembers the original endpoints even if the
+            // player picks up more free items later on the same day.
+            int first=v.Selected, last=v.Until-1;
+            if(first<0 || last<first || last>=Book.Journal.Count) {Text(T("noEntry"));return;}
+            var head=Book.Journal[first];
+            Row(); Shade(true);
+            Compact(T("day",head.Day),131,true);
+            Compact(Summary(head),299,true);
+            Compact(VoucherId(first)+" – "+VoucherId(last),290);
+            Compact(T("freeShort"),136,true);
+            End();
+            Text(T("memoGroupHint"),890);
+            var rows=new JournalRows(Book.Journal,first,last+1,group:false);
+            JournalTable(rows,PageIndices(rows.Rows));
+        }
+
+        static void MemoRow(JournalRows.Range batch)
+        {
+            var head=Book.Journal[batch.First];
+            string label=Summary(head), ids=VoucherId(batch.First)+" – "+VoucherId(batch.Last);
+            string tip=label+"  ·  "+ids+"\n"+T("memoGroupHint");
+            void Open()=>Navigate("memoGroup",x=>{
+                x.From=x.To=head.Day;x.Span=1;x.Selected=batch.First;x.Until=batch.Last+1;
+            });
+            Row(); Shade(true);
+            Button(T("memoSize",batch.Count),Open,104,true); ui.WithTooltip(tip);
+            Compact(T("day",head.Day),77);
+            Link(label,Open,SummaryWidth); ui.WithTooltip(tip);
+            Link(ids,Open,DetailWidth); ui.WithTooltip(tip);
+            Figure("—",128);
+            Compact("  "+T("freeShort"),118);
+            End();
+        }
+
+        static void JournalTable(JournalRows rows,IEnumerable<int> display)
+        {
+            if(rows.Rows==0) return;
             int summary=v.Exact?175:SummaryWidth, detail=v.Exact?207:DetailWidth;
             int money=v.Exact?107:128, quality=v.Exact?89:118;
             if(v.Exact)
@@ -149,7 +192,9 @@ namespace ProbablyAccountant
             int stripe=0;
             foreach(int row in display)
             {
-                int i=matches==null?hi-1-row:matches[count-1-row];
+                var batch=rows.Newest(row);
+                if(batch.Count>1) {MemoRow(batch);stripe=0;continue;}
+                int i=batch.First;
                 var e=Book.Journal[i];
                 string id=VoucherId(i), label=v.Exact?LotStep(e,v.Filter):Summary(e);
                 string details=ItemNames.Details(e.Item,Book,i,v.Exact?v.Filter:null,out string units);
@@ -182,7 +227,6 @@ namespace ProbablyAccountant
                 Compact("  "+state,quality,e.Missing);
                 End();
             }
-            if(Sibling(-1)>0) Button(T("compareItems"),()=>{Push();v.Matched=v.To-v.From+1;Browse(-1);},221);
         }
 
         static void Lots()

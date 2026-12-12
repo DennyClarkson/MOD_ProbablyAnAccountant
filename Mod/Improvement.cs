@@ -12,6 +12,7 @@ namespace ProbablyAccountant
         readonly GameItem material, contact, target;
         readonly Part input, body;
         readonly GameInventory origin;
+        readonly Repair repair;
         readonly string counter;
         readonly int expected, output, materialId, increment;
         readonly decimal units, liquid;
@@ -24,11 +25,10 @@ namespace ProbablyAccountant
 
         // GetTagReadonly initializes missing tags. ReadTagInt observes an
         // absent first module/battery level as zero without creating a tag.
-        static string Counter(GameItem material, GameItem item, out int step, out int limit)
+        static string Counter(string source, GameItem material, GameItem item, out int step, out int limit)
         {
             step = 1;
             limit = int.MaxValue;
-            string source = Source(material);
             if ((source == "scrap_metal" || source == "metal_ingot")
                 && item.identifier == WaterTankHelper.IDENTIFIER && WaterTankHelper.IsTank(item)
                 && item.IsTag(WaterHelper.LIQUID_CONTAINER_TAG))
@@ -144,13 +144,16 @@ namespace ProbablyAccountant
         internal static Improvement Begin(GameItem item, GameItem other)
         {
             if (item?.parentInventory == null || other == null || other == item) return null;
-            string tag = Counter(item, other, out int step, out int limit);
-            if (tag == null || !Present(item)) return null;
-            return new Improvement(item, other, tag, step, limit);
+            string source = Source(item);
+            var repair = Repair.Begin(source, other);
+            string tag = Counter(source, item, other, out int step, out int limit);
+            if ((tag == null && repair == null) || !Present(item)) return null;
+            return new Improvement(item, other, tag, step, limit, repair);
         }
 
-        Improvement(GameItem item, GameItem other, string tag, int step, int limit)
+        Improvement(GameItem item, GameItem other, string tag, int step, int limit, Repair repair)
         {
+            this.repair = repair;
             material = item;
             materialId = item.uniqueId;
             increment = step;
@@ -162,7 +165,7 @@ namespace ProbablyAccountant
             body = Economy.Describe(target);
             packed = item.IsTag(MaterialCompactorHelper.COMPACTED_TAG);
             counter = tag;
-            int level = Level();
+            int level = repair == null ? Level() : 0;
             expected = (int)Math.Min(limit, (long)level + step);
             output = target.ReadTagInt(HypertechBatteryHelper.HYPERTECH_BATTERY_OUTPUT_INT);
             if (tag == WaterHelper.LIQUID_CONTAINER_CAPACITY)
@@ -171,10 +174,12 @@ namespace ProbablyAccountant
                 liquid = target.unitValue;
                 if (level < WaterTankHelper.START_ML * 1000 || level % 1000 != 0 || volume < 0 || volume > level) return;
             }
-            bool equipment = tag == MachineHelper.MODULE_UPGRADE_STAGE_INT || tag == MachineFridge.FRIDGE_STORAGE_UPGRADE_COUNT_TAG
+            bool equipment = repair?.Reactor == true || tag == MachineHelper.MODULE_UPGRADE_STAGE_INT
+                || tag == MachineFridge.FRIDGE_STORAGE_UPGRADE_COUNT_TAG
                 || tag == MachineFridge.FRIDGE_POWER_UPGRADE_COUNT_TAG || tag == MachineRAS.RAS_WIDTH_UPGRADE_COUNT_TAG
                 || tag == MachineRAS.RAS_POWER_UPGRADE_COUNT_TAG || tag == ReactorUpgradeGraph.POINTS_INT
                 || tag == VendingMachineHelper.VENDING_ATTRACTIVENESS;
+            if (repair != null && (!repair.Eligible || tag != null)) return;
             if (level < 0 || level >= limit || (tag == ToolboxHelper.TOOLBOX_UNLOCKED_SLOTS_INT
                 && level < ToolboxHelper.TOOLBOX_START_SLOTS) || item.unitCount != 1
                 || (tag == AnimalCage.CAGE_SIZE_TAG && level < AnimalCage.STARTING_HEIGHT)
@@ -215,11 +220,18 @@ namespace ProbablyAccountant
             return bodies == 1 && found == materialPresent ? count : -1;
         }
 
+        bool Confirmed() => repair != null ? repair.Confirm(Source(material), target) :
+            Counter(Source(material), material, contact, out int step, out _) == counter && step == increment
+            && Level() == expected && (!volume.HasValue || volume == WaterHelper.GetCurrentCapacityUL(target))
+            && (counter != HypertechBatteryHelper.HYPERTECH_BATTERY_UPGRADE_COUNT_INT ||
+                output > 0 && target.ReadTagInt(HypertechBatteryHelper.HYPERTECH_BATTERY_OUTPUT_INT)
+                    == (long)output + HypertechBatteryHelper.OUTPUT_UPGRADE_STEP);
+
         internal void End(GameItem item, GameItem other)
         {
             if (done) return;
             done = true;
-            Economy.Observe("upgrade.check", b =>
+            Economy.Observe(repair == null ? "upgrade.check" : "repair.check", b =>
             {
                 if (owner != b) return;
                 bool gone = material is GameItemElement e && e.IsDestroyed() && material.parentInventory == null
@@ -231,16 +243,12 @@ namespace ProbablyAccountant
                 bool matched = eligible && item == material && other == contact && b.Journal.Count == position
                     && same && left == input.Qty - 1 && (gone || packed && material.IsTag(MaterialCompactorHelper.COMPACTED_TAG)
                         && material.ReadTagInt(MaterialCompactorHelper.COMPACTED_COUNT_INT) == left)
-                    && SameBody()
-                    && Counter(material, contact, out int step, out _) == counter && step == increment
-                    && Level() == expected && (!volume.HasValue || volume == WaterHelper.GetCurrentCapacityUL(target))
-                    && (counter != HypertechBatteryHelper.HYPERTECH_BATTERY_UPGRADE_COUNT_INT ||
-                        output > 0 && target.ReadTagInt(HypertechBatteryHelper.HYPERTECH_BATTERY_OUTPUT_INT)
-                            == (long)output + HypertechBatteryHelper.OUTPUT_UPGRADE_STEP)
-                    && CountStock(!gone) == units - 1;
+                    && SameBody() && Confirmed() && CountStock(!gone) == units - 1;
                 input.Qty = 1;
-                if (!matched || !b.Improve(input, body, volume, liquid))
-                    b.Issue(b.Id("upgrade.unmatched"), input.Key + " → " + (body?.Key ?? Economy.Key(contact)));
+                bool posted = matched && (repair == null ? b.Improve(input, body, volume, liquid) : b.Repair(input, body));
+                if (!posted)
+                    b.Issue(b.Id(repair == null ? "upgrade.unmatched" : "repair.check"),
+                        input.Key + " → " + (body?.Key ?? Economy.Key(contact)));
             });
         }
     }

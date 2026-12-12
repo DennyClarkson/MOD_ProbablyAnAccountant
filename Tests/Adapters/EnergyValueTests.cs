@@ -16,8 +16,40 @@ namespace ProbablyAccountant
             return cell;
         }
 
+        static void StoredEnergyChart()
+        {
+            var run = new ManualRun(20);
+            var b = run.Book;
+            var battery = DisposableCell(4);
+            battery.MoveTo(run.Body.children);
+            b.Buy("cell", 8, Economy.Components(battery).ToArray());
+            Store.playerCash -= 8;
+            run.Consume(("wire", 1));
+            run.Unit("wire", 4);
+            run.End();
+            Economy.Audit(b);
+            b.Close(1, Store.playerCash);
+            var salvaged = new Report(Reload(b), 1, 1);
+
+            b = Start();
+            battery = DisposableCell(4);
+            b.Buy("cell", 8, Economy.Components(battery).ToArray());
+            Store.playerCash -= 8;
+            Call(typeof(Economy), "Sale", "Postfix", battery, 0,
+                new StoreClient { identifier = "businessPermitOfficial" });
+            battery.Destroy();
+            Economy.Audit(b);
+            b.Close(1, Store.playerCash);
+            var delivered = new Report(Reload(b), 1, 1);
+            Check(salvaged.Verified && salvaged.Production == 28 && salvaged.Inventory == 28 &&
+                delivered.Verified && delivered.Expenses == 8 && delivered.Inventory == 0 &&
+                salvaged.Power == 0 && delivered.Power == 0,
+                $"battery contents transferred without a draw, dismantled power {salvaged.Power}, permit power {delivered.Power}");
+        }
+
         static void EnergyValueReplay()
         {
+            StoredEnergyChart();
             for (int units = 1; units <= 4; units++)
             {
                 var b = Start();

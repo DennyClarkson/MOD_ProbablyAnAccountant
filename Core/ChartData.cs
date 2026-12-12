@@ -23,6 +23,16 @@ namespace ProbablyAccountant
         internal readonly int Number, Total;
         internal int First => Columns[0].From;
         internal int Last => Columns[Columns.Length - 1].To;
+        internal readonly int Selected;
+
+        // The change belongs to a pair of recorded readings. A gap on
+        // either side is not a zero, even when the other reading exists.
+        internal static decimal? Difference(decimal? current, decimal? prior)
+        {
+            if (!current.HasValue || !prior.HasValue) return null;
+            try { return current.Value - prior.Value; }
+            catch (OverflowException) { return null; }
+        }
 
         internal ChartPage(int from, int to, bool weekly, int focus)
         {
@@ -34,6 +44,7 @@ namespace ProbablyAccountant
             Total = (count - 1) / Capacity + 1;
             Number = Total - back;
             int stop = count - back * Capacity, start = Math.Max(0, stop - Capacity);
+            Selected = Period.Number(focus, length) - Period.Number(from, length) - start;
             Columns = new ChartPeriod[stop - start];
             int origin = Period.Start(from, length);
             for (int i = start; i < stop; i++)

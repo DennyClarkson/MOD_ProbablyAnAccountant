@@ -28,6 +28,14 @@ namespace ProbablyAccountant
             internal bool Settled;
             internal Dictionary<string, Part> Items;
             internal Transfer Transfer;
+            internal WasteReturn Waste;
+        }
+
+        sealed class WasteReturn
+        {
+            internal string Source;
+            internal int Expected, Day;
+            internal Dictionary<GameItem, Part> Before;
         }
 
         // A customer can return our other goods from the same box. Freeze the
@@ -70,6 +78,7 @@ namespace ProbablyAccountant
             Add("SerpicoStoryline", "PayGeorgioForFood", "serpico.aid", A.Draw, new[] { typeof(int) });
             Add("StoreClientListMinor", "TakeNuclearWaste", "disposal.service", A.Sales, new[] { typeof(int) },
                 "nuclear_waste");
+            Add("StoreClientUniqueList+<>c", "<CreateGeorgioNuclearWaste>b__9_0", "waste.georgio", A.Other);
             Add("GunOrderData", "OnOrderAccepted", "order.fee", A.Sales);
             Add("StartingPerkContent", "ForceBuyGamblingItem", "forced.purchase", A.Goods,
                 new[] { typeof(GameItem), typeof(int) }, "lottery_ticket", "scratcher", "scratcher_stack");
@@ -339,6 +348,58 @@ namespace ProbablyAccountant
                 (data.louTrapDay >= 0 || data.louLockerPaidDay >= 0 || data.louDemandDay >= 0);
         }
 
+        // The original leaves inventory. Both pending counts reset even if
+        // the replacement does not fit. Neither return pays a second fee.
+        static WasteReturn BeforeWaste(string source)
+        {
+            var data = PlayerStore.Instance.storeClientData;
+            if (data == null) return null;
+            int expected = source == "story.tutorial" ? data.nuclearWasteLeftOnCounter : data.nuclearWasteDumped;
+            if (expected <= 0) return null;
+            return new WasteReturn {
+                Source = source == "story.tutorial" ? "story.waste.counter" : source,
+                Expected = expected, Day = Main.Current.Day,
+                Before = Economy.Stock().Where(i => i.identifier == "nuclear_waste").ToDictionary(i => i, Economy.Describe)
+            };
+        }
+
+        static void AfterWaste(Snapshot state, Book b)
+        {
+            var waste = state.Waste;
+            if (waste.Day != b.Day) return;
+            var data = PlayerStore.Instance.storeClientData;
+            var after = Economy.Stock().Where(i => i.identifier == "nuclear_waste").ToArray();
+            var added = after.Where(i => !waste.Before.ContainsKey(i)).ToArray();
+            if (added.Length == 0) return;
+            bool cleared = data != null &&
+                (waste.Source == "story.waste.counter" ? data.nuclearWasteLeftOnCounter : data.nuclearWasteDumped) == 0;
+            if (!cleared
+                || state.Cash != Economy.Cash || state.Posted != b.Cash || added.Length > waste.Expected
+                || after.Length != waste.Before.Count + added.Length
+                || after.Any(i => waste.Before.TryGetValue(i, out var p) &&
+                    (Economy.Key(i) != p.Key || Economy.Quantity(i) != p.Qty))
+                || after.Where(i => i.uniqueId > 0).GroupBy(i => i.uniqueId).Any(g => g.Count() > 1)
+                || added.Any(i => i.parentInventory != EmporiumEntry.Instance.frontInvinvElement ||
+                    !i.IsTag("HAZARDOUS_WASTE_TAG") || i.IsTag("BOUGHT_PRICE_TAG") || i.unitValue != 0 ||
+                    Economy.Quantity(i) != 1))
+            {
+                b.Issue(b.Id(waste.Source + ".mismatch"));
+                return;
+            }
+            var prior = Group(waste.Before.Values);
+            foreach (var item in Group(added.Select(Economy.Describe)).Values)
+            {
+                decimal before = prior.TryGetValue(item.Key, out var old) ? old.Qty : 0;
+                decimal booked = b.Lots.TryGetValue(item.Key, out var lot) ? lot.Qty : 0;
+                if (b.Journal.FindIndex(state.Position, e => Book.Mentions(e, item.Key)) >= 0)
+                {
+                    if (booked != before + item.Qty) b.Issue(b.Id(waste.Source + ".mismatch"), item.Key);
+                }
+                else if (booked != before) b.Issue(b.Id(waste.Source + ".mismatch"), item.Key);
+                else b.Gift(b.Id(waste.Source + ".grant"), item);
+            }
+        }
+
         static bool NestedGrant(Snapshot state, Book b, Part item)
         {
             for (int i = state.Position; i < b.Journal.Count; i++)
@@ -390,13 +451,17 @@ namespace ProbablyAccountant
             __state = Economy.Capture(registered.Source, () =>
             {
                 var rule = DeliveryRule(registered);
-                if (rule == null) return null;
+                bool georgio = registered.Source == "story.waste.georgio";
+                var waste = georgio || registered.Source == "story.tutorial" ? BeforeWaste(registered.Source) : null;
+                if ((rule == null || georgio) && waste == null) return null;
+                // A counter return is independent of tutorial day and skipIntro.
+                rule = rule ?? registered;
                 if (rule.Source == "story.lou.thanks" && !WaitingForThanks()) return null;
                 var b = Main.Current;
                 return new Snapshot {
                     Rule = rule, Owner = b, Cash = Economy.Cash, Posted = b.Cash, Position = b.Journal.Count,
                     Receivable = rule.Account == A.Receivable ? b.Balance(A.Receivable) : 0,
-                    Transfer = BeforeTransfer(rule, b),
+                    Transfer = BeforeTransfer(rule, b), Waste = waste,
                     Items = rule.Items.Length == 0 ? null : Economy.Capture(rule.Source + ".items", () => Items(rule))
                 };
             });
@@ -410,6 +475,11 @@ namespace ProbablyAccountant
             Economy.Observe(rule.Source, b =>
             {
                 if (!ReferenceEquals(b, __state.Owner)) return;
+                if (__state.Waste != null)
+                {
+                    AfterWaste(__state, b);
+                    if (rule.Items.Length == 0) return;
+                }
                 if (rule.Source == "story.lou.thanks" && !PlayerStore.Instance.storeClientData.isLouThankYouGiven) return;
                 if (rule.Source == "story.lottery" && !PlayerStore.Instance.isGamblersCoinRewardGiven) return;
                 if (__state.Transfer != null) { AfterTransfer(__state, b); return; }

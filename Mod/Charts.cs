@@ -77,7 +77,7 @@ namespace ProbablyAccountant
                 weeklyButton.SetBool(forecast || weekly, false).SetInteractable(!forecast);
                 compareButton.SetBool(!forecast && compare, false).SetInteractable(!forecast);
                 if (forecast) Projection(content, book, cutoff);
-                else History(content, book, new ChartPage(from, cutoff, weekly, focus), shift, view, compare, Focus, openDay);
+                else History(content, book, new ChartPage(from, cutoff, weekly, focus), shift, view, compare, Focus, openDay, remember);
                 Paper.Letter(host, false);
                 CustomUIBuilder.RebuildLayout(host);
             };
@@ -95,13 +95,13 @@ namespace ProbablyAccountant
         }
 
         private static void History(CustomUIBuilder b, Book book, ChartPage page, int shift, int view,
-            bool compare, Action<int> focus, Action<int> openDay)
+            bool compare, Action<int> focus, Action<int> openDay, Action<int> remember)
         {
             // The offset belongs to the whole statement, even on a short page or a single Monday.
             var metrics = Views[view].Items;
             var names = metrics.Select(m => T(m.Key)).ToArray();
             bool previous = compare && book.LastClose(page.Last - shift)?.Seal.Day >= page.First - shift;
-            string range = previous ? T("chartPair", page.First, page.Last, Math.Max(1, page.First - shift), page.Last - shift)
+            string range = previous ? T("chartPair", Span(page.First,page.Last), Span(Math.Max(1,page.First-shift),page.Last-shift))
                 : Span(page.First, page.Last) + (compare ? "   ·   " + T("chartNoPrior") : "");
             if (page.Total > 1)
             {
@@ -119,6 +119,7 @@ namespace ProbablyAccountant
             else if (compare) Caption(b, range);
 
             var rows = new PlotRow[previous ? 2 : 1];
+            bool legacyPower = false;
             for (int p = 0; p < rows.Length; p++)
             {
                 var row = rows[p] = new PlotRow(metrics.Length, page.Columns.Length);
@@ -126,23 +127,32 @@ namespace ProbablyAccountant
                 {
                     var period = page.Columns[i].Earlier(p * shift);
                     row.Dates[i] = period.To < 1 ? "—" : Span(Math.Max(1, period.From), period.To);
-                    if (period.CanOpen(book)) row.Open[i] = () => openDay(period.To);
+                    if (period.CanOpen(book))
+                    {
+                        // Returning from either date link should show the same
+                        // pair of readings, even if the prior date is off-page.
+                        int selected = page.Columns[i].To;
+                        row.Open[i] = () => { remember(selected); openDay(period.To); };
+                    }
                     var report = period.Read(book);
-                    if (report == null) { row.Notes[i] = T("chartMissing"); continue; }
+                    if (report == null) { row.Notes[i] = T("chartMissing"); row.Marks[i] = PlotMark.Gap; continue; }
+                    legacyPower |= Views[view].Key == "chartInputs" && report.LegacyRecipePower;
                     var seal = report.Complete ? book.LastClose(period.To)?.Seal : null;
                     if (seal != null)
                         for (int s = 0; s < metrics.Length; s++)
                             row.Values[s][i] = metrics[s].Value(report, seal);
-                    row.Notes[i] = Events(book, report, seal, Views[view].Key, i == 0);
+                    row.Notes[i] = Events(book, report, seal, Views[view].Key, i == 0, out row.Marks[i]);
                 }
             }
-            Plot.Draw(b, names, rows, false);
+            if (legacyPower) Caption(b, T("legacyPower"));
+            Plot.Draw(b, names, rows, false, Views[view].Key == "chartMargins", page.Selected);
             Caption(b, T("chartHint"));
         }
 
-        private static string Events(Book book, Report report, Entry seal, string view, bool first)
+        private static string Events(Book book, Report report, Entry seal, string view, bool first, out PlotMark mark)
         {
             var events = new List<string>();
+            if (view == "chartInputs" && report.LegacyRecipePower) events.Add(T("legacyPower"));
             if (seal == null) events.Add(T("chartMissing"));
             else if (!report.Verified) events.Add(T("chartCheck"));
             else if (view == "chartMargins" && report.Revenue <= 0) events.Add(T("apWhynoRevenue"));
@@ -168,12 +178,14 @@ namespace ProbablyAccountant
             if (policy) events.Add(T("chartPolicy"));
             if (rent) events.Add(T("kRentPayment"));
             if (grace) events.Add(T("kGrace"));
-            if (report.Estimated) events.Add(T("chartEstimate"));
             if (loss) events.Add(T("chartLoss"));
             if (equipment) events.Add(T("chartEquipment"));
             if (changed) events.Add(T("chartRate"));
             if (seal != null && view == "chartHistory" && (changed || first))
                 events.Add(T("chartModel", seal.Model, Percent(seal.Rate)));
+            mark = seal == null ? PlotMark.Gap : events.Count > 0 ? PlotMark.Event :
+                report.Estimated ? PlotMark.Estimate : PlotMark.None;
+            if (report.Estimated) events.Add(T("chartEstimate"));
             return string.Join(" · ", events);
         }
 
@@ -196,6 +208,7 @@ namespace ProbablyAccountant
                 for (int s = 0; s < names.Length; s++) row.Values[s][i] = model.Cases[s].Forecast[i];
             }
             row.Notes[0] = T("chartStart");
+            row.Marks[0] = PlotMark.Event;
             Caption(b, T("chartProjection", cutoff, Percent(seal.Rate)));
             Plot.Draw(b, names, new[] { row }, true);
             Caption(b, T("chartForecastHint"));

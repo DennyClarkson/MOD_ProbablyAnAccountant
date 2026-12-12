@@ -267,7 +267,8 @@ namespace ProbablyAccountant
             battery = Stock.Add("battery", uniqueId: 72);
             battery.charge = 4;
             Buy(battery, 7);
-            b.Import(Economy.Components(battery).Last(), 12, false);
+            b.Buy("charge", 12, Economy.Components(battery).Last());
+            Store.playerCash -= 12;
             craft = new object[] { new List<GameItem> { battery }, null };
             CraftHook("Recipe", "Prefix", craft);
             Draw();
@@ -277,6 +278,13 @@ namespace ProbablyAccountant
             Check(b.Lots["pool/assembly"].Net == 19 && !b.Lots["pool/assembly"].Missing
                 && b.Balance(A.Energy) == 0 && b.Balance(A.Expense) == 0 && b.Balance(A.Suspense) == 0,
                 "recipe consumes battery body, measured draw and remaining charge exactly once");
+            b.Close(1, Store.playerCash);
+            b = Reload(b);
+            var mixed = new Report(b, 1, 1);
+            Check(mixed.Verified && mixed.BridgeCheck == 0 && mixed.Cash == 81 && mixed.Operating == -19 &&
+                mixed.Inventory == 19 && mixed.Assets == 100 && mixed.Production == 19 && mixed.Power == 3 &&
+                !mixed.LegacyRecipePower,
+                $"recipe meters one unit at 3, keeps remaining charge in materials, reported power {mixed.Power}");
 
             b = Start();
             var raw = Stock.Add("ink");
@@ -308,12 +316,93 @@ namespace ProbablyAccountant
             Check(!b.Lots.ContainsKey("pool/preview"), "direct preview with no consumption skipped");
         }
 
+        static void RecipeDraws()
+        {
+            foreach (int count in new[] { 0, 1, 2, 4 })
+            {
+                var b = Start();
+                var cell = Stock.Add("battery", uniqueId: 73);
+                cell.charge = 4;
+                b.Import(Economy.Components(cell).Last(), 12, false);
+                b.Gift("body", Economy.Describe(cell));
+                object[] order = { null };
+                object[] craft = { new List<GameItem> { cell }, null };
+                CraftHook("RecipeDelivery", "Prefix", order);
+                CraftHook("Recipe", "Prefix", craft);
+                for (int i = 0; i < count; i++)
+                {
+                    object[] meter = { cell, null };
+                    CraftHook("GridDraw", "Prefix", meter);
+                    cell.charge--;
+                    CraftHook("GridDraw", "Postfix", meter);
+                }
+                cell.Destroy();
+                var products = new List<GameItem> { Stock.Add("assembly") };
+                CraftHook("Recipe", "Postfix", craft[1], products);
+                CraftHook("Recipe", "Postfix", craft[1], new List<GameItem>());
+                CraftHook("Recipe", "Finalizer", craft[1]);
+                CraftHook("RecipeDelivery", "Postfix", order[0], new List<GameItem>());
+                CraftHook("RecipeDelivery", "Postfix", order[0], new List<GameItem>());
+                CraftHook("RecipeDelivery", "Finalizer", order[0]);
+                Economy.Audit(b);
+                b.Close(1, Store.playerCash);
+                b = Reload(b);
+                var r = new Report(b, 1, 1);
+                Check(r.Verified && !r.LegacyRecipePower && r.Operating == 0 && r.BridgeCheck == 0 &&
+                    r.Inventory == 12 && r.Production == 12 && r.Power == count * 3 &&
+                    b.Journal.Count(e => e.Kind == Kind.Finish) == 1 && b.Lots.Count == 1 &&
+                    b.Lots["pool/assembly"].Net == 12, "one recipe delivery with repeated callbacks, draws " + count);
+            }
+
+            var book = Start();
+            var battery = Stock.Add("battery", uniqueId: 74);
+            battery.charge = 4;
+            book.Import(Economy.Components(battery).Last(), 12, false);
+            book.Gift("body", Economy.Describe(battery));
+            object[] outer = { new List<GameItem> { battery }, null };
+            object[] inner = { new List<GameItem> { battery }, null };
+            CraftHook("Recipe", "Prefix", outer);
+            CraftHook("Recipe", "Prefix", inner);
+            object[] draw = { battery, null };
+            CraftHook("GridDraw", "Prefix", draw);
+            battery.charge--;
+            CraftHook("GridDraw", "Postfix", draw);
+            battery.Destroy();
+            var items = new List<GameItem> { Stock.Add("product") };
+            foreach (var call in new[] { inner, outer })
+            {
+                CraftHook("Recipe", "Postfix", call[1], items);
+                CraftHook("Recipe", "Finalizer", call[1]);
+            }
+            Check(book.Lots.Count == 1 && book.Lots["pool/product"].Net == 12 &&
+                book.Balance(A.Wip) == 0 && book.Balance(A.Expense) == 0 &&
+                book.Journal.Count(e => e.Kind == Kind.Finish) == 1 && book.Journal.Last().Kind == Kind.Issue,
+                "nested recipe owns its draw and materials once, outer overlap flagged");
+            var spare = Stock.Add("battery", uniqueId: 75);
+            spare.charge = 2;
+            book.Import(Economy.Components(spare).Last(), 6, false);
+            book.Gift("spare", Economy.Describe(spare));
+            object[] late = { new List<GameItem> { spare }, null };
+            CraftHook("Recipe", "Prefix", late);
+            draw = new object[] { spare, null };
+            CraftHook("GridDraw", "Prefix", draw);
+            spare.charge--;
+            CraftHook("GridDraw", "Postfix", draw);
+            book.Close(1, 100);
+            int countBefore = book.Journal.Count;
+            CraftHook("Recipe", "Postfix", late[1], items);
+            CraftHook("Recipe", "Finalizer", late[1]);
+            Check(book.Journal.Count == countBefore && book.Balance(A.Energy) == 6,
+                "late recipe callback cannot spend yesterday's draw on a new day");
+        }
+
         static void CraftingReplay()
         {
             EnergyValueReplay();
             PrinterCosts();
             PrintInterruptions();
             RecipeCosts();
+            RecipeDraws();
             PowerReplay();
         }
     }

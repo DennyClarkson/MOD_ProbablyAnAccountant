@@ -23,7 +23,6 @@ chartForecast,未来自由现金流
 chartWeekly,按周汇总
 chartCompare,对比等长前期
 chartPrior,上期 · {0}
-chartPair,本期第 {0}–{1} 天 · 上期第 {2}–{3} 天
 chartNoPrior,上期无可用记录
 chartDay,第 {0} 天
 chartSpan,第 {0}–{1} 天
@@ -55,7 +54,7 @@ chartProjection,截至第 {0} 天 · 未来每周 FCFF · 月折现率 {1}%
 chartDown,保守
 chartBase,基准
 chartUp,乐观
-chartHint,悬停看读数和事件。点日期查该期末日，断线表示缺数或不适用。
+chartHint,悬停看读数，点日期查期末 T 账。小点表示含估计，旗标提示事件，叉号表示缺档。缺数或不适用时断线。
 chartForecastHint,虚线为预测。悬停可预览，点击可固定该周的情景估计值。
 aCash,现金
 aRaw,原材料
@@ -397,6 +396,10 @@ txn44,借款收益
 txn45,人脉支出
 txn46,许可费
 txn47,维修耗用
+txnExtractorRepair,模组提取器翻修
+txnReactorRepair,反应堆维修
+txnRepairCheck,维修耗材待核
+repairReview,请核对维修对象、维修前后的状态和实际耗材成本。
 txn48,失窃
 txn49,报废
 txnFrontClear,夜间清理前柜台
@@ -490,6 +493,9 @@ txnDividend,实物分红
 txnSupplier,供应商初次赠品
 txnStoryCheck,核对剧情收付
 txnResumePrint,续记打印用电
+txnBottleStart,开始制瓶
+txnBottleDone,空瓶入库
+txnBottleCheck,核对制瓶用电
 txnPrint,打印投料
 txnPrinted,打印交付
 txnPrintLoss,取消打印损失
@@ -595,6 +601,7 @@ memoCost,科目内转移成本
 memoOnly,仅作备查
 memoReceipt,据原始入库凭证核实
 memoHint,同一科目内调拨只改变各批成本，不增加借贷发生额，也不影响现金。
+memoGroupHint,只合并显示同日连续的零成本备查。点凭证号看原单，导出仍保留每一笔。
 memoGross,本单商品毛利
 memoEstGross,本单商品毛利（估计）
 priorEvidence,相关早期凭证  ·  最近三张
@@ -718,6 +725,14 @@ txnLiquidMove,容器间转液
 txnLiquidTap,龙头接水
 txnLiquidDrain,排空液体
 txnLiquidCheck,转液待核
+txnWaterStart,水处理用电归集
+txnWaterCollect,夜间集水
+txnWaterPurify,夜间净水
+txnWaterCheck,水处理待核
+lotWaterBatch,水处理批次 #{0}
+waterBasis,估算可能来自储能成本、共享电费分摊，或加工前容器与液体的成本拆分。
+waterNote,只把本次用电成本计入瓶内液体。容器成本和件数不变。
+waterReview,请核对容器、液体变化和用电成本。滤芯或副产品可能影响成本分摊。
 premises,房租与产权
 shopWeek,查看该周租金明细
 rentStart,期初应付
@@ -777,3 +792,14 @@ lotRecent,最近相关凭证
 lotRecentHint,本笔成本仅说明此步涉及的金额，不能逐行加总。横线表示不适用或缺少依据。
 lotPourOut,转出液体
 lotPourIn,转入液体
+txnWasteGeorgio,乔治奥送回废物
+txnWasteCounter,废物重回前柜
+memoGroup,零成本备查
+memoCount,{0} 笔 · {1} 行
+memoFold,折叠备查
+memoExpand,逐笔展开
+memoSize,+ {0} 笔
+legacyPower,旧配方的耗电成本可能包含整块入料电池的余电。
+marginChange,差额 · 百分点
+readingChange,差额 · 本期减上期
+chartPair,本期 {0}　·　上期 {1}

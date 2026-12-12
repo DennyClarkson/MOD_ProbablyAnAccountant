@@ -151,12 +151,62 @@ namespace ProbablyAccountant
             Reject(() => Storage.Decode(large.Substring(0, 5) + "../" + new string('0', 61), run,
                 _ => throw new Exception("untrusted path reached read")), "invalid address");
             Rollback(large, run, Read);
+            SealedChunks();
             Console.WriteLine($"Storage: inline {small.Length}, chunked {old.Length}, external {large.Length} chars");
             if (Environment.GetEnvironmentVariable("PA_STORAGE_BENCHMARK") == "1")
             {
+                OversizeProbe();
                 Measure(7);
                 Measure(1000);
             }
+        }
+
+        static void OversizeProbe()
+        {
+            var files = new Dictionary<string, byte[]>();
+            byte[] Read(string key) => files.TryGetValue(key, out var data) ? data : null;
+            var b = new Book("large-vouchers", 1);
+            string detail = new string('货', 10923);
+            for (int i = 0; i < 1025; i++)
+            {
+                b.Issue(b.Id("wide"), detail);
+                if (i < 1023) continue;
+                string token = Storage.Encode(b, (path, data) => files[path] = data, Read);
+                var copy = Storage.Decode(token, b.Run, Read);
+                Check(copy.Journal.Count == i + 1 && copy.Journal.All(e => e.Item == detail),
+                    "whole book exceeds 32 MiB but its individual blocks fit");
+            }
+            Console.WriteLine("Storage: the 1024/1025 journal split boundary passed");
+        }
+
+        static void SealedChunks()
+        {
+            var files = new Dictionary<string,byte[]>();
+            byte[] Read(string key) => files.TryGetValue(key, out var bytes) ? bytes : null;
+            void Write(string key, byte[] bytes) => files[key] = bytes;
+            var b = new Book("sealed-cache", 1);
+            string Save() => Storage.Encode(b, Write, Read);
+            Book Load(string token) => Storage.Decode(token, b.Run, Read);
+            for (int i = 0; i < 1279; i++) b.Post(b.Id("loan"), A.Cash, A.Debt, 1, Flow.Financing);
+            b.Close(1, b.Cash); // five complete chunks
+            string original = Save();
+            Check(Save() == original && Load(original).Cash == 1279, "repeat sealed chunks");
+            var first = files.First();
+            files[first.Key] = new byte[] { 1 };
+            Reject(() => Storage.Encode(b, (_, __) => { }, Read), "cached corrupt chunk");
+            Check(Save() == original && files[first.Key].SequenceEqual(first.Value), "repair cached chunk");
+            files.Remove(first.Key);
+            Check(Save() == original && files[first.Key].SequenceEqual(first.Value), "replace missing cached chunk");
+            for (int i = 0; i < 256; i++) b.Post(b.Id("new"), A.Cash, A.Debt, 2, Flow.Financing);
+            string tail = Save();
+            b.Journal.Last().Item = "open change";
+            Check(tail != Save() && Load(tail).Cash == 1791, "never cache open vouchers");
+            b.Journal[0].Lines[0].Amount += 9;
+            b.RestoreIndex();
+            string branch = Save();
+            Check(Load(branch).Cash == 1800 && Load(original).Cash == 1279, "same-length rebuild");
+            b.Run = "another-run";
+            Check(Load(Save()).Cash == 1800, "different run reused journal chunks");
         }
 
         static void Rollback(string future, string run, Func<string,byte[]> read)

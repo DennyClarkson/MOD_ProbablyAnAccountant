@@ -99,6 +99,10 @@ namespace ProbablyAccountant
         public int First, Day;
         public Dictionary<string,Lot> Lots=new Dictionary<string,Lot>();
         public List<Entry> Journal=new List<Entry>();
+        // In the live ledger sealed entries are immutable. Any in-place
+        // history replacement must rebuild the indexes, including this one.
+        internal List<string> SavedChunks;
+        internal string SavedRun;
         public bool Impairment;
         public int AssetLife; // v1 file compatibility only. No depreciation schedule.
         public decimal Rate=0.12m;
@@ -184,6 +188,7 @@ namespace ProbablyAccountant
         }
         public void RestoreIndex()
         {
+            SavedChunks=null;
             voucherLookup=null;
             ids.Clear();
             closes.Clear();

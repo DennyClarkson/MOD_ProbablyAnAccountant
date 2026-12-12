@@ -25,12 +25,26 @@ namespace ProbablyAccountant
             if (book.Journal.Count <= 4 * ChunkSize)
             {
                 var whole = Root(book, null);
-                if (whole.Length <= InlineBytes) return Token(whole);
+                if (whole != null && whole.Length <= InlineBytes) return Token(whole);
             }
 
+            // Reuse hashes only for complete, closed chunks of this book.
+            // Missing or damaged files must still be regenerated and verified.
+            int frozen = book.LastClose(book.Day - 1)?.Next ?? 0;
+            var prior = book.SavedRun == book.Run ? book.SavedChunks : null;
             var chunks = new List<string>();
             for (int start = 0; start < book.Journal.Count; start += ChunkSize)
             {
+                if (prior != null && chunks.Count < prior.Count && frozen - start >= ChunkSize)
+                {
+                    string hash = prior[chunks.Count];
+                    var bytes = read(PathFor(hash));
+                    if (bytes != null && Hash(bytes) == hash)
+                    {
+                        chunks.Add(hash);
+                        continue;
+                    }
+                }
                 var block = Pack(w =>
                 {
                     w.Write(book.Run);
@@ -40,7 +54,10 @@ namespace ProbablyAccountant
                 chunks.Add(Store(block, write, read));
             }
             var root = Root(book, chunks);
-            return root.Length <= InlineBytes ? Token(root) : External + Store(root, write, read);
+            string token = root.Length <= InlineBytes ? Token(root) : External + Store(root, write, read);
+            book.SavedChunks = chunks.GetRange(0, frozen / ChunkSize);
+            book.SavedRun = book.Run;
+            return token;
         }
 
         // A missing external block may be restored only after the game has
@@ -199,7 +216,7 @@ namespace ProbablyAccountant
                 w.Write(pair.Shell.Cost);
                 w.Write(pair.Shell.Reserve);
             }
-        });
+        }, probingWhole: chunks == null);
 
         static void WriteEntries(BinaryWriter w, List<Entry> entries, int start, int count)
         {
@@ -261,11 +278,14 @@ namespace ProbablyAccountant
         }
         static string Text(BinaryReader r) => r.ReadBoolean() ? r.ReadString() : null;
 
-        static byte[] Pack(Action<BinaryWriter> encode)
+        static byte[] Pack(Action<BinaryWriter> encode, bool probingWhole = false)
         {
             using var plain = new MemoryStream();
             using (var writer = new BinaryWriter(plain, Utf8, true))
                 encode(writer);
+            // A small journal with unusually long descriptions may exceed the
+            // maximum as a single object, but still fit in separate chunks.
+            if (probingWhole && plain.Length > MaxBlock) return null;
             Require(plain.Length <= MaxBlock);
             using var output = new MemoryStream();
             using (var gzip = new GZipStream(output, CompressionMode.Compress, true))

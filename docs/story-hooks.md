@@ -6,7 +6,7 @@
 
 ## 结算观察点
 
-[Story.cs](../Mod/Story.cs) 仅在 `ModHelper.GetGameVersion()` 返回 `1.0.1.5` 时启用。通过 [ModReflect](https://github.com/dragonpan2/probably-stolen-modding/blob/main/ModdingGuide.zh-CN.md#反射) 按类型、方法、参数表查找 56 个目标。找不到的目标记录 `CSA skipped` 后跳过。适配器只观察具体结算回调，没有全局拦截 `ModCash`、`PayMoney` 或直接写入 `playerCash` 的操作。部分对话回调名由编译器生成，换版后需重新核对。柜台和易物界面的补丁另在 [Economy.cs](../Mod/Economy.cs)，不计入上述目标数。
+[Story.cs](../Mod/Story.cs) 仅在 `ModHelper.GetGameVersion()` 返回 `1.0.1.5` 时启用。通过 [ModReflect](https://github.com/dragonpan2/probably-stolen-modding/blob/main/ModdingGuide.zh-CN.md#反射) 按类型、方法、参数表查找 57 个目标。找不到的目标记录 `CSA skipped` 后跳过。适配器只观察具体结算回调，没有全局拦截 `ModCash`、`PayMoney` 或直接写入 `playerCash` 的操作。部分对话回调名由编译器生成，换版后需重新核对。柜台和易物界面的补丁另在 [Economy.cs](../Mod/Economy.cs)，不计入上述目标数。
 
 | 路线 | 结算方法或对话回调所属函数 | 会计处理 |
 | --- | --- | --- |
@@ -23,6 +23,7 @@
 | Lou 托管箱、抵偿与答谢 | `LouToyBoxHelper.GiveToyBox`、`CollectBox`、`RunStats.OnItemSold`、`LouOperativeHelper.OnMorning` | 托管箱及原附物以零成本登记。收回托管箱、零价交付抵偿品时按实际交出部分结转损失。后续现金补付和[清晨答谢](story.md#lou-的清晨答谢)独立核对。 |
 | Li Bei Wen | `CreateWanted6Finale` 交付对话的开始动作 | [最终回访的手写配方与样品](story.md#li-bei-wen-的最终回访)按实收登记零成本。首访的同类商品仍按普通采购处理。 |
 | 周期性委托 | `CreateCartelHandlerWeekly` 的交货回调、`BuildNextWeekChain` 的付款回调 | 交货时按自有货物减量结转成本，后续销毁不重复出库。实际周津贴计其他损益，随附材料和模块仅按自有增量入账。未完成任务不会预先确认下一周收入。 |
+| 受托废物返还 | 次晨开门、`CreateGeorgioNuclearWaste` 的送还动作 | 托管收入只在最初收款时登记。前柜清台或外出放弃时移除实物，再次出现时须核对前柜、待还数量清零、实际新增物和资金不变。只按成功放下的数量登记零成本，不重计收入或损失。教学奖励与送还可以在同一次开门发生，逐类核对。见[返还回放](../Tests/Adapters/ReturnedWaste.cs)。 |
 | 特殊客户与事件 | `CreateBlackmailer`、`TakeNuclearWaste`、`AugHelper.OnGoodKill`、`GunOrderData.OnOrderAccepted` | 勒索实付列损失。受托收取废物和现金订单的实收列营业收入，领取物件以实际接收为准。事件奖金列其他损益。实物订单奖励及对应交付成本仍需单独追踪。 |
 | 强制购买 | `StartingPerkContent.ForceBuyGamblingItem` | 内层未记现金且 `lottery_ticket`、`scratcher` 或 `scratcher_stack` 实增时，按现金实减确认采购，允许零价。普通柜台购票与后续兑奖另走专用入口。 |
 

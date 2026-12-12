@@ -15,7 +15,7 @@ namespace ProbablyAccountant
     {
         static readonly Dictionary<string,string> Labels=new Dictionary<string,string>(StringComparer.Ordinal);
         static readonly Dictionary<string,string> Sold=new Dictionary<string,string>(StringComparer.Ordinal);
-        static StringTable table, uiNames;
+        static StringTable table, uiNames, mechanicNames;
         static Locale locale;
         static string code;
         static bool readSales, warned;
@@ -24,7 +24,7 @@ namespace ProbablyAccountant
 
         internal static void Clear()
         {
-            code=null; table=uiNames=null; locale=null; warned=false;
+            code=null; table=uiNames=mechanicNames=null; locale=null; warned=false;
             Labels.Clear(); Sold.Clear(); readSales=false;
         }
 
@@ -48,13 +48,13 @@ namespace ProbablyAccountant
                 if(target!=null) code=target.Identifier.Code;
                 if(target!=null && table && locale==target) return;
                 locale=target;
-                uiNames=null;
+                uiNames=mechanicNames=null;
                 table=target==null?null:LocalizationSettings.StringDatabase.GetTable("Item",target);
                 warned=false;
             }
             catch(Exception ex)
             {
-                locale=null; table=uiNames=null;
+                locale=null; table=uiNames=mechanicNames=null;
                 if(!warned) Main.Warn("Item labels: "+ex.Message);
                 warned=true;
             }
@@ -101,13 +101,29 @@ namespace ProbablyAccountant
                     ?? (code=="en"?null:Read("en"));
             }
             if(!table) return null;
-            // This document is named by LocHelper.GetLocalizedUI. Read
-            // the selected locale's table directly, without changing it.
-            if(id=="aug_id_guide")
+            // These identifiers have titles in other tables or use a
+            // nonstandard key. Respect a mod's table before vanilla aliases.
+            if(id=="aug_id_guide" || id=="hand_guide")
             {
                 if(!uiNames) uiNames=LocalizationSettings.StringDatabase.GetTable("UI",locale);
-                var guide=uiNames?uiNames.GetEntry("ui_aug_guide_name"):null;
+                var guide=uiNames?uiNames.GetEntry(id=="hand_guide"?"book_hand_name":"ui_aug_guide_name"):null;
                 if(guide!=null && !guide.IsSmart && Plain(guide.LocalizedValue) is string title) return title;
+            }
+            if(id=="animal_cage")
+            {
+                if(!mechanicNames) mechanicNames=LocalizationSettings.StringDatabase.GetTable("Mechanic",locale);
+                var cage=mechanicNames?mechanicNames.GetEntry("husbandry_cage_name"):null;
+                if(cage!=null && !cage.IsSmart && Plain(cage.LocalizedValue) is string title) return title;
+            }
+            switch(id)
+            {
+                case "mouse_trap":
+                case "vacuum_robot":
+                case "feces_small":
+                case "feces_large": key="husbandry_"+id+"_name"; break;
+                case "feces": key="husbandry_feces_medium_name"; break;
+                case "rat_s_m": key="husbandry_rat_name"; break;
+                case "animal_feeder": key="livestock_feed_dispenser_name"; break;
             }
             var entry=table.GetEntry(key);
             if(entry==null && Alias(id) is string alias) entry=table.GetEntry("item_"+alias+"_name");
@@ -163,6 +179,7 @@ namespace ProbablyAccountant
             if(key==Book.CommissaryKey) return T("commissaryBalance");
             if(key.StartsWith("power/",StringComparison.Ordinal)) return T("lotEnergy",Lot(key.Substring(6),depth+1));
             if(key.StartsWith("print/",StringComparison.Ordinal)) return T("lotPrint",Lot(key.Substring(6),depth+1));
+            if(key.StartsWith("water.batch#",StringComparison.Ordinal)) return T("lotWaterBatch",key.Substring(12));
             if(key.StartsWith("recycle/progress/",StringComparison.Ordinal)) return T("lotRecycle",Lot(key.Substring(17),depth+1));
             if(key.StartsWith("grow/",StringComparison.Ordinal))
             {

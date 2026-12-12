@@ -306,6 +306,7 @@ namespace ProbablyAccountant
         {
             static void Prefix(GameItem __0)
             {
+                Economy.WaterComplete(__0);
                 MoreProduction.FurnaceComplete(__0);
                 var s = active;
                 if (s == null || s.Settled || s.Machine != __0 || s.Book != Main.Current) return;

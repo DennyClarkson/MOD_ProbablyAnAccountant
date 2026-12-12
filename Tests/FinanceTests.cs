@@ -168,8 +168,75 @@ namespace ProbablyAccountant
             Check(b.Lots["output"].Net == 10 && b.Lots["output"].Estimated, "reduced basis follows partial usage");
         }
 
+        static void LeaseAndForecast()
+        {
+            var b = new Book("partial", 6) { Rate = .4641m };
+            b.Opening(A.Cash, 1000);
+            b.LeaseOpening(70, 0);
+            b.Post("early.sale", A.Cash, A.Sales, 500, Flow.Operating);
+            b.Post("early.cost", A.Expense, A.Cash, 550, Flow.Operating);
+            while (b.Day <= 56)
+            {
+                if (b.Day == 8 || b.Day == 15) b.Post(b.Id("sale"), A.Cash, A.Sales, 200, Flow.Operating);
+                if (b.Day <= 21)
+                {
+                    if (b.Day % 7 == 0) b.RentPayment(70);
+                    else b.LeaseClose(true, 70, 0);
+                }
+                if (b.Day == 21)
+                {
+                    b.Post("mortgage.down/21", A.Shop, A.Cash, 60, Flow.Investing);
+                    b.Post("mortgage.loan/21", A.Shop, A.Debt, 420);
+                }
+                if (b.Day == 22)
+                {
+                    b.Post("mortgage.principal/14", A.Debt, A.Cash, 30, Flow.Financing);
+                    b.Post("mortgage.interest/14", A.Interest, A.Cash, 5, Flow.Operating);
+                }
+                b.Close(b.Day, b.Cash);
+            }
+            b = Reload(b);
+            Dcf At(int day) => Dcf.AtClose(b, b.LastClose(day).Seal);
+            var value = At(21);
+            Check(At(20).Reason == "dcfHistory" && value.From == 8 && value.To == 21 &&
+                value.Sales == 400 && value.EBIT == 260 && value.Capex == 60 && value.Free == 200 &&
+                value.Reserve == 70 && value.Cash == 1080 && value.Debt == 420 &&
+                value.Cases[1].Forecast.All(x => x == 100) && Math.Abs(value.Equity.Value - 1590) < .00001m,
+                "skip opening stub, reserve a week of rent and invest the cash down payment once");
+            var payment = new ChartPeriod(22, 22).Read(b);
+            var paid = At(22);
+            Check(payment.Verified && payment.BridgeCheck == 0 && payment.Financing == -30 &&
+                payment.Operating == -5 && payment.Free == 0 && payment.Profit == -5 &&
+                paid.Cash == 1045 && paid.Debt == 390 && paid.Equity == value.Equity - 5 &&
+                paid.Cases[1].Forecast.SequenceEqual(value.Cases[1].Forecast),
+                "principal reduces cash and debt equally, mid-week interest affects equity alone");
+            var idle = new Report(b, 29, 56);
+            Check(idle.Verified && idle.Profit == 0 && idle.Cash == 1045 &&
+                Navigation.Compare(idle, new Report(b, 1, 28)) == Comparison.Incomplete &&
+                Navigation.Compare(new Report(b, 29, 31), new Report(b, 22, 24)) == Comparison.Ready &&
+                At(42).Equity.HasValue && At(49).Reason == "dcfUnstable" && !At(49).Equity.HasValue,
+                "sealed idle days are observed zeroes, valuation stops when sales leave the four-week sample");
+
+            b = new Book("loss", 6);
+            b.Opening(A.Cash, 25);
+            b.LeaseOpening(70, 0);
+            b.Post("sale", A.Cash, A.Sales, 5, Flow.Operating);
+            b.Post("cost", A.Expense, A.Cash, 12, Flow.Operating);
+            b.LeaseClose(true, 70, 0);
+            b.Close(6, 18);
+            var loss = new ChartPeriod(6, 6).Read(Reload(b));
+            var ratios = loss.Ratios().ToDictionary(x => x.Key);
+            Check(loss.Verified && loss.Profit == -17 && loss.Equity == -42 && loss.MeanAssets == 21.5m &&
+                ratios["roe"].Reason == "noEquity" && ratios["cashProfit"].Reason == "noProfit" &&
+                ratios["netMargin"].Value == -3.4m && ratios["roa"].Value == -17m / 21.5m &&
+                ratios["quick"].Value == .3m && ratios["currentRatio"].Value == .3m &&
+                ratios["leverage"].Value == 60m / 18,
+                "negative equity and profit mask only invalid denominators, retain accrued rent");
+        }
+
         internal static void Run()
         {
+            LeaseAndForecast();
             Refunds();
             CustomerRefund();
             Equipment();

@@ -151,7 +151,14 @@ namespace ProbablyAccountant
                 }
                 if (e.Kind == Kind.Use && (Is("fountain.cost#") || Is("liquid.drain#")) ||
                     e.Kind == Kind.Start && Is("harvest.start#")) continue;
-                if (!e.Estimated && (e.Kind == Kind.Gift || filledEmpty && (e.Kind == Kind.Buy || e.Kind == Kind.Opening))
+                if (e.Kind == Kind.Finish && (Is("water.collect#") || Is("water.collect/fill#") ||
+                    Is("water.purify#")) && e.Item.EndsWith(" → " + key, StringComparison.Ordinal))
+                {
+                    filledEmpty |= Is("water.collect/fill#");
+                    continue;
+                }
+                if (!e.Estimated && (e.Kind == Kind.Gift || e.Kind == Kind.Finish && Is("print.bottle.finish#")
+                    || filledEmpty && (e.Kind == Kind.Buy || e.Kind == Kind.Opening))
                     && TraceCost(index, key) == lot.Cost) lot.Estimated = false;
                 return;
             }

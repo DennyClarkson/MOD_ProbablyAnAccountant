@@ -125,7 +125,9 @@ namespace ProbablyAccountant
             if(e.Kind==Kind.Seal) return T("explainSeal");
             if(e.Id.StartsWith("commissary.",StringComparison.Ordinal)) return T("explainStamp");
             if(e.Id.StartsWith("liquid.check",StringComparison.Ordinal)) return T("liquidReview");
+            if(e.Id.StartsWith("water.",StringComparison.Ordinal) && e.Missing) return T("waterReview");
             if(e.Id.StartsWith("upgrade",StringComparison.Ordinal) && e.Missing) return T("improveReview");
+            if(e.Id.StartsWith("repair.",StringComparison.Ordinal) && e.Missing) return T("repairReview");
             if(e.Id.StartsWith("theft.mismatch",StringComparison.Ordinal) ||
                 e.Id.StartsWith("seizure.mismatch",StringComparison.Ordinal) ||
                 e.Id.StartsWith("repo.mismatch",StringComparison.Ordinal) ||

@@ -211,6 +211,7 @@ namespace ProbablyAccountant
     {
         internal const string POWER_SOURCE_ITEM_TAG = "source", POWER_SOURCE_ITEM_ENERGY = "charge";
         internal static int GetPowerSourceItemValue(GameItem item) => item.charge;
+        public void CanDrawPowerSource() { }
         public void DrawPowerSource() { }
         public void TryRemoveEnergy() { }
         public void RemoveMaxEnergy() { }
@@ -278,6 +279,7 @@ namespace ProbablyAccountant
             item?.IsTag(COMPACTED_TAG) != true ? null :
             item.identifier == "wood_pack" ? new MaterialCompactorHelper { materialId = "wood" } :
             item.identifier == "common_electronic_tray" ? new MaterialCompactorHelper { materialId = "common_electronic" } :
+            item.identifier == "compacted_junk" ? new MaterialCompactorHelper { materialId = "junk" } :
             item.identifier == "compacted_scrap_metal" ? new MaterialCompactorHelper { materialId = "scrap_metal" } : null;
         internal static int GetCount(GameItem item) => Math.Max(1, item.tags.TryGetValue("packed", out int n) ? n : item.unitCount);
         internal static GameInventory GetGrid(GameItem item) => item.children;
@@ -356,6 +358,8 @@ namespace ProbablyAccountant
         internal const string STANDARD_MACHINE_TAG = "standard", MODULE_UPGRADE_STAGE_INT = "moduleStage";
         public void TryDrawCyclePower() { }
         public void OnMachineActioned() { }
+        internal static GameInventory GetSlot(GameItem item, int index) =>
+            index == 1 ? item.outputSlot : index == 2 ? item.waterSlot : null;
         internal static GameSlotInventory GetBatterySlot(GameItem item) => item.batterySlot;
     }
 }

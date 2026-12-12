@@ -161,6 +161,25 @@ namespace ProbablyAccountant
             b.Gift("scrap",raw);
             Check(b.Improve(raw,body) && b.TraceCost(25,raw.Key)==0 && b.TraceCost(25,body.Key)==0,
                 "confirmed zero-cost improvement");
+            var c=new Book("credit-cost",1);
+            var ticket=new Part("item/77/food_stamp","food_stamp");
+            var credit=Book.CommissaryKey;
+            c.Buy("stamp",17,ticket);
+            c.Move(c.Id("commissary.redeem"),ticket,Book.CommissaryPoints(40));
+            c.Move(c.Id("commissary.buy"),Book.CommissaryPoints(12),meal);
+            Check(c.TraceCost(1,ticket.Key)==17 && c.TraceCost(1,credit)==17 &&
+                c.TraceCost(2,credit)==5.10m && c.TraceCost(2,meal.Key)==5.10m &&
+                c.TraceCost(2,ticket.Key)==null && c.Lots[credit].Net==11.90m,"both ends of commissary transfers");
+            c.Move(c.Id("commissary.buy"),Book.CommissaryPoints(29),meal);
+            Check(c.TraceCost(3,credit)==null,"incomplete point balance");
+            c=new Book("free-stamp",1);
+            c.Gift("gift",ticket);
+            c.Move(c.Id("commissary.redeem"),ticket,Book.CommissaryPoints(30));
+            c.Move(c.Id("commissary.buy"),Book.CommissaryPoints(30),meal);
+            Check(c.TraceCost(1,credit)==0 && c.TraceCost(2,meal.Key)==0,"free credit has a known zero cost");
+            c=new Book("opening-credit",1);
+            c.OpenCommissary(40,true);
+            Check(c.Journal[0].Estimated && c.TraceCost(0,credit)==30,"estimated upgrade credit");
         }
 
         internal static void Run()

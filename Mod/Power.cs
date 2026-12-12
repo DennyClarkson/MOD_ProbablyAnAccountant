@@ -35,7 +35,7 @@ namespace ProbablyAccountant
 
             internal bool Price(int cost)
             {
-                if (Invalid || cost <= 0 || Pending != null || !Reactor.HasValue || Reactor < 0 ||
+                if (Invalid || cost < 0 || Pending != null || !Reactor.HasValue || Reactor < 0 ||
                     Rows.Select(r => r.Source).Distinct().Count() != Rows.Count) return false;
                 int available = Reactor.Value;
                 float total = 0;
@@ -58,6 +58,13 @@ namespace ProbablyAccountant
                     }
                 }
                 decimal sum = Rows.Sum(r => r.Weight);
+                // A zero settlement proves no added cost only when the
+                // observed usage and reactor coverage also imply zero.
+                if (cost == 0 && total == 0 && sum == 0)
+                {
+                    foreach (var row in Rows) row.Share = 0;
+                    return true;
+                }
                 if (sum <= 0 || Math.Ceiling(total) != cost) return false;
                 // Include idle and unsupported machines in the denominator.
                 // Cumulative rounding leaves the invoice exact to the cent.
@@ -157,7 +164,11 @@ namespace ProbablyAccountant
             }
         }
 
-        static void ResetPower() => quoting = quoted = paidPower = null;
+        static void ResetPower()
+        {
+            quoting = quoted = paidPower = null;
+            waterRun = null;
+        }
 
         static void PaidConverter(Book b, Entry invoice, int amount)
         {
@@ -186,8 +197,9 @@ namespace ProbablyAccountant
             var machine = Host(source);
             if (!Held(machine) || MachineHelper.GetBatterySlot(machine)?.childItem != source) return null;
             var row = q.Rows.FirstOrDefault(r => r.Eligible && r.Source == source && r.Host == machine && r.Units == units);
-            if (row?.Share == 0) return null;
             var charge = new NightCharge { Invoice = q.Invoice, Row = row?.Row ?? -1, Amount = row?.Share, Split = q.Split };
+            if (machine.identifier == "moisture_farm" || machine.identifier == "water_purifier") return charge;
+            if (row?.Share == 0 || q.Invoice == null) return null;
             // These machines prove production after the draw. Other tracked
             // machines already have a live batch here.
             if (machine.identifier == "furnace" || machine.identifier == "hydroponic") return charge;

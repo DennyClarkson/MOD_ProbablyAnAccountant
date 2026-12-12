@@ -19,6 +19,7 @@ namespace ProbablyAccountant
     {
         internal int louTrapDay = -1, louLockerPaidDay = -1, louDemandDay = -1;
         internal bool isLouThankYouGiven;
+        internal int nuclearWasteLeftOnCounter, nuclearWasteDumped;
     }
 
     partial class EmporiumEntry
@@ -157,6 +158,7 @@ namespace ProbablyAccountant
             LouThanks();
             LiFinale();
             ExtraStoryGifts();
+            ReturnedWaste();
             var b = Start();
             const string farewell = "<Eleanor9>b__1", perfume = "self_refilling_neuroactive_perfume";
             Settle(farewell, () => Stock.Add(perfume));

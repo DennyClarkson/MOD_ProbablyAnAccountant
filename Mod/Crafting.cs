@@ -375,6 +375,7 @@ namespace ProbablyAccountant
         {
             internal readonly Book Owner = Main.Current;
             internal readonly int Position = Main.Current.Journal.Count;
+            internal readonly int Day = Main.Current.Day;
             internal Craft Parent;
             internal HashSet<GameItem> Existing;
             internal Dictionary<GameItem, Ingredient> Before;
@@ -392,12 +393,15 @@ namespace ProbablyAccountant
 
         static void SettleRecipe(Craft s, bool completed) => Observe("recipe", b =>
         {
-            if (s?.Owner != b || s.Settled) return;
+            if (s?.Owner != b || s.Settled || s.Day != b.Day) return;
             s.Settled = true;
-            bool unchanged = s.Position == b.Journal.Count;
             var materials = s.Materials ?? s.ReadMaterials();
-            var outputs = completed && unchanged ? s.Products?.Delivered(b) : null;
-            if (outputs == null)
+            var outputs = completed && s.Position == b.Journal.Count ? s.Products?.Delivered(b) : null;
+            // The item reads above may run other observers. Check again
+            // before committing the two input sources to the same batch.
+            if (Main.Current != b || s.Day != b.Day) return;
+            bool unchanged = s.Position == b.Journal.Count;
+            if (outputs == null || !unchanged)
             {
                 // Failed placement or interrupted craft. Known draws have no
                 // product to absorb them. Never charge a second observer's use.
@@ -407,12 +411,11 @@ namespace ProbablyAccountant
                 if (materials.Count != 0 || s.Spent.Count != 0) b.Issue(b.Id("recipe.unfinished"));
                 return;
             }
-            string job = b.Id("recipe");
-            materials.AddRange(s.Spent);
-            if (materials.Count != 0) b.Start(b.Id("recipe.start"), job, materials.ToArray());
             // Without an observed input only the outer delivery proves a real
             // receipt. A direct call returning a preview must not create stock.
-            else if (delivery?.Recipe != s) return;
+            if (materials.Count == 0 && s.Spent.Count == 0 && delivery?.Recipe != s) return;
+            string job = b.Id("recipe");
+            if (!b.RecipeInputs(job, materials.ToArray(), s.Spent.ToArray())) return;
             b.Finish(b.Id("recipe.finish"), job, outputs);
         });
 
@@ -448,7 +451,8 @@ namespace ProbablyAccountant
             [ThreadStatic] static Craft active;
             internal static bool TrackPower(Book b, GameItem battery, Part charge)
             {
-                if (active?.Owner != b || active.Settled || !active.Before.TryGetValue(battery, out var source))
+                if (active?.Owner != b || active.Settled || active.Day != b.Day ||
+                    !active.Before.TryGetValue(battery, out var source))
                     return false;
                 source.Metered += charge.Qty;
                 active.Spent.Add(charge);
@@ -466,7 +470,7 @@ namespace ProbablyAccountant
             }
             static void Postfix(Craft __state, List<GameItem> __result) => Observe("recipe.output", b =>
             {
-                if (__state?.Owner != b || __state.Settled) return;
+                if (__state?.Owner != b || __state.Day != b.Day || __state.Settled || __state.Products != null) return;
                 // Placement may replenish the very stack just consumed.
                 __state.Materials = __state.ReadMaterials();
                 __state.Products = new Products(__result, __state.Existing);

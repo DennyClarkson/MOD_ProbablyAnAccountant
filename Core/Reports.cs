@@ -28,6 +28,7 @@ namespace ProbablyAccountant
         public int From, To, Days, Expected;
         public readonly int FirstPosting, AfterPostings;
         public bool Complete, Verified, Estimated, Gap, Impairment, Missing;
+        internal readonly bool LegacyRecipePower;
         public decimal MonthlyRate;
         public Totals Opening, Debit=new Totals(), Credit=new Totals(), End, Activity=new Totals();
         public decimal Operating, Investing, Financing, Unknown, Capex, Production, Power, NonCash, WorkingChange;
@@ -86,6 +87,20 @@ namespace ProbablyAccountant
                 foreach(var line in e.Lines) opening.Apply(line);
             }
             return opening;
+        }
+        static bool PowerCost(Entry e,Line l)
+        {
+            if(e.Kind==Kind.Power) return true;
+            if(l.Credit!=A.Energy || l.Debit!=A.Wip && l.Debit!=A.Expense) return false;
+            // The battery may itself be an ingredient or a payment. These
+            // vouchers release its contents, while actual machine draws have
+            // separate meter vouchers. Keep the full basis in WIP or expense.
+            return !e.Id.StartsWith("permit.delivery#",StringComparison.Ordinal) &&
+                !e.Id.StartsWith(Book.RecipeMaterials,StringComparison.Ordinal) &&
+                !e.Id.StartsWith("print.start#",StringComparison.Ordinal) &&
+                !e.Id.StartsWith("dismantle.start#",StringComparison.Ordinal) &&
+                !e.Id.StartsWith("recycle.start#",StringComparison.Ordinal) &&
+                !e.Id.StartsWith("deconstruct.start#",StringComparison.Ordinal);
         }
         static bool WorkingAccount(A a) => a==A.Raw || a==A.Goods || a==A.Energy || a==A.Wip ||
             a==A.Prepaid || a==A.Receivable || a==A.Payable || a==A.RentDue;
@@ -207,8 +222,16 @@ namespace ProbablyAccountant
                     if(!e.Id.StartsWith("barter.",StringComparison.Ordinal))
                     {
                         if(l.Debit==A.Wip) Production+=l.Amount;
-                        if(e.Kind==Kind.Power || l.Credit==A.Energy && (l.Debit==A.Wip || l.Debit==A.Expense))
+                        if(PowerCost(e,l))
+                        {
                             Power+=l.Amount;
+                            // Older recipes mixed metered draws and unused
+                            // charge. Preserve their totals without guessing.
+                            if(e.Kind==Kind.Start && e.Id.StartsWith("recipe.start#",StringComparison.Ordinal) &&
+                                (string.IsNullOrEmpty(l.Item) || !l.Item.StartsWith("power/",StringComparison.Ordinal) ||
+                                Book.Mentions(e,l.Item.Substring(6))))
+                                LegacyRecipePower=true;
+                        }
                     }
                     // Capitalised depreciation enters inventory, while expensed
                     // depreciation and impairment need a non-cash add-back.

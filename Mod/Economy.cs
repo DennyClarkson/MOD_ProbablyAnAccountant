@@ -31,6 +31,7 @@ namespace ProbablyAccountant
             freeTrades = new ConditionalWeakTable<GameItem,FreeTrade>();
             ResetPower();
             ResetGrowing();
+            bottleRun = null;
         }
 
         internal static void Observe(string source, Action<Book> record)
@@ -418,7 +419,9 @@ namespace ProbablyAccountant
                 // Supply can succeed using only store power or during a night
                 // simulation without billing. Count only its local deduction.
                 if (!__result || CurrentConverterHelper.isNightCycle || __state.Owner != b ||
-                    __state.Position != b.Journal.Count || __state.Cash <= Cash) return;
+                    __state.Position != b.Journal.Count) return;
+                BottleSupply(__0, __state.Cash);
+                if (__state.Cash <= Cash) return;
                 var job = PowerDestination(b, __0);
                 b.Power(b.Id("converter"), job, (decimal)__state.Cash - Cash);
             });
@@ -436,6 +439,8 @@ namespace ProbablyAccountant
             internal string Key;
             internal int Charge;
             internal bool Applied;
+            internal BottleRun Bottle;
+            internal WaterRun Water;
         }
 
         static PowerReading BeforePower(GameItem item) => Capture("power.read", () =>
@@ -486,16 +491,34 @@ namespace ProbablyAccountant
         [HarmonyPatch(typeof(PowerHelper), nameof(PowerHelper.DrawPowerSource))]
         static class BatteryDraw
         {
-            static void Prefix(GameItem __0, out PowerReading __state) => __state = BeforePower(__0);
+            static void Prefix(GameItem __0, out PowerReading __state)
+            {
+                __state = BeforePower(__0);
+                BeforeBottleDraw(__state);
+                BeforeWaterDraw(__state);
+            }
             static void Postfix(GameItem __0, int __1, bool __result, PowerReading __state)
             {
                 if (__state == null || __state.Applied) return;
                 int beforeMeter = __state.Owner.Journal.Count;
                 AfterPower(__0, __state);
-                if (!__result || !__state.Applied || __state.Slot != __0.parentInventory) return;
+                if (!__state.Applied || __state.Slot != __0.parentInventory) return;
+                if (!__result)
+                {
+                    // Both water machines ignore a failed draw. A physical
+                    // change that still completes needs review, not free power.
+                    WaterPowered(__state, beforeMeter, null, false);
+                    return;
+                }
                 var night = paidPower != null && __state.Owner.Journal.Count == __state.Position ? NightDraw(__0, __1) : null;
+                FinishBottle(__state, __1, beforeMeter);
+                WaterPowered(__state, beforeMeter, night);
                 GrowingPower(__0, __state.Position, beforeMeter, night);
                 MoreProduction.FurnacePowered(__0, __state.Position, beforeMeter, night);
+            }
+            static void Finalizer(PowerReading __state)
+            {
+                if (__state?.Bottle == bottleRun) bottleRun = null;
             }
         }
 
@@ -1027,6 +1050,8 @@ namespace ProbablyAccountant
             {
                 // EndNight bills each enabled service ID once per business day.
                 // The journal retains these IDs across checkpoint restores.
+                if (__1 == 0 && __0 == StoreService.CURRENT_CONVERTER_SERVICE && CurrentConverterHelper.isNightCycle
+                    && paidPower == null && quoted?.Cost == 0 && quoted.Current(b)) PaidConverter(b, null, 0);
                 if (__1 <= 0) return;
                 string id = "service/" + b.Day + "/" + __0;
                 if (__0 == StoreService.CURRENT_CONVERTER_SERVICE)

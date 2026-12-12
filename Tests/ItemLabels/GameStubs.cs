@@ -12,6 +12,7 @@ namespace UnityEngine.Localization
         public string Code { get; }
         public readonly StringTable Table=new StringTable();
         public readonly StringTable UI=new StringTable();
+        public readonly StringTable Mechanic=new StringTable();
     }
 }
 
@@ -47,7 +48,8 @@ namespace UnityEngine.Localization.Settings
         public readonly List<Locale> Locales=new List<Locale>();
         public bool Offline;
         public StringTable GetTable(string key,Locale locale) =>
-            Offline || (key!="Item" && key!="UI")?throw new Exception("Missing table"):key=="UI"?locale.UI:locale.Table;
+            Offline || (key!="Item" && key!="UI" && key!="Mechanic")?throw new Exception("Missing table"):
+                key=="UI"?locale.UI:key=="Mechanic"?locale.Mechanic:locale.Table;
     }
 }
 

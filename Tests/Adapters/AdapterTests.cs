@@ -58,10 +58,13 @@ namespace ProbablyAccountant
             ManualDismantlingReplay();
             AfterHoursReplay();
             CraftingReplay();
+            BottlePrintingReplay();
             StackReceiptReplay();
             FermentationReplay();
             ImprovementReplay();
+            RepairsReplay();
             LiquidReplay();
+            WaterProcessingReplay();
             int production = checks - story;
             VendingAndLease();
             int vending = checks - story - production;

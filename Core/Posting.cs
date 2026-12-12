@@ -16,11 +16,22 @@ namespace ProbablyAccountant
         {
             readonly Book book;
             public readonly Entry E;
-            readonly Dictionary<string,Lot> changed = new Dictionary<string,Lot>();
+            readonly Dictionary<string,Lot> changed;
+            readonly Entry meter;
             public Draft(Book book,string id,Kind kind,string item)
             {
                 this.book=book;
+                changed=new Dictionary<string,Lot>();
                 E=new Entry { Id=id, Day=book.Day, Kind=kind, Item=item??"" };
+            }
+            // One recipe can draw power and then consume the same battery.
+            // Share the staged lots, but keep each source's lines and flags.
+            public Draft(Draft draw,string id,string item)
+            {
+                book=draw.book;
+                changed=draw.changed;
+                meter=draw.E;
+                E=new Entry { Id=id, Day=book.Day, Kind=Kind.Start, Item=item };
             }
             public void Pair(A debit,A credit,decimal amount,Flow flow=Flow.None,string key="")
             {
@@ -87,16 +98,26 @@ namespace ProbablyAccountant
                 // Validate every balance before publishing any lot. Even an
                 // overflowing second leg must leave the event retryable.
                 var next=(decimal[])book.balances.Clone();
-                foreach(var l in E.Lines)
+                void Apply(Entry entry)
                 {
-                    next[(int)l.Debit]+=l.Amount;
-                    next[(int)l.Credit]-=l.Amount;
+                    foreach(var l in entry.Lines)
+                    {
+                        next[(int)l.Debit]+=l.Amount;
+                        next[(int)l.Credit]-=l.Amount;
+                    }
                 }
+                if(meter!=null) Apply(meter);
+                Apply(E);
                 foreach(var kv in changed)
                     if(kv.Value.Qty==0) book.Lots.Remove(kv.Key); else book.Lots[kv.Key]=kv.Value;
                 Array.Copy(next,book.balances,next.Length);
-                book.ids.Add(E.Id); book.Journal.Add(E);
-                book.IndexEntry(E,book.Journal.Count);
+                if(meter!=null) Publish(meter);
+                Publish(E);
+            }
+            void Publish(Entry entry)
+            {
+                book.ids.Add(entry.Id); book.Journal.Add(entry);
+                book.IndexEntry(entry,book.Journal.Count);
             }
         }
         void Record(string id,Kind kind,string item,Action<Draft> post)

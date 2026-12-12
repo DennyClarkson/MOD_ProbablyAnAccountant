@@ -131,7 +131,7 @@ namespace ProbablyAccountant
         public void UpgradeHeight() { }
         public void UpgradePowerEfficiency() { }
     }
-    class ReactorHelper { internal const string REACTOR_TAG = "reactor"; public void Upgrade() { } }
+    partial class ReactorHelper { internal const string REACTOR_TAG = "reactor"; public void Upgrade() { } }
     class ReactorUpgradeGraph { internal const string POINTS_INT = "points"; }
     partial class HusbandryHelper { internal const string VACUUM_INCINERATOR_UPGRADED_TAG = "incinerator"; }
 }

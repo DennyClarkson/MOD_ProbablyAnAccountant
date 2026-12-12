@@ -22,7 +22,7 @@ namespace ProbablyAccountant
             public Flow? CashFlow;
             public int Quality, Matched, Until;
             public LotOrder LotSort;
-            public bool SealedOnly, Exact;
+            public bool SealedOnly, Exact, Individual;
             public string Evidence;
             public bool Full,Weekly,Compare;
             public int Sheet,Chart,ChartDay,HistoryUnit,Expanded=-1;
@@ -94,7 +94,7 @@ namespace ProbablyAccountant
             v=new View { Page=page,From=v.From,To=v.To,Span=v.Span,Full=v.Full };
             if(Live(page) && !Live(previous.Page))
             {
-                int day=previous.Page=="voucher" && previous.Selected>=0 && previous.Selected<Book.Journal.Count?
+                int day=(previous.Page=="voucher" || previous.Page=="memoGroup") && previous.Selected>=0 && previous.Selected<Book.Journal.Count?
                     Book.Journal[previous.Selected].Day:Book.Day;
                 v.From=v.To=day; v.Span=1;
             }
@@ -199,13 +199,13 @@ namespace ProbablyAccountant
             int to=Math.Min(v.To,Book.Day-1);
             int shift=Math.Max(v.Span,Math.Max(1,to-v.From+1));
             int pFrom=v.From-shift,pTo=v.Full?v.From-1:to-shift;
-            bool needsReport=v.Page!="lotCard" && v.Page!="lots" && v.Page!="history" && v.Page!="voucher" &&
+            bool needsReport=v.Page!="lotCard" && v.Page!="lots" && v.Page!="history" && v.Page!="voucher" && v.Page!="memoGroup" &&
                 !(Live(v.Page) && v.To==Book.Day);
             r=needsReport?new Report(Book,v.From,to):null;
             prior=needsReport && v.Page!="notes" && v.Page!="review" && v.Page!="valuation" && v.Page!="charts"
                 && pFrom>=1 && pTo>=Book.First && pFrom<=pTo?new Report(Book,pFrom,pTo):null;
             if(prior!=null && prior.Days==0) prior=null;
-            bool daily=v.Page=="tDaily" || v.Page=="journal" || v.Page=="voucher" || v.Page=="lots" || v.Page=="lotCard";
+            bool daily=v.Page=="tDaily" || v.Page=="journal" || v.Page=="voucher" || v.Page=="memoGroup" || v.Page=="lots" || v.Page=="lotCard";
             ui=CustomUIManager.Window(Window,"C S A     /     "+T(daily?"daily":"reports")+"     ·     "+T("day",Book.Day),
                 CustomUIManager.LAYER_PAPER).SetSize(Paper.Width,Paper.Height).SetDraggable(true);
             Contents();
@@ -216,6 +216,7 @@ namespace ProbablyAccountant
             {
                 case "tDaily": DailyT(); break;
                 case "journal": Journal(); break;
+                case "memoGroup": MemoGroup(); break;
                 case "voucher": Voucher(v.Selected); break;
                 case "lots": Lots(); break;
                 case "lotCard": LotCard(); break;
@@ -247,13 +248,21 @@ namespace ProbablyAccountant
                 scroll.verticalNormalizedPosition=v.Scroll;
             }
         }
-        static IEnumerable<int> PageIndices(int total,int size=Rows)
+        static IEnumerable<int> PageIndices(int total,int size=Rows,JournalRows memos=null)
         {
             int count=1+Math.Max(0,total-1)/size;
             v.Offset=Math.Max(0,Math.Min(v.Offset,count-1));
             Row();
             PageControls(count);
-            Compact(T("resultsCount",total),206);
+            if(memos!=null && memos.Rows<memos.Vouchers)
+            {
+                Compact(T("memoCount",memos.Vouchers,total),166);
+                Button(T(v.Individual?"memoFold":"memoExpand"),()=>{
+                    v.Individual=!v.Individual; v.Offset=0; Refresh();
+                },142);
+                ui.WithTooltip(T("memoGroupHint"));
+            }
+            else Compact(T("resultsCount",total),206);
             End();
             if(total==0) Text(T("noEntry"));
             int start=v.Offset*size;
@@ -312,6 +321,8 @@ namespace ProbablyAccountant
                 case "story.mentor.grant": return T("txnMentor");
                 case "story.shareholder.grant": return T("txnDividend");
                 case "story.supplier.grant": return T("txnSupplier");
+                case "story.waste.georgio.grant": return T("txnWasteGeorgio");
+                case "story.waste.counter.grant": return T("txnWasteCounter");
                 case "story.tutorial.mismatch":
                 case "story.welfare.mismatch":
                 case "story.admirer.mismatch":
@@ -329,10 +340,15 @@ namespace ProbablyAccountant
                 case "story.georgio.luck.mismatch":
                 case "story.georgio.loan.mismatch":
                 case "story.appraisal.promotion.mismatch":
+                case "story.waste.counter.mismatch":
+                case "story.waste.georgio.mismatch":
                 case "story.mentor.mismatch":
                 case "story.shareholder.mismatch":
                 case "story.supplier.mismatch": return T("txnStoryCheck");
                 case "print.resume": return T("txnResumePrint");
+                case "print.bottle.start": return T("txnBottleStart");
+                case "print.bottle.finish": return T("txnBottleDone");
+                case "print.bottle.check": return T("txnBottleCheck");
                 case "print.start": return T("txnPrint");
                 case "print.finish": return T("txnPrinted");
                 case "print.cancel": return T("txnPrintLoss");
@@ -390,6 +406,10 @@ namespace ProbablyAccountant
                 case "liquid.tap": return T("txnLiquidTap");
                 case "liquid.drain": return T("txnLiquidDrain");
                 case "liquid.check": return T("txnLiquidCheck");
+                case "water.start": return T("txnWaterStart");
+                case "water.collect": return T("txnWaterCollect");
+                case "water.purify": return T("txnWaterPurify");
+                case "water.check": return T("txnWaterCheck");
                 case "power.batch": return T("txnBatchPower");
                 case "barter.reward": return T("txnRewardChoice");
                 case "story.eleanor.food": return T("txnMeals");
@@ -453,6 +473,10 @@ namespace ProbablyAccountant
                 case "network": return T("txn45");
                 case "permit": return T("txn46");
                 case "repair": return T("txn47");
+                case "repair.extractor": return T("txnExtractorRepair");
+                case "repair.reactor": return T("txnReactorRepair");
+                case "repair.check":
+                case "repair.check.error": return T("txnRepairCheck");
                 case "theft": return T("txn48");
                 case "trash": return T("txn49");
                 case "front.clear": return T("txnFrontClear");
@@ -496,6 +520,9 @@ namespace ProbablyAccountant
             if(e.Id.StartsWith("paper.delivery#",StringComparison.Ordinal)) Text(T("paperNote"),890);
             if(e.Id.StartsWith("information.paper#",StringComparison.Ordinal)) Text(T("infoPaperNote"),890);
             if(e.Id.StartsWith("liquid.tap/",StringComparison.Ordinal)) Text(T("tapNote"),890);
+            if(e.Id.StartsWith("water.collect#",StringComparison.Ordinal) || e.Id.StartsWith("water.collect/fill#",StringComparison.Ordinal)
+                || e.Id.StartsWith("water.purify#",StringComparison.Ordinal))
+                Text(T("waterNote"),890);
             if(e.Id.StartsWith("liquid.move/",StringComparison.Ordinal) || e.Id.StartsWith("liquid.drain#",StringComparison.Ordinal))
                 Text(T("pourNote"),890);
             if(e.Kind==Kind.Gift && e.Lines.Count==0) Text(T("giftNote"),895,true);
