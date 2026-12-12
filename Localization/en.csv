@@ -1240,3 +1240,11 @@ costVoucher,Food stamps
 costVoucherHint,Stamp costs move to prepaid credit, then into the items you collect.
 costLoss,Stock losses
 costLossHint,Write-downs start off. Lost or destroyed goods still count as a loss.
+ledgerAccountHint,Open the starting balance and T-account for {0}.
+statementOpen,Select a row to see details
+statementOpenTwo,Row for current · Prior amount for prior
+statementEffect,Details show the effect on profit. Expenses appear as negative amounts.
+statementCompact,Hide empty rows  −
+statementExpand,Show all rows  +
+statementScope,Compact reports keep key totals and accounts with activity in either period. The CSV always includes the full report.
+statementIdentity,Assets {0}  =  Liabilities {1}  +  Equity {2}

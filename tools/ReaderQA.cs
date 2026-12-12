@@ -25,6 +25,7 @@ namespace ProbablyAccountant
             // Record both the callback and the time until pending canvas
             // layout is flushed. Do not mistake deferring work for saving it.
             var renderedPages=new List<(string Page,double Millis,double ThroughLayout,int Collections)>();
+            var reportTurns=new List<(string Page,double Millis,double ThroughLayout,int Collections)>();
             var turns=new List<(string Page,double Millis,double ThroughLayout,int Collections)>();
             var listTurns=new List<(string Page,double Millis,double ThroughLayout,int Collections)>();
             int blankChecks=0,emptyRows=0;
@@ -220,6 +221,12 @@ namespace ProbablyAccountant
                 Add("tDaily",57,62,x=>{x.Span=28;x.Dates=true;x.Advanced=true;});
                 Add("journal",1,57,x=>x.Quality=Reconciliation.Unresolved);
                 Add("review",57,57,x=>x.Span=7);
+                for(int sheet=0;sheet<4;sheet++)
+                {
+                    Add("statements",29,56,x=>{x.Sheet=sheet; x.AllLines=true;});
+                    Add("statements",1,7,x=>x.Sheet=sheet);
+                }
+                Add("statements",57,56,x=>x.Span=7);
                 Add("statements",57,57,x=>x.Span=7);
                 Add("statements",57,60,x=>x.Span=7);
                 Add("statements",50,61,x=>x.Sheet=2);
@@ -334,6 +341,8 @@ namespace ProbablyAccountant
                 if(emptyRows<2 || listTurns.Count<24) Emit("insufficient list turns "+listTurns.Count+" blanks="+emptyRows);
                 foreach(var g in listTurns.GroupBy(t=>t.Page)) Timing(g.Key,g.ToList());
                 Timing("sheetTurn",turns);
+                if(reportTurns.Count<20) Emit("statement turn coverage "+reportTurns.Count);
+                Timing("reportTurn",reportTurns);
                 Timing("all",renderedPages);
                 foreach(var g in renderedPages.GroupBy(p=>p.Page).OrderBy(g=>g.Key)) Timing(g.Key,g.ToList());
                 Main.Warn("QA result pages="+count+" labels="+labels+" summaries="+summaries+" flags="+warnings+" synthetic="+
@@ -607,6 +616,116 @@ namespace ProbablyAccountant
                 }
             }
 
+            void CheckReportRows(RectTransform page,string at)
+            {
+                bool trial=v.Page=="trial";
+                int sheet=r.Days==0?1:v.Sheet;
+                var definitions=StatementLayout.Sheets[sheet].Where(line=>line.Show(r,prior,legacy,v.AllLines)).ToArray();
+                var keys=v.Focus??Accounts;
+                var root=(RectTransform)ui.Handle.root.transform;
+                float Right(TextMeshProUGUI text)
+                {
+                    var box=text.rectTransform;
+                    return root.InverseTransformPoint(box.TransformPoint(new Vector3(box.rect.xMax-text.margin.z,0,0))).x;
+                }
+                var header=trial?new[]{"begin","debit","credit","end","prior"}:
+                    prior==null?new[]{"current"}:new[]{"current","prior","diff"};
+                var text=page.GetComponentsInChildren<TextMeshProUGUI>(false);
+                var edges=header.Select(key=>Right(text.First(t=>t.text==T(key) && t.name!="CSA.Cell"))).ToArray();
+                var rows=page.GetComponentsInChildren<Button>(false).Where(b=>b.name=="CSA.Record").ToArray();
+                if(rows.Length!=(trial?keys.Length:definitions.Length)) {Emit(at+" row count "+rows.Length);return;}
+                for(int i=0;i<rows.Length;i++)
+                {
+                    var cells=rows[i].GetComponentsInChildren<TextMeshProUGUI>(false);
+                    var hit=rows[i].GetComponentsInChildren<Button>(false).Where(b=>b.name=="CSA.Prior").ToArray();
+                    if(cells.Length!=edges.Length+1 || hit.Length!=(!trial && prior!=null?1:0))
+                    {Emit(at+" report columns "+i);continue;}
+                    for(int j=0;j<edges.Length;j++)
+                    {
+                        float delta=Right(cells[j+1])-edges[j];
+                        if(Math.Abs(delta)>1) Emit(at+" "+header[j]+" offset "+(int)delta);
+                    }
+                    if(trial)
+                    {
+                        if(cells[4].text!=N(r.End[keys[i]])) Emit(at+" wrong closing account");
+                        continue;
+                    }
+                    var line=definitions[i];
+                    if(cells[1].text!=N(line.Read(r)) || prior!=null && cells[2].text!=N(line.Read(prior)))
+                        Emit(at+" wrong amount "+line.Key);
+                    if(prior==null) continue;
+                    if(!hit[0].targetGraphic.raycastTarget || !hit[0].interactable ||
+                        Vector3.Distance(hit[0].transform.position,cells[2].transform.position)>1)
+                        Emit(at+" prior hit area "+i);
+                    var kind=Navigation.Compare(r,prior);
+                    string expected=kind==Comparison.Ready || kind==Comparison.Unverified?
+                        Signed(line.Read(r)-line.Read(prior)):"—";
+                    if(cells[3].text!=expected) Emit(at+" incorrect change "+line.Key);
+                }
+                if(v.From!=29 || v.To!=56 || v.AllLines || trial && v.Focus!=null) return;
+                int index=trial?0:Array.FindIndex(definitions,x=>x.Key==new[]{"aCost","aGoods","opOut","working"}[sheet]);
+                if(index<0) { Emit(at+" missing test account "+sheet);return; }
+                for(int side=0;side<(trial?1:2);side++)
+                {
+                    var row=scroll.content.GetComponentsInChildren<Button>(false).Where(b=>b.name=="CSA.Record").ElementAt(index);
+                    var target=side==0?row:row.GetComponentsInChildren<Button>(false).Single(b=>b.name=="CSA.Prior");
+                    var expected=side==0?r:prior;
+                    int depth=Back.Count;
+                    target.onClick.Invoke();
+                    if(Back.Count!=depth+1) {Emit(at+" no detail "+side);return;}
+                    string dest=trial?"account":new[]{"journal","account","journal","trial"}[sheet];
+                    if(v.Page!=dest || v.From!=expected.From || v.To!=expected.To || v.Span!=28 ||
+                        !trial && sheet==0 && (v.Activity!=ActivityFilter.Activity || v.Focus.Single()!=A.Cost) ||
+                        !trial && sheet==2 && (v.Activity!=ActivityFilter.Paid || v.CashFlow!=Flow.Operating))
+                        Emit(at+" wrong detail "+sheet+"/"+side);
+                    v=Back.Pop();
+                    Render();
+                    Canvas.ForceUpdateCanvases();
+                }
+                if(trial || sheet!=1) return;
+                var current=r; var former=prior;
+                var owner=ui;
+                var tabNames=new[]{"shortProfit","shortPosition","shortFlow","shortBridge"};
+                var buttons=tabNames.Select(key=>scroll.content.GetComponentsInChildren<Button>(false)
+                    .First(b=>b.GetComponentsInChildren<TextMeshProUGUI>(false).Any(t=>t.text==T(key)))).ToArray();
+                void Switch(int next)
+                {
+                    int gc=GC.CollectionCount(0);
+                    var timer=System.Diagnostics.Stopwatch.StartNew();
+                    buttons[next].onClick.Invoke();
+                    double click=timer.Elapsed.TotalMilliseconds;
+                    Canvas.ForceUpdateCanvases();
+                    timer.Stop();
+                    reportTurns.Add(("reportTurn",click,timer.Elapsed.TotalMilliseconds,GC.CollectionCount(0)-gc));
+                    if(v.Sheet!=next || !ReferenceEquals(owner,ui) || current!=r || former!=prior ||
+                        buttons.Where((b,i)=>(b.name=="CSA.Active")!=(next==i)).Any() ||
+                        !scroll.content.GetComponentsInChildren<TextMeshProUGUI>(false).Any(t=>t.text==StatementCaption(next)+"   ›"))
+                        Emit(at+" wrong sheet after switch "+next);
+                    var active=scroll.content.GetComponentsInChildren<Button>(false).Where(b=>b.name=="CSA.Record").ToArray();
+                    var wanted=StatementLayout.Sheets[next].Where(line=>line.Show(r,prior,legacy,v.AllLines)).ToArray();
+                    if(active.Length!=wanted.Length || active.Length!=usedRows) {Emit(at+" stale rows after switch");return;}
+                    for(int i=0;i<active.Length;i++)
+                    {
+                        var cells=active[i].GetComponentsInChildren<TextMeshProUGUI>(false);
+                        if(cells.Length!=4 || cells[0].text!=T(wanted[i].Key)+"   ›" ||
+                            cells[1].text!=N(wanted[i].Read(current)) || cells[2].text!=N(wanted[i].Read(former)))
+                            Emit(at+" incorrect switched balances "+next);
+                    }
+                }
+                foreach(var next in new[]{3,0,2,3,1,2,0,1}) Switch(next);
+                foreach(bool expanded in new[]{true,false})
+                {
+                    var toggle=scroll.content.GetComponentsInChildren<Button>(false).First(b=>
+                        b.GetComponentsInChildren<TextMeshProUGUI>(false).Any(t=>t.text==T(expanded?"statementExpand":"statementCompact")));
+                    toggle.onClick.Invoke();
+                    Canvas.ForceUpdateCanvases();
+                    if(v.AllLines!=expanded || !ReferenceEquals(current,r) || !ReferenceEquals(former,prior) ||
+                        (usedRows>rows.Length)!=expanded || !ReferenceEquals(owner,ui))
+                        Emit(at+" unnecessary rebuild or incorrect fold");
+                    if(expanded) foreach(var next in new[]{2,0,3,1}) Switch(next);
+                }
+            }
+
             void CheckRatios(RectTransform page,string at)
             {
                 if(r==null || r.Days==0) return;
@@ -781,8 +900,7 @@ namespace ProbablyAccountant
                                     .Where(t=>t.name=="CSA.Band" && t.text==T("amount")).Select(Right).ToArray();
                                 var numbers=page.GetComponentsInChildren<TextMeshProUGUI>(false)
                                     .Where(t=>t.name=="CSA.TNumber").ToList();
-                                if(v.Page=="tDaily")
-                                    numbers.AddRange(page.GetComponentsInChildren<TextMeshProUGUI>(false)
+                                numbers.AddRange(page.GetComponentsInChildren<TextMeshProUGUI>(false)
                                         .Where(t=>t.name=="CSA.Figure" && Math.Abs(t.rectTransform.rect.width-TNumber)<1));
                                 foreach(var number in numbers)
                                     if(!captions.Any(x=>Math.Abs(Right(number)-x)<1))
@@ -805,6 +923,7 @@ namespace ProbablyAccountant
                                 if(left.x<root.rect.xMin+12 || right.x>root.rect.xMax-15)
                                     Emit(at+" out="+key+" x="+(int)left.x+".."+(int)right.x);
                             }
+                            if(v.Page=="statements" || v.Page=="trial") CheckReportRows(scroll.content,at);
                             if(v.Page=="notes") CheckSettings(at);
                             if(v.Page=="ratios") CheckRatios(scroll.content,at);
                             if(v.Page=="charts") CheckChartOptions(scroll.content,at);

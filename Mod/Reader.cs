@@ -29,7 +29,7 @@ namespace ProbablyAccountant
             public LotOrder LotSort;
             public bool SealedOnly, Exact, Individual, SingleAccount, Services, ShowBalances;
             public string Evidence;
-            public bool Full,Weekly,Compare;
+            public bool Full,Weekly,Compare,AllLines;
             public int Sheet,Chart,ChartDay,HistoryUnit,Expanded=-1;
             public float Scroll=1;
             public View Copy() => (View)MemberwiseClone();
@@ -68,7 +68,9 @@ namespace ProbablyAccountant
         static Book Book=>Main.Current;
 #endif
         static CustomUIBuilder ui;
-        static Report r,prior;
+        static ReportWindow reports;
+        static Report r=>reports.Current;
+        static Report prior=>reports.Prior;
         public static string N(decimal value)=>value.ToString(value==decimal.Truncate(value)?"#,##0":"#,##0.00",CultureInfo.InvariantCulture);
         public static void Clear() { Close(); ItemNames.Clear(); Paper.Clear(); mark=null; Back.Clear(); v=null; }
         public static void Close()
@@ -76,7 +78,7 @@ namespace ProbablyAccountant
             if(CustomUIManager.Instance!=null && CustomUIManager.Instance.GetWindow(Window)!=null)
                 CustomUIManager.Instance.CloseWindow(Window);
             ForgetIndex();
-            ui=null; scroll=null; r=prior=null;notice=null;
+            ui=null; scroll=null; reports=default;notice=null;
         }
         public static void Open(bool reports)
         {
@@ -207,14 +209,10 @@ namespace ProbablyAccountant
             ItemNames.Prepare();
             Vector2? pos=ui?.Handle?.root ? ((RectTransform)ui.Handle.root.transform).anchoredPosition : (Vector2?)null;
             int to=Math.Min(v.To,Book.Day-1);
-            int shift=Math.Max(v.Span,Math.Max(1,to-v.From+1));
-            int pFrom=v.From-shift,pTo=v.Full?v.From-1:to-shift;
             bool needsReport=(Dated(v.Page) || v.Page=="notes" && v.Sheet==1) && v.Page!="journal" &&
                 v.Page!="premises" && !(Live(v.Page) && v.To==Book.Day);
-            r=needsReport?new Report(Book,v.From,to):null;
-            prior=needsReport && r.Days>0 && v.Page!="tDaily" && v.Page!="notes" && v.Page!="review" && v.Page!="valuation" && v.Page!="charts"
-                && pFrom>=1 && pTo>=Book.First && pFrom<=pTo?new Report(Book,pFrom,pTo):null;
-            if(prior!=null && prior.Days==0) prior=null;
+            bool compare=v.Page!="tDaily" && v.Page!="notes" && v.Page!="review" && v.Page!="valuation" && v.Page!="charts";
+            reports=needsReport?new ReportWindow(Book,v.From,to,v.Span,v.Full,compare,reports):default;
             bool daily=v.Page=="tDaily" || v.Page=="journal" || v.Page=="voucher" || v.Page=="memoGroup" || v.Page=="lots" || v.Page=="lotCard" || v.Page=="premises";
             string title="C S A     /     "+T(daily?"daily":"reports")+"     ·     "+T("day",Book.Day);
             // Creating a second window with this ID closes the first. Its old
@@ -258,7 +256,7 @@ namespace ProbablyAccountant
                 case "ratios": RatioPage(); break;
                 case "evidence": Evidence(); break;
                 case "valuation": AnalysisPages.Valuation(ui,Book,r,(start,end)=>ReviewSpan(start,end,end-start+1)); break;
-                case "charts": Charts.Show(ui,Book,v.From,to,shift,d=>Jump(d,1,"tDaily"),
+                case "charts": Charts.Show(ui,Book,v.From,to,reports.Shift,d=>Jump(d,1,"tDaily"),
                     v.Chart,v.Weekly,v.Compare,(i,w,c)=>{v.Chart=i;v.Weekly=w;v.Compare=c;},v.ChartDay,d=>v.ChartDay=d); break;
                 case "notes": Settings(); break;
             }

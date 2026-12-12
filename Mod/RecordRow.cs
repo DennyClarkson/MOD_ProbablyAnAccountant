@@ -9,9 +9,9 @@ namespace ProbablyAccountant
 {
     internal static partial class Reader
     {
-        // Every field in a posting or journal row has the same destination.
-        // One raycast target and one callback let the player select the entire
-        // entry. Cell coordinates are relative to a single layout element.
+        // One hit target per posting or journal entry. Report rows can
+        // reserve a separate hit area for an earlier period on the same
+        // piece of paper. Both share one layout element.
         sealed class RecordRow
         {
             readonly RectTransform rect;
@@ -20,7 +20,8 @@ namespace ProbablyAccountant
             readonly PageHint tip;
             readonly List<TextMeshProUGUI> cells=new List<TextMeshProUGUI>(7);
             RectTransform spine,metricLine;
-            Action click;
+            Button previous;
+            Action click,openPrevious;
             int fields;
             float left;
             internal bool Alive=>rect;
@@ -46,24 +47,25 @@ namespace ProbablyAccountant
                 tip=go.AddComponent<PageHint>();
             }
 
-            void Select()
+            void Select()=>Invoke(click);
+            void Invoke(Action action)
             {
                 if(!rect || !rect.gameObject.activeInHierarchy || indexOwner==null || !ReferenceEquals(indexOwner,Book)) return;
-                try { click?.Invoke(); }
+                try { action?.Invoke(); }
                 catch(Exception ex) { Main.Warn(ex.ToString()); }
             }
             internal void Park()
             {
-                click=null;
+                click=openPrevious=null;
                 if(!rect) return;
                 tip.tooltipText="";
                 rect.gameObject.SetActive(false);
                 rect.SetParent(indexLeaf,false);
             }
 
-            internal void Bind(float width,int height,Action open,string hint,bool stripe,bool grouped)
+            internal void Bind(RectTransform parent,float width,int height,Action open,string hint,bool stripe,bool grouped)
             {
-                rect.SetParent(ui.CurrentContainer,false);
+                rect.SetParent(parent,false);
                 rect.sizeDelta=new Vector2(width,height);
                 layout.minWidth=layout.preferredWidth=width;
                 layout.minHeight=layout.preferredHeight=height;
@@ -76,6 +78,8 @@ namespace ProbablyAccountant
             {
                 tip.Dismiss();
                 click=open;
+                openPrevious=null;
+                if(previous) previous.gameObject.SetActive(false);
                 tip.tooltipText=hint;
                 fields=0;
                 left=0;
@@ -133,6 +137,36 @@ namespace ProbablyAccountant
                     Paper.Typeface(text,right);
                 }
                 left+=width+gap;
+            }
+
+            // A child Button receives its own click, without forwarding to
+            // the row. Its image sits under the non-interactive TMP text.
+            // Keep the same parent tooltip for both date ranges.
+            internal void PriorCell(string amount,int width,Action open,bool total)
+            {
+                if(!previous)
+                {
+                    var child=Create(rect,"CSA.Prior");
+                    child.anchorMin=child.anchorMax=child.pivot=new Vector2(0,.5f);
+                    child.SetAsFirstSibling();
+                    var image=child.gameObject.AddComponent<Image>();
+                    previous=child.gameObject.AddComponent<Button>();
+                    previous.targetGraphic=image;
+                    previous.onClick.AddListener(()=>Invoke(openPrevious));
+                    var tint=previous.colors;
+                    tint.colorMultiplier=1;
+                    tint.fadeDuration=0;
+                    tint.normalColor=tint.selectedColor=new Color32(126,86,53,23);
+                    tint.highlightedColor=new Color32(246,199,117,255);
+                    tint.pressedColor=Paper.Mark;
+                    previous.colors=tint;
+                }
+                openPrevious=open;
+                var area=(RectTransform)previous.transform;
+                area.anchoredPosition=new Vector2(left,0);
+                area.sizeDelta=new Vector2(width,layout.preferredHeight);
+                previous.gameObject.SetActive(true);
+                Cell(amount,width,right:true,gap:0,bold:total);
             }
 
             // Keep the account and the supporting reference on separate
@@ -216,8 +250,8 @@ namespace ProbablyAccountant
         // Only rows from this open window are eligible. Park them beneath the
         // index, inactive and unbound. ForgetIndex drops the pool on close,
         // book change or language change. No game item or report is retained.
-        internal const int MaxRecords=Rows*2;
-        static readonly List<RecordRow> records=new List<RecordRow>(MaxRecords);
+        internal static int MaxRecords=>Math.Max(Rows*2,Math.Max(AllAccounts.Length,StatementLayout.Sheets[1].Length));
+        static readonly List<RecordRow> records=new List<RecordRow>(Rows*2);
         static int usedRows;
 
         // A list keeps its original result set only for the lifetime of its
@@ -256,12 +290,14 @@ namespace ProbablyAccountant
             return slot;
         }
 
-        static RecordRow OpenRow(float width,int height,Action open,string hint,bool stripe,bool grouped=false)
+        static RecordRow OpenRow(float width,int height,Action open,string hint,bool stripe,bool grouped=false,
+            RectTransform holder=null)
         {
-            if(usedRows==records.Count) records.Add(new RecordRow(ui.CurrentContainer));
-            else if(!records[usedRows].Alive) records[usedRows]=new RecordRow(ui.CurrentContainer);
+            var parent=holder?holder:ui.CurrentContainer;
+            if(usedRows==records.Count) records.Add(new RecordRow(parent));
+            else if(!records[usedRows].Alive) records[usedRows]=new RecordRow(parent);
             var row=records[usedRows++];
-            row.Bind(width,height,open,hint,stripe,grouped);
+            row.Bind(parent,width,height,open,hint,stripe,grouped);
             return row;
         }
     }

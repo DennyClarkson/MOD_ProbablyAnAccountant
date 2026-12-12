@@ -1240,3 +1240,11 @@ costVoucher,食品券和配给
 costVoucherHint,换券后先存下买券的钱，领货时再转入商品成本。
 costLoss,减值和损失
 costLossHint,减值默认关闭。确认损毁或丢失的物品仍按账面成本记录损失。
+ledgerAccountHint,查看「{0}」的期初、收付和逐笔 T 账
+statementOpen,点科目或金额看明细
+statementOpenTwo,点科目查本期，点上期金额查上期
+statementEffect,明细按对利润的影响列示，费用会显示为负数。
+statementCompact,收起空行  −
+statementExpand,显示全部科目  +
+statementScope,精简表保留有金额的行、发生过收付的科目和主要合计。统一导出始终含完整报表。
+statementIdentity,资产 {0}  =  负债 {1}  +  权益 {2}

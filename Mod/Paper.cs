@@ -324,7 +324,7 @@ namespace ProbablyAccountant
             }
             foreach(var field in controls)
             {
-                if(field is Button btn && btn.name!="Date" && btn.name!="CSA.Record" &&
+                if(field is Button btn && btn.name!="Date" && btn.name!="CSA.Record" && btn.name!="CSA.Prior" &&
                     !btn.GetComponentInParent<TMP_Dropdown>(true) && !btn.GetComponentInParent<TMP_InputField>(true))
                 {
                     ButtonInk(btn,daily);

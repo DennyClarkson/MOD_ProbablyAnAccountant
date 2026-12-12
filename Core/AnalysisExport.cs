@@ -9,73 +9,19 @@ namespace ProbablyAccountant
             // On a fresh week the reader can still show the last sealed
             // position. Do not present zero activity for an empty interval.
             bool positionOnly=PositionOnly;
-            void Value(string sheet,string key,Func<Report,decimal> amount)
+            for(int sheet=0;sheet<StatementLayout.Sheets.Length;sheet++)
             {
-                decimal? now=current.Days>0 || positionOnly && sheet=="position"?amount(current):null;
-                decimal? before=prior==null?null:amount(prior);
-                row(T(sheet),T(key),now,before,comparison==Comparison.Ready || comparison==Comparison.Unverified?
-                    ChartPage.Difference(now,before):null,CompareStatus(),
-                    positionOnly && sheet=="position"?PositionStatus():Quality(current),prior==null?null:Quality(prior));
+                string name=StatementLayout.Titles[sheet];
+                bool position=positionOnly && name=="position";
+                foreach(var line in StatementLayout.Sheets[sheet])
+                {
+                    decimal? now=current.Days>0 || position?line.Read(current):null;
+                    decimal? before=prior==null?null:line.Read(prior);
+                    row(T(name),T(line.Key),now,before,comparison==Comparison.Ready || comparison==Comparison.Unverified?
+                        ChartPage.Difference(now,before):null,CompareStatus(),
+                        position?PositionStatus():Quality(current),prior==null?null:Quality(prior));
+                }
             }
-            Value("profit","aSales",p=>p.Revenue);
-            Value("profit","aCost",p=>p.Cost);
-            Value("profit","gross",p=>p.Gross);
-            foreach(var a in new[]{A.Expense,A.Rent,A.Depreciation,A.Loss})
-                Value("profit","a"+a,p=>p.Activity[a]);
-            Value("profit","expenses",p=>p.Expenses);
-            Value("profit","ebit",p=>p.EBIT);
-            Value("profit","aInterest",p=>p.Interest);
-            Value("profit","aOther",p=>-p.Activity[A.Other]);
-            Value("profit","net",p=>p.Profit);
-
-            foreach(var a in new[]{A.Cash,A.Receivable,A.Prepaid,A.Raw,A.Wip,A.Goods,A.Energy})
-                Value("position","a"+a,p=>p.End[a]);
-            Value("position","inv",p=>p.Inventory);
-            Value("position","xCurrentAssets",p=>p.End.Current);
-            foreach(var a in new[]{A.Equipment,A.Shop,A.Accum}) Value("position","a"+a,p=>p.End[a]);
-            Value("position","fixed",p=>p.End[A.Equipment]+p.End[A.Accum]);
-            Value("position","assets",p=>p.Assets);
-            Value("position","aPayable",p=>-p.End[A.Payable]);
-            Value("position","aRentDue",p=>-p.End[A.RentDue]);
-            Value("position","xCurrentDue",p=>p.End.Due);
-            Value("position","aDebt",p=>p.Debt);
-            Value("position","liabilities",p=>p.Liabilities);
-            foreach(var a in new[]{A.Capital,A.Draw,A.Retained}) Value("position","a"+a,p=>-p.End[a]);
-            Value("position","unclosed",p=>p.End.Earnings);
-            Value("position","owners",p=>p.Equity);
-            Value("position","xUnassigned",p=>-p.End[A.Suspense]);
-            Value("position","positionCheck",p=>p.PositionCheck);
-
-            Value("flow","cashOpen",p=>p.Opening[A.Cash]);
-            Value("flow","opIn",p=>p.Moves.Operating.Received);
-            Value("flow","opOut",p=>-p.Moves.Operating.Paid);
-            Value("flow","fOperating",p=>p.Operating);
-            Value("flow","invIn",p=>p.Moves.Investing.Received);
-            Value("flow","invOut",p=>-p.Moves.Investing.Paid);
-            Value("flow","fInvesting",p=>p.Investing);
-            Value("flow","finIn",p=>p.Moves.Financing.Received);
-            Value("flow","finOut",p=>-p.Moves.Financing.Paid);
-            Value("flow","fFinancing",p=>p.Financing);
-            Value("flow","fUnclassified",p=>p.Unknown);
-            Value("flow","restartCash",p=>p.GapCash);
-            Value("flow","change",p=>p.Cash-p.Opening[A.Cash]);
-            Value("flow","cashEnd",p=>p.Cash);
-            Value("flow","discrepancy",p=>p.CashCheck);
-
-            Value("equity","restartEquity",p=>p.GapEquity);
-            Value("equity","equityCheck",p=>p.EquityCheck);
-            Value("equity","ebit",p=>p.EBIT);
-            Value("equity","operatingOther",p=>p.OperatingOther);
-            Value("equity","noncash",p=>p.NonCash);
-            Value("equity","working",p=>-p.WorkingChange);
-            Value("equity","xStockDifference",p=>p.StockDifference);
-            Value("equity","paidInterest",p=>-p.Interest);
-            Value("equity","fOperating",p=>p.Operating);
-            Value("equity","addInterest",p=>p.Interest);
-            Value("equity","capex",p=>-p.Capex);
-            Value("equity","fcff",p=>p.Free);
-            Value("equity","bridge",p=>p.BridgeCheck);
-            Value("equity","xRemainingBridge",p=>p.BridgeCheck-p.StockDifference);
         }
 
         void History(Row row)

@@ -123,7 +123,7 @@ foreach ($file in $files) {
                 } elseif ($file.Name -eq 'Overview.cs' -and $method -eq 'Slot') {
                     foreach ($key in Find-LocaleLiteral $argsList[2].Expression) { Test-LocaleReference $key $source 0 }
                 } elseif (($file.Name -eq 'Overview.cs' -and $method -eq 'Component') -or
-                          ($file.Name -eq 'Statements.cs' -and $method -in 'Value','Heading') -or
+                          ($file.Name -eq 'StatementLayout.cs' -and $method -eq 'Value') -or
                           ($file.Name -eq 'TAccounts.cs' -and $method -eq 'Bal')) {
                     foreach ($key in Find-LocaleLiteral $first) { Test-LocaleReference $key $source 0 }
                 } elseif ($file.Name -eq 'Reports.cs' -and $method -eq 'Metric') {

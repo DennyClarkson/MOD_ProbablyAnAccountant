@@ -1,16 +1,19 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
 using static ProbablyAccountant.L;
 
 namespace ProbablyAccountant
 {
     internal static partial class Reader
     {
-        static readonly A[] StockAccounts={A.Raw,A.Wip,A.Goods,A.Energy};
-        static readonly A[] Assets=StockAccounts.Concat(new[]{A.Cash,A.Receivable,A.Prepaid,A.Equipment,A.Accum,A.Shop}).ToArray();
-        static readonly A[] Rights=ProbablyAccountant.Book.Income.Concat(new[]{A.Capital,A.Draw,A.Retained}).ToArray();
-        static readonly A[] Operations={A.Sales,A.Cost,A.Expense,A.Rent,A.Depreciation,A.Loss};
+        static readonly A[] StockAccounts=StatementLayout.Stock;
+        static readonly A[] Assets=StatementLayout.Assets;
+        static readonly A[] Rights=StatementLayout.Rights;
+        static readonly A[] Operations=StatementLayout.Operations;
         static void Focus(A[] accounts,Report forPeriod=null,string key=null,Func<Report,decimal> read=null,int stride=0)
         {
             var span=forPeriod??r;
@@ -18,6 +21,7 @@ namespace ProbablyAccountant
                 x.Focus=accounts.Intersect(Accounts).ToArray();x.From=span.From;x.To=span.To;
                 x.Metric=key; x.ReadMetric=read;
                 if(stride>0) x.Span=stride;
+                x.Matched=x.Full?0:span.Expected;
             });
         }
         static void MetricHeading()
@@ -59,12 +63,19 @@ namespace ProbablyAccountant
             foreach(string k in new[]{"begin","debit","credit","end","prior"}) RightLabel(T(k),123,true);
             End();
             var keys=v.Focus??Accounts;
+            int i=0;
             foreach(var a in keys)
             {
-                Row();
-                Link(T("a"+a),()=>Navigate("account",x=>x.Focus=new[]{a}),274);
-                Figure(N(r.Opening[a]),123); Figure(N(r.Debit[a]),123); Figure(N(r.Credit[a]),123);
-                Figure(N(r.End[a]),123,true); Figure(prior==null?"—":N(prior.End[a]),123); End();
+                string name=T("a"+a);
+                var line=OpenRow(919,36,()=>Navigate("account",x=>x.Focus=new[]{a}),
+                    T("ledgerAccountHint",name), (i++&1)!=0);
+                line.Cell(name+"   ›",274);
+                line.Cell(N(r.Opening[a]),123,true);
+                line.Cell(N(r.Debit[a]),123,true);
+                line.Cell(N(r.Credit[a]),123,true);
+                line.Cell(N(r.End[a]),123,true,bold:true);
+                line.Cell(prior==null?"—":N(prior.End[a]),123,true);
+                line.Show();
             }
             // The paper theme in 1.0.1.5 has no separator prefab.
             Rule(919,2);
@@ -93,12 +104,6 @@ namespace ProbablyAccountant
                 x.Until=limit; x.SealedOnly=true;
             }),274);
             End();
-            Row();
-            foreach(string k in new[]{"begin","debit","credit","end","prior"}) RightLabel(T(k),176,true);
-            End();
-            Row();
-            foreach(var t in new[]{r.Opening,r.Debit,r.Credit,r.End,prior?.End}) Figure(t==null?"—":N(t[a]),176);
-            End();
             var refs=new List<PairedLedger.Posting>();
             for(int i=r.FirstPosting;i<r.AfterPostings;i++)
             {
@@ -109,60 +114,187 @@ namespace ProbablyAccountant
             var display=PageIndices(refs.Count,6);
             ui.BeginColumn(TGap,UnityEngine.TextAnchor.UpperLeft);
             THeader(a);
+            Bal("begin",new PairedLedger.Balance(r.Opening,a));
             foreach(int i in display) TPosting(refs[i],true,(i&1)!=0);
             Rule(TWidth,1);
+            PostingTotals(r.Debit[a],r.Credit[a],refs.Count>6);
+            Bal("end",new PairedLedger.Balance(r.End,a));
+            if(prior!=null) Bal("tPrevious",new PairedLedger.Balance(prior.End,a));
             End();
             Compact(T("tAccountNote"),TWidth);
         }
-        static int row;
-        static Comparison comparison;
         static void Shade(bool total)
         {
             var bg=ui.CurrentContainer.gameObject.AddComponent<UnityEngine.UI.Image>();
             bg.raycastTarget=false;
             bg.color=total?new UnityEngine.Color32(55,103,83,43):new UnityEngine.Color32(125,80,38,19);
         }
-        static void Heading(string key)
+        static void StatementDetail(int sheet,StatementLine line,Report period)
         {
-            row=0;
-            comparison=Navigation.Compare(r,prior);
+            if(line.Movement.HasValue)
+            {
+                FlowJournal(period,line.Movement.Value,filter:line.Filter);
+                return;
+            }
+            if(sheet==0)
+            {
+                // Profit contributions exclude opening and closing transfers.
+                // Show the signed effect on profit, like the shop summary.
+                Navigate("journal",x=>{
+                    x.From=period.From; x.To=period.To; x.SealedOnly=true;
+                    x.Matched=x.Full?0:period.Expected;
+                    x.Activity=ActivityFilter.Activity; x.Metric=line.Key; x.Focus=line.Accounts;
+                });
+                return;
+            }
+            if(sheet==1 && line.Individual && period.Days>0)
+            {
+                Navigate("account",x=>{
+                    x.Focus=line.Accounts; x.From=period.From; x.To=period.To;
+                    x.Matched=x.Full?0:period.Expected;
+                });
+                return;
+            }
+            Focus(line.Accounts,period,line.Key,line.Read);
+        }
+
+        const int StatementWidth=902,StatementFigure=171;
+        static void StatementHeading(Report now,Report earlier)
+        {
+            var comparison=Navigation.Compare(now,earlier);
             if(comparison==Comparison.Incomplete)
-                Text(T(Navigation.GapDescription(r,prior)),897,true);
+                Text(T(Navigation.GapDescription(now,earlier)),897,true);
             else if(comparison==Comparison.Unequal || comparison==Comparison.Unverified)
                 Text(T(comparison==Comparison.Unequal?"compareLength":"compareCheck"),897,true);
-            Row(); Text(T(key),prior==null?698:370,true); RightLabel(T("current"),160,true);
-            if(prior!=null) { RightLabel(T("prior"),160,true);RightLabel(T("diff"),160,true); }
-            End();
-        }
-        static void Value(string key,Func<Report,decimal> get,A[] accounts,Flow? flow=null,ActivityFilter filter=ActivityFilter.All)
-        {
-            void Detail(Report p)
-            {
-                if(flow.HasValue) FlowJournal(p,flow.Value,filter:filter);
-                else Focus(accounts,p,key,get);
-            }
+            const int width=StatementWidth,figure=StatementFigure;
+            int nameWidth=width-figure*(earlier==null?1:3);
             Row();
-            bool total=key=="net" || key=="ebit" || key=="gross" || key=="assets" || key=="owners" || key=="cashEnd" || key=="fcff" || key=="liabilities" || key=="expenses" || key=="inv" ||
-                key=="fOperating" || key=="fInvesting" || key=="fFinancing";
-            if((row++&1)!=0 || total) Shade(total);
-            Text(T(key),prior==null?698:370,total);
-            if(total) ui.Last.text.fontStyle=TMPro.FontStyles.Bold;
-            Amount(get(r),()=>Detail(r),160);
-            if(prior!=null)
-            {
-                Amount(get(prior),()=>Detail(prior),160);
-                Figure(comparison==Comparison.Ready || comparison==Comparison.Unverified?N(get(r)-get(prior)):"—",160);
-            }
+            Compact(T(earlier==null?"statementOpen":"statementOpenTwo"),nameWidth,true);
+            RightLabel(T("current"),figure-6,true);
+            if(earlier!=null) {RightLabel(T("prior"),figure-6,true); RightLabel(T("diff"),figure-6,true);}
             End();
+            Rule(width,2);
         }
+
+        static void StatementRows(RectTransform holder,int sheet,Report now,Report earlier)
+        {
+            const int width=StatementWidth,figure=StatementFigure;
+            int nameWidth=width-figure*(earlier==null?1:3);
+            var comparison=Navigation.Compare(now,earlier);
+            bool difference=comparison==Comparison.Ready || comparison==Comparison.Unverified;
+            string here=now.Days>0?"    "+Range(now.From,now.To):"";
+            string there=earlier==null?"":"    "+Range(earlier.From,earlier.To);
+            string help=T(sheet==0?"statementEffect":earlier==null?"statementOpen":"statementOpenTwo");
+            int number=0;
+            foreach(var line in StatementLayout.Sheets[sheet])
+            {
+                if(!line.Show(now,earlier,legacy,v.AllLines)) continue;
+                var value=line.Read(now);
+                var old=earlier==null?0:line.Read(earlier);
+                string label=T(line.Key);
+                string amount=N(value),before=earlier==null?null:N(old);
+                string hint=label+"    "+amount+here;
+                if(earlier!=null) hint+="\n"+T("prior")+"    "+before+there;
+                hint+="\n"+help;
+                Action action=()=>StatementDetail(sheet,line,now);
+                bool stripe=(number&1)!=0;
+                RecordRow record;
+                if(number>=usedRows) record=OpenRow(width,36,action,hint,stripe,line.Total,holder);
+                else
+                {
+                    record=records[number];
+                    record.Replace(action,hint,stripe,line.Total);
+                }
+                number++;
+                record.Cell(label+"   ›",nameWidth,ink:line.Total?Paper.Sea:Paper.Ink,gap:0,bold:line.Total);
+                record.Cell(amount,figure,true,gap:0,bold:line.Total);
+                if(earlier!=null)
+                {
+                    record.PriorCell(before,figure,()=>StatementDetail(sheet,line,earlier),line.Total);
+                    record.Cell(difference?Signed(value-old):"—",figure,true,gap:0);
+                }
+                record.Show();
+            }
+            while(usedRows>number) records[--usedRows].Park();
+        }
+
+        static string StatementCaption(int sheet)
+        {
+            if(sheet==1)
+                return r.PositionCheck==0?T("statementIdentity",N(r.Assets),N(r.Liabilities),N(r.Equity)):
+                    T("positionCheck")+"  "+N(r.PositionCheck);
+            if(sheet==2 && !r.Gap) return T("cashMath",N(r.Opening[A.Cash]),Signed(r.Cash-r.Opening[A.Cash]),N(r.Cash));
+            if(sheet==2 || sheet==3) return T("shopDifference",Signed(r.Activity[A.Cash]),Signed(r.Profit));
+            return T("autoSummary",N(r.Revenue),N(r.Profit),N(r.Cash));
+        }
+
         static void Statements()
         {
             if(r.Days==0 && (r.Gap || r.To<Book.First || r.Expected>0)) { Text(T("none")); return; }
+            var owner=ui;
+            var view=v;
+            var book=Book;
+            var now=r;
+            var earlier=prior;
+            var closed=book.LastClose(book.Day-1);
+            int day=book.Day;
+            string language=Language+T("indexDaily");
+            var tabs=new Button[4];
+            Button expand=null;
+            TextMeshProUGUI summary=null;
+            RectTransform holder=null;
+            string Caption()=>StatementCaption(v.Sheet)+"   ›";
+            string Fold()=>T(v.AllLines?"statementCompact":"statementExpand");
+            void Expand()
+            {
+                Button(Fold(),()=>Turn(v.Sheet,true),255,v.AllLines);
+                expand=ui.Last.button;
+                Hint(T("statementScope"));
+            }
+            void ShowTab(Button tab,bool selected)
+            {
+                tab.name=selected?"CSA.Active":"CSA.Control";
+                Paper.ButtonInk(tab,false);
+            }
+            void Turn(int sheet,bool fold)
+            {
+                if(!ReferenceEquals(owner,ui) || !ReferenceEquals(view,v) || !holder || !expand) return;
+                int last=v.Sheet;
+                if(!fold && last==sheet) return;
+                if(fold) v.AllLines=!v.AllLines;
+                else v.Sheet=sheet;
+                // Rebind only the table. A different save, date, language
+                // or rebuilt seal invalidates the headings and comparisons.
+                if(!ReferenceEquals(Book,book) || book.Day!=day || !ReferenceEquals(closed,book.LastClose(day-1)) ||
+                    Language+T("indexDaily")!=language || !scroll || !scroll.content)
+                {Refresh();return;}
+                if(fold)
+                {
+                    expand.GetComponentInChildren<TextMeshProUGUI>(true).text=Fold();
+                    ShowTab(expand,v.AllLines);
+                }
+                else
+                {
+                    ShowTab(tabs[last],false);
+                    ShowTab(tabs[sheet],true);
+                    summary.text=Caption();
+                    Paper.Typeface(summary);
+                }
+                StatementRows(holder,now.Days==0?1:sheet,now,earlier);
+                scroll.StopMovement();
+                var body=scroll.content;
+                body.anchoredPosition=new Vector2(body.anchoredPosition.x,0);
+                v.Scroll=1;
+            }
             if(r.Days>0)
             {
                 Row(); Shade(true);
-                Compact(T("autoSummary",N(r.Revenue),N(r.Profit),N(r.Cash)),630,true);
-                Compact(T(r.Gap?"coverageGap":r.Provisional?"provisional":r.Estimated?"estimated":"verified"),255,true);
+                Link(Caption(),()=>{
+                    if(v.Sheet==1) Navigate("trial");
+                    else Navigate("overview",x=>x.Explain=view.Sheet>=2);
+                },630);
+                summary=ui.Last.text;
+                Expand();
                 End();
                 if(r.Provisional)
                 {
@@ -174,91 +306,22 @@ namespace ProbablyAccountant
                 for(int i=0;i<sheets.Length;i++)
                 {
                     int page=i;
-                    Button(T(sheets[i]),()=>{v.Sheet=page;Refresh();},221,i==v.Sheet,height:38);
+                    Button(T(sheets[i]),()=>Turn(page,false),221,i==v.Sheet,height:38);
+                    tabs[i]=ui.Last.button;
                 }
                 End();
             }
             else
             {
                 Row(); Shade(true);
-                Compact(T("closedPositionAt")+" "+r.To,622,true);
-                Button(T("tToday"),()=>Jump(Book.Day,1,"tDaily"),260);
+                Compact(T("closedPositionAt")+" "+r.To,422,true);
+                Button(T("tToday"),()=>Jump(Book.Day,1,"tDaily"),202);
+                Expand();
                 End();
             }
-            int sheet=r.Days==0?1:v.Sheet;
-            if(sheet==0)
-            {
-                Heading("profit");
-                Value("aSales",p=>p.Revenue,new[]{A.Sales});
-                Value("aCost",p=>p.Cost,new[]{A.Cost});
-                Value("gross",p=>p.Gross,new[]{A.Sales,A.Cost});
-                foreach(var a in new[]{A.Expense,A.Rent,A.Depreciation,A.Loss}.Intersect(Accounts))
-                    Value("a"+a,p=>p.Activity[a],new[]{a});
-                Value("expenses",p=>p.Expenses,new[]{A.Expense,A.Rent,A.Depreciation,A.Loss});
-                Value("ebit",p=>p.EBIT,Operations);
-                Value("aInterest",p=>p.Interest,new[]{A.Interest});
-                Value("aOther",p=>-p.Activity[A.Other],new[]{A.Other});
-                Value("net",p=>p.Profit,ProbablyAccountant.Book.Income);
-            }
-            if(sheet==1)
-            {
-                Heading("position");
-                foreach(var a in new[]{A.Cash,A.Receivable,A.Prepaid,A.Raw,A.Wip,A.Goods,A.Energy})
-                    Value("a"+a,p=>p.End[a],new[]{a});
-                Value("inv",p=>p.Inventory,StockAccounts);
-                Value("aEquipment",p=>p.End[A.Equipment],new[]{A.Equipment});
-                Value("aShop",p=>p.End[A.Shop],new[]{A.Shop});
-                if(legacy) {
-                    Value("aAccum",p=>p.End[A.Accum],new[]{A.Accum});
-                    Value("fixed",p=>p.End[A.Equipment]+p.End[A.Accum],new[]{A.Equipment,A.Accum});
-            }
-            Value("assets",p=>p.Assets,Assets);
-            Value("aPayable",p=>-p.End[A.Payable],new[]{A.Payable});
-            Value("aRentDue",p=>-p.End[A.RentDue],new[]{A.RentDue});
-            Value("aDebt",p=>p.Debt,new[]{A.Debt});
-            Value("liabilities",p=>p.Liabilities,new[]{A.Payable,A.RentDue,A.Debt});
-            foreach(var a in new[]{A.Capital,A.Draw,A.Retained}) Value("a"+a,p=>-p.End[a],new[]{a});
-            Value("unclosed",p=>p.End.Earnings,ProbablyAccountant.Book.Income);
-            Value("owners",p=>p.Equity,Rights);
-            if(r.End[A.Suspense]!=0 || (prior?.End[A.Suspense]??0)!=0) Value("xUnassigned",p=>-p.End[A.Suspense],new[]{A.Suspense});
-            Value("positionCheck",p=>p.PositionCheck,Accounts);
-            }
-            var cash=new[]{A.Cash};
-            if(sheet==2)
-            {
-                Heading("flow");
-                Value("cashOpen",p=>p.Opening[A.Cash],cash);
-                Value("opIn",p=>p.Moves.Operating.Received,cash,Flow.Operating,ActivityFilter.Received);
-                Value("opOut",p=>-p.Moves.Operating.Paid,cash,Flow.Operating,ActivityFilter.Paid);
-                Value("fOperating",p=>p.Operating,cash,Flow.Operating);
-                Value("invIn",p=>p.Moves.Investing.Received,cash,Flow.Investing,ActivityFilter.Received);
-                Value("invOut",p=>-p.Moves.Investing.Paid,cash,Flow.Investing,ActivityFilter.Paid);
-                Value("fInvesting",p=>p.Investing,cash,Flow.Investing);
-                Value("finIn",p=>p.Moves.Financing.Received,cash,Flow.Financing,ActivityFilter.Received);
-                Value("finOut",p=>-p.Moves.Financing.Paid,cash,Flow.Financing,ActivityFilter.Paid);
-                Value("fFinancing",p=>p.Financing,cash,Flow.Financing);
-                if(r.Moves.HasUnknown || prior!=null && prior.Moves.HasUnknown) Value("fUnclassified",p=>p.Unknown,cash,Flow.Unclassified);
-                if(r.GapCash!=0 || (prior?.GapCash??0)!=0) Value("restartCash",p=>p.GapCash,cash);
-                Value("change",p=>p.Cash-p.Opening[A.Cash],cash);
-                Value("cashEnd",p=>p.Cash,cash);
-                Value("discrepancy",p=>p.CashCheck,cash);
-            }
-            if(sheet!=3) return;
-            Heading("equity");
-            if(r.GapEquity!=0 || (prior?.GapEquity??0)!=0) Value("restartEquity",p=>p.GapEquity,Rights);
-            Value("equityCheck",p=>p.EquityCheck,Rights);
-            Value("ebit",p=>p.EBIT,Operations);
-            Value("operatingOther",p=>p.OperatingOther,new[]{A.Other});
-            Value("noncash",p=>p.NonCash,new[]{A.Depreciation,A.Loss,A.Cost,A.Expense,A.Equipment});
-            Value("working",p=>-p.WorkingChange,StockAccounts.Concat(new[]{A.Receivable,A.Prepaid,A.Payable,A.RentDue}).ToArray());
-            bool stock=r.StockDifference!=0 || (prior?.StockDifference??0)!=0;
-            if(stock) Value("xStockDifference",p=>p.StockDifference,new[]{A.Suspense});
-            Value("paidInterest",p=>-p.Interest,new[]{A.Interest});
-            Value("fOperating",p=>p.Operating,cash,Flow.Operating);
-            Value("addInterest",p=>p.Interest,new[]{A.Interest});
-            Value("capex",p=>-p.Capex,new[]{A.Equipment,A.Shop});
-            Value("fcff",p=>p.Free,Accounts);
-            Value(stock?"xRemainingBridge":"bridge",p=>p.BridgeCheck-p.StockDifference,Accounts);
+            StatementHeading(now,earlier);
+            holder=ui.CurrentContainer;
+            StatementRows(holder,now.Days==0?1:v.Sheet,now,earlier);
         }
     }
 }

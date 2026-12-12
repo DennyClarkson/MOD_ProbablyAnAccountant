@@ -79,6 +79,33 @@ namespace ProbablyAccountant
             End();
         }
 
+        static void Amounts(string label,decimal? amount,bool accent)
+        {
+            if(!amount.HasValue) {TLabel(" ",TSide,28);return;}
+            TLabel(label,TCaption,28,accent:accent);
+            string value=N(amount.Value);
+            TLabel(value,TNumber,28,true,accent);
+            ui.Last.text.name="CSA.Figure";
+            if(value.Length>11) Hint(label+"  "+value);
+        }
+        static void Bal(string key,PairedLedger.Balance pair)
+        {
+            TRow();
+            Amounts(T(key),pair.Left,true);
+            Spine(28);
+            Amounts(T(key),pair.Right,true);
+            End();
+        }
+
+        static void PostingTotals(decimal debit,decimal credit,bool paged)
+        {
+            TRow();
+            Shade(true);
+            string posted=T(paged?"tFullPosted":"tPosted");
+            Amounts(posted,debit,false);Spine(28);Amounts(posted,credit,false);
+            End();
+        }
+
         static RecordRow TPosting(PairedLedger.Posting row,bool oneAccount,bool stripe,RecordRow record=null)
         {
             const int height=46;
@@ -238,34 +265,13 @@ namespace ProbablyAccountant
             if(!t.Observed) {Text(T("tNoRecords"),TWidth,true);return;}
             if(quiet && !v.ShowBalances) { QuietDay(t,JournalFor,today); return; }
 
-            void Amounts(string label,decimal? amount,bool accent)
-            {
-                if(!amount.HasValue) {TLabel(" ",TSide,28);return;}
-                TLabel(label,TCaption,28,accent:accent);
-                string value=N(amount.Value);
-                TLabel(value,TNumber,28,true,accent);
-                ui.Last.text.name="CSA.Figure";
-                if(value.Length>11) Hint(label+"  "+value);
-            }
-            void Bal(string key,PairedLedger.Balance pair)
-            {
-                TRow();
-                Amounts(T(key),pair.Left,true);
-                Spine(28);
-                Amounts(T(key),pair.Right,true);
-                End();
-            }
             ui.BeginColumn(TGap,TextAnchor.UpperLeft);
             THeader(account);
             Bal(account.HasValue?"begin":"allOpening",t.Opening);
             var slots=t.Pages>1?new RecordRow[SheetRows]:null;
             FillSheet(t,slots);
             Rule(TWidth,1);
-            TRow();
-            Shade(true);
-            string posted=T(t.Pages>1?"tFullPosted":"tPosted");
-            Amounts(posted,t.Dr,false);Spine(28);Amounts(posted,t.Cr,false);
-            End();
+            PostingTotals(t.Dr,t.Cr,t.Pages>1);
             Bal(account.HasValue?"end":"allClosing",t.Closing);
             if(account.HasValue && v.From-v.Span>=Book.First && Book.IsClosed(v.To-v.Span) && v.To-v.Span!=v.From-1)
                 Bal("tPrevious",new PairedLedger.Balance(Book.LastClose(v.To-v.Span).End,account));

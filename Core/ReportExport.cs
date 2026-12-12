@@ -36,14 +36,10 @@ namespace ProbablyAccountant
             this.book=book; this.from=from; this.to=to;
             this.translate=translate; this.summary=summary; this.lotName=lotName; this.liveTerms=liveTerms;
             cutoff=Math.Min(to,book.Day-1);
-            current=new Report(book,from,cutoff);
-            shift=Math.Max(span,Math.Max(1,current.Expected));
-            int start=from-shift, end=full?from-1:cutoff-shift;
-            if(current.Days>0 && start>=1 && end>=book.First && start<=end)
-            {
-                var earlier=new Report(book,start,end);
-                if(earlier.Days>0) prior=earlier;
-            }
+            var window=new ReportWindow(book,from,cutoff,span,full);
+            current=window.Current;
+            prior=window.Prior;
+            shift=window.Shift;
             comparison=Navigation.Compare(current,prior);
         }
 
