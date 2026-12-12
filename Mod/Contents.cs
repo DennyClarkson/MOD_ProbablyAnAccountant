@@ -12,7 +12,7 @@ namespace ProbablyAccountant
         // therefore stay visible even at the bottom of a long report.
         static void Contents()
         {
-            ui.BeginColumn(6,TextAnchor.UpperLeft);
+            ui.BeginColumn(4,TextAnchor.UpperLeft);
             var leaf=ui.CurrentContainer;
             var layout=leaf.GetComponent<LayoutElement>()??leaf.gameObject.AddComponent<LayoutElement>();
             layout.ignoreLayout=true;
@@ -22,7 +22,7 @@ namespace ProbablyAccountant
             string current=v.Page=="voucher"?"journal":v.Page=="account"?"trial":v.Page=="review"?"statements":v.Page=="evidence"?"ratios":v.Page;
             for(int i=0;i<Menu.Length;i++)
             {
-                if(i==0 || i==3 || i==6)
+                if(i==0 || i==3 || i==7)
                 {
                     if(i>0) ui.AddSpace(6);
                     Text(T(i==0?"indexDaily":i==3?"indexLedger":"indexAnalysis"),174,true);
@@ -33,8 +33,14 @@ namespace ProbablyAccountant
                     ui.Last.text.fontStyle=FontStyles.Bold;
                 }
                 string page=Menu[i];
-                Button(T(page),()=>{if(page!=v.Page || v.Focus!=null) Navigate(page);},
-                    172,current==page,true,38);
+                Button(T(page),()=>{
+                    if(page=="premises" && page!=v.Page)
+                    {
+                        int day=v.Page=="voucher"?Book.Journal[v.Selected].Day:v.To<v.From?Book.Day:v.To;
+                        OpenShop(day,v.Span==Period.Month?Period.Month:Period.Week);
+                    }
+                    else if(page!=v.Page || v.Focus!=null) Navigate(page);
+                },172,current==page,true,36);
             }
             ui.AddSpace(5);
             Button(T("language")+" · "+(Language=="Auto"?T("auto"):Language),
@@ -89,7 +95,8 @@ namespace ProbablyAccountant
                     T("weekly",startWeek):T("periodDateRange",startWeek,endWeek)):T("periodMulti");
             string dates=cut<v.From?T(v.Span==Period.Month?"emptyMonth":"emptyWeek"):Range(v.From,cut);
             Compact(date+"     "+dates,493,true);
-            if(v.Page=="charts")
+            if(v.Page=="premises") Button(T("rentLive"),()=>OpenShop(Book.Day),218);
+            else if(v.Page=="charts")
                 Button(T("allClosed"),()=>{Push();v.From=Book.First;v.To=Book.Day-1;v.Span=Math.Max(1,v.To-v.From+1);
                     v.Matched=v.ChartDay=0;Refresh();},218,enabled:Book.Day>Book.First);
             else if(!live && v.Page!="valuation" && v.Page!="review")
@@ -97,8 +104,16 @@ namespace ProbablyAccountant
             End();
             Row();
             Button(T("tToday"),()=>GoCurrent(1),167);
-            Button(T("wtd"),()=>GoCurrent(Period.Week),183);
-            Button(T("mtd"),()=>GoCurrent(Period.Month),188);
+            if(v.Page=="premises")
+            {
+                Button(T("tPerWeek"),()=>OpenShop(v.To),183,v.Span==Period.Week);
+                Button(T("tPerMonth"),()=>OpenShop(v.To,Period.Month),188,v.Span==Period.Month);
+            }
+            else
+            {
+                Button(T("wtd"),()=>GoCurrent(Period.Week),183);
+                Button(T("mtd"),()=>GoCurrent(Period.Month),188);
+            }
             if(live && cut==Book.Day) Text(T("open")+"  ·  "+T("day",Book.Day),356,true);
             else if(last!=0) Text(T("cutoff",last),356,true);
             else Text(T("noClose"),356,true);

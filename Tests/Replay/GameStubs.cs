@@ -73,7 +73,7 @@ namespace ProbablyAccountant
         public static readonly Dictionary<string,byte[]> Files = new Dictionary<string,byte[]>();
         public static readonly HashSet<string> DropKeys = new HashSet<string>();
         public static bool DropWrites, DropRemovals, ThrowAfterLedgerWrite;
-        public static string ThrowOnRemove, ThrowGet;
+        public static string ThrowOnRemove, ThrowGet, HiddenKey;
         public static bool ThrowGetOnce;
         public static Action OnWrite, OnSet;
         public static byte[] ReadModDataFileBytes(string id, string key) =>
@@ -101,6 +101,7 @@ namespace ProbablyAccountant
         }
         public static string GetModData(string id, string key, string fallback)
         {
+            if (key == HiddenKey) return fallback;
             if (key == ThrowGet)
             {
                 if (ThrowGetOnce) { ThrowGet = null; ThrowGetOnce = false; }
@@ -124,7 +125,11 @@ namespace ProbablyAccountant
     {
         public static void Open(bool reports) { }
         public static void Clear() { }
-        public static void Close() { }
+        public static bool FailClose;
+        public static void Close()
+        {
+            if (FailClose) throw new InvalidOperationException("Interrupted window close");
+        }
     }
     internal static class Entrances
     {

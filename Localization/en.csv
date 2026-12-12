@@ -191,6 +191,11 @@ cost,Gross cost
 reserve,Deductions
 carrying,Book value
 lotToday,Live costs include today's activity. Select a lot to trace its history.
+lotSort,Sort by
+lotSortId,Lowest ID first
+lotSortNet,Highest value first
+lotSortName,Name (A–Z)
+lotSortQty,Most units first
 on,On
 off,Off
 auto,Follow game
@@ -208,8 +213,8 @@ subtotal,Selected accounts
 periodStart,Opening balances
 tAccountNote,Debits on the left, credits on the right. Select a voucher for details.
 apRatioIntro,Select a ratio for its meaning. Select either input for current-period accounts.
-apCurrent,Left · Days {0}–{1} · {2} closed days
-apPrior,Right · Prior days {0}–{1} · {2} closed days
+apCurrent,Left · Days {0}–{1} · Days closed {2}
+apPrior,Right · Days {0}–{1} · Days closed {2}
 apMean,Averages use each day's opening and closing balances with equal weight per day. Returns cover this period only.
 apEstimate,Opening or period estimates may affect costs and returns.
 apUnitpct,{0}%
@@ -332,8 +337,8 @@ kRentPayment,Rent payment
 kBase,BASE cost estimate
 basePolicy,Confirmed input costs are split by relative output base value. If inputs are unknown the output is estimated at BASE. Unexplained differences remain pending.
 leasePolicy,Rent accrues daily over each renewable week. Grace carries arrears forward. Payment clears the payable. Ownership or a mortgage stops rent and cancels unbilled accruals.
-rentStatus,Live lease · Weekly rent {0} · Arrears {1} · Due in {2} days
-mortgageStatus,Live mortgage · {0} payments left · Weekly instalment {1}
+rentStatus,Live lease · Weekly rent {0} · Arrears {1} · Days to payment {2}
+mortgageStatus,Live mortgage · Payments left {0} · Weekly instalment {1}
 ownedStatus,Shop owned · No further rent
 svcPower,Nightly electricity
 svcClean,Cleaning
@@ -534,7 +539,7 @@ explainOther,Cash or goods could not be matched to the full event.
 giftNote,Free receipt. Only quantities change. No income or cash is posted.
 gapNote,These entries reset opening balances and do not affect operating cash flow.
 correctionNote,Matched to opening stock. Select the original audit vouchers below.
-resultsCount,{0} results
+resultsCount,Results  {0}
 invalidDay,Choose a day from 1 to {0}.
 everyDate,All dates
 clearFilter,Clear filters
@@ -547,7 +552,7 @@ entrySummary,Description
 quality,Status
 freeShort,Zero cost
 closedShort,Closed
-matchesTotal,Total across {0} lots
+matchesTotal,Total  ·  Lots {0}
 knownOnly,Known only
 addInterest,Add back interest expense
 lotQuery,Item, lot ID or account
@@ -607,7 +612,7 @@ basisGrow,Growth carries the seed cost. Water from one identifiable bottle is es
 growthPolicy,Hydroponic batches follow the machine and seed. Water is allocated by use when traced to one bottle. A retained seed is charged only once.
 investmentModel,Model 4 adds back equipment handed over as a noncash cost or expense. A refund for a purchase outside the sample does not reduce projected reinvestment.
 noProceeds,Delivered for zero proceeds.
-compareGap,Some days are missing. Recorded amounts are shown without a change.
+compareGap,Both periods have gaps. Only recorded amounts are shown. Change is unavailable.
 compareLength,Periods differ in length. Compare matching days to see the change.
 compareCheck,One period needs review. Select its status to check before comparing.
 openPrior,Review the prior period's daily closes and checks.
@@ -635,7 +640,7 @@ txnStampIn,Food credit surplus
 txnStampOut,Food credit shortage
 txnStampMismatch,Food credit mismatch
 commissaryBalance,Commissary credit
-stampUnits,Commissary · {0} points    ·    Cost {1}    ·    View redemptions and purchases
+stampUnits,Commissary · Points {0}    ·    Cost {1}    ·    View redemptions and purchases
 stampValue,Quantity is in points. The cost of redeemed stamps passes to goods in proportion to the points spent.
 stampBasis,Previously untracked points use the base value of a genuine stamp, 0.75 per point. Earlier closes stay unchanged.
 stampRedeemed,The stamp’s carrying amount moved to prepaid credit. Redeeming points has no cash effect.
@@ -698,9 +703,54 @@ apInputPV,Divide each week's FCFF by (1 + weekly discount rate) raised to the we
 apInputRounding,Displayed figures are rounded. Calculations use the underlying values.
 apLegacyCapex,Cash capital spending under the original model is {0}.
 traceUnit,Lot cost
-traceCash,All cash
+traceCash,Cash total
 traceCostHelp,Costs follow this lot through each step. Do not add them. Cash covers the entire voucher.
 traceBlank,A dash means not applicable or unavailable. Open the voucher for original details.
 explainFront,Stock or cash changed unexpectedly during counter clearance. Check the closing stocktake.
 quantityTrace,Select a lot to trace its history
 zeroExitNote,Only the quantity of zero-cost stock changed. Cash and profit are unchanged.
+txnPaper,Free paper handover
+txnRemovalCheck,Stock exit to check
+txnLiquidMove,Transfer liquid
+txnLiquidTap,Fill from tap
+txnLiquidDrain,Drain liquid
+txnLiquidCheck,Check liquid transfer
+premises,Rent & property
+shopWeek,Open this week's rent
+rentStart,Opening due
+rentCharge,Rent expense
+rentPaid,Rent paid
+rentEnd,Rent payable
+rentImport,Opening and restart adjustment {0}. Excluded from rent expense.
+rentUntil,Day to voucher {0}
+rentSettlement,Only the adjustment affects today's expense. Payment clears rent payable.
+rentGrace,The grace period carries unpaid rent forward. No cash was paid.
+rentTodayPaid,Today's payment has settled this week's rent.
+rentToday,Today
+rentLive,This week incl. today
+rentNext,{0} due {1}    ·    Book cash {2}    ·    After reserving rent {3}
+shopBalance,Property at cost {0}    ·    Mortgage outstanding {1}
+shopMoney,Purchase cash {0}    ·    New borrowing {1}    ·    Principal paid {2}    ·    Interest {3}
+shopLoanNote,Purchase payments are investing cash flows. Principal is financing and interest is operating.
+shopReview,Some property entries need review. Open their vouchers.
+shopNoRows,No rent or property movements in this period.
+shopEntry,Date & voucher
+shopWhat,Event
+shopCash,Cash paid
+shopFoot,Rent payable follows each voucher. Daily estimates are adjusted on payment or deferral.
+paperNote,This free paper is logged as a handover only. No stock cost was released.
+tapNote,Water from the tap adds no cost. Existing contents and the container keep their combined cost.
+pourNote,Only the liquid used leaves this lot. The container stays in stock.
+liquidReview,Check volumes and costs of both lots. Filtering or unpriced liquid may affect the transfer.
+liquidBasis,Measured volume allocates known costs. A combined container price may need a BASE estimate.
+removalReview,Recorded cash or quantity conflicts with this removal. Check the lots and other disposals.
+rentAfter,Balance due
+shopPrior,Prior week's rent
+shopPeriodStatus,Period · {0}
+txnInfoPaper,Intel slip handover
+infoPaperNote,The fee belongs to the information service. Handing over its slip adds no cost.
+tapeDamaged,Tape {0} (damaged)
+tapeCorrupt,Tape {0} (corrupted)
+rentShort,{0} due {1}    ·    Book cash {2}    ·    Rent shortfall {3}
+comparePriorGap,The prior period has gaps. Only recorded amounts are shown. Change is unavailable.
+compareThisGap,This period has gaps. Only recorded amounts are shown. Change is unavailable.

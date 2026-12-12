@@ -122,9 +122,14 @@ namespace ProbablyAccountant
             Equal("Sample guide  #744",Lot("item/744/aug_id_guide"));
             Equal("Sample wrap  #42 ×2 -> Commissary credit ×5",Details(lot+" ×2 → "+Book.CommissaryKey+" ×5"));
             Equal("Charge · Sample wrap  #42",Lot("power/"+lot));
-            Equal("Tape 3D  #5",Lot("item/5/cassette3d"));
+            Equal("Tape 3 (corrupted)  #5",Lot("item/5/cassette3d"));
+            Equal("Tape 14 (damaged)  #990",Lot("item/990/cassette14l"));
+            Equal("Tape 1  #42",Lot("item/42/cassette1"));
+            foreach(var other in new[]{"cassette1x","cassette15","cassette01","cassette","cassetted","cassette0"})
+                Equal(other,Lot("pool/"+other));
             L.Language="简体中文";
             Prepare();
+            Equal("磁带 14（受损）  #990",Lot("item/990/cassette14l"));
             Equal("测试绷带  #42",Lot(lot));
             Equal("配给站额度",Lot(Book.CommissaryKey));
             Check(ModHelper.Selected==ja,"Overrode the game's locale");
@@ -182,6 +187,7 @@ namespace ProbablyAccountant
             Equal("item/42/",Lot("item/42/"));
             Equal("",Lot(null));
             BottleTrail();
+            LotIndexTests.Run();
             Console.WriteLine("PASS: {0} offline item label checks.",checks);
         }
     }

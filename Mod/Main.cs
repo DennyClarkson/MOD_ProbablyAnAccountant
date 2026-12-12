@@ -137,6 +137,15 @@ namespace ProbablyAccountant
             {
                 Check();
                 var raw=ModHelper.GetModData(Id,key,Missing);
+                // A patched getter can silently return its fallback for an
+                // existing checkpoint or cutoff. Treat disagreement as a read
+                // failure, never as permission to create a new opening.
+                if(ModHelper.GetGameVersion()=="1.0.1.5" && store.modData!=null)
+                {
+                    bool present=store.ModData().TryGetValue(Id+":"+key,out var stored);
+                    if(present ? ReferenceEquals(raw,Missing) || raw!=stored : !ReferenceEquals(raw,Missing))
+                        throw new InvalidOperationException("Inconsistent ModData read: "+key);
+                }
                 // A present null limit, like an empty one, is corrupt.
                 string value=ReferenceEquals(raw,Missing)?null:raw??"";
                 Check(!seen.TryGetValue(key,out var prior) || prior==value ||
@@ -326,14 +335,14 @@ namespace ProbablyAccountant
             next.Reconcile(Economy.Cash);
             owner=store; book=next; fresh=false; sleeping=0;
             log.Log("CSA "+(initial?"new":"loaded")+" day="+book.Day+" cash="+book.Cash+" entries="+book.Journal.Count+
-                " lots="+book.Lots.Count+" checkpoint="+(keys.Token?.Length??0)+" probe="+ModHelper.GetModData(Id,"probe","-"));
+                " lots="+book.Lots.Count+" checkpoint="+(keys.Token?.Length??0));
             Mount();
         }
         static void CloseDay()
         {
             var b=Current;
             if(b==null || sleeping!=b.Day || StoreStation.GetDayCounter()!=b.Day) return;
-            Reader.Close();
+            Safe(Reader.Close);
             b.LeaseClose(owner.IsPayingRent(),owner.rentValue,owner.temporaryRent);
             try { Economy.Audit(b); }
             catch(Exception e) { b.Issue(b.Id("audit")); Warn(e.ToString()); }
@@ -360,8 +369,12 @@ namespace ProbablyAccountant
             {
                 keys.Verify();
                 b.Reconcile(Economy.Cash);
+                int entries=b.Journal.Count;
                 string token=Storage.Encode(b,Write,Read);
-                if(b!=Current || b.Day!=StoreStation.GetDayCounter()) throw new InvalidOperationException("Book changed during save");
+                // Reentrant postings can make the root count disagree with
+                // the last chunk already written. Keep the old token for retry.
+                if(b!=Current || b.Day!=StoreStation.GetDayCounter() || b.Journal.Count!=entries)
+                    throw new InvalidOperationException("Book changed during save");
                 string previous=detachPending?null:keys.Token;
                 try
                 {

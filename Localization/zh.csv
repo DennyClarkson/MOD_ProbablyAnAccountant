@@ -191,6 +191,11 @@ cost,原始成本
 reserve,累计扣减
 carrying,账面价值
 lotToday,当前实物成本台账，含今日交易。点击批次追溯历史。
+lotSort,排序
+lotSortId,编号从小到大
+lotSortNet,账面净额从高到低
+lotSortName,名称升序
+lotSortQty,数量从多到少
 on,开
 off,关
 auto,跟随游戏
@@ -607,7 +612,7 @@ basisGrow,生长投入沿用种子成本。能对应到单瓶的耗水按用量�
 growthPolicy,水培按设备和种子分批。耗水能对应到单瓶时按用量分摊，留种继续结果时不重复扣种。
 investmentModel,模型 4 加回非现金交付设备所计的成本与费用。原购置款在样本期外的退款不抵减预测再投资。
 noProceeds,本次已交付，实收为 0。
-compareGap,期间内有缺日。仅列已记录金额，暂不计算变动。
+compareGap,两期都缺少记录。仅列已记录金额，暂不计算变动。
 compareLength,两期天数不同。切换到同期比较可核对相同天数的变动。
 compareCheck,本期或上期仍有待核事项。点击期间标记可查看原因。
 openPrior,查看上期的日结与核对明细。
@@ -704,3 +709,48 @@ traceBlank,短横线表示不适用或没有可靠明细。点开凭证查看原
 explainFront,清台时的实物或现金变动不一致，请对照日终盘点。
 quantityTrace,点选批次追溯收发
 zeroExitNote,本次只减少零成本物品的数量，现金和损益没有变动。
+txnPaper,零价资料交付
+txnRemovalCheck,库存减少待核
+txnLiquidMove,容器间转液
+txnLiquidTap,龙头接水
+txnLiquidDrain,排空液体
+txnLiquidCheck,转液待核
+premises,房租与产权
+shopWeek,查看该周租金明细
+rentStart,期初应付
+rentCharge,租金费用
+rentPaid,实付房租
+rentEnd,期末应付
+rentImport,期初导入与重建调整 {0}，这部分不计入租金费用。
+rentUntil,当天截至 {0} 的变动
+rentSettlement,前几天已逐日计提。本次只补计差额，付款冲销应付租金。
+rentGrace,宽限保留了欠租。本次没有支付现金。
+rentTodayPaid,今天已向房东付款，本周房租已结清。
+rentToday,今天
+rentLive,回到本周 · 含今日
+rentNext,{0} 应付 {1}     ·     账上现金 {2}     ·     预留后 {3}
+shopBalance,店铺产权 {0}     ·     未还按揭本金 {1}
+shopMoney,购店付款 {0}    ·    新借本金 {1}    ·    归还本金 {2}    ·    支付利息 {3}
+shopLoanNote,首付和买断款列入投资活动，还本列入筹资活动，利息列入经营活动。
+shopReview,本期有未确认的店铺款项，请查看对应凭证。
+shopNoRows,本期还没有房租、购店或按揭凭证。
+shopEntry,日期与凭证
+shopWhat,事项
+shopCash,现金支出
+shopFoot,应付随每笔凭证更新。日常租金按周预估，付款或宽限时按实际结算调整。
+paperNote,这份零价资料只登记交付，不计存货成本。
+tapNote,接水没有产生货款。瓶的成本和原有液体成本合计不变。
+pourNote,只转出已用液体的成本，容器仍留在库存。
+liquidReview,容量变化、过滤过程或瓶内成本无法对应。请查看两端批次和盘点。
+liquidBasis,按液量分配可追溯成本。瓶和液体未分开计价时，按可读的基础价值比例估计。
+removalReview,清理前后的现金或实物数量与账簿不符，请核对库存和本日其他处置。
+rentAfter,应付余额
+shopPrior,上周租金明细
+shopPeriodStatus,整期账簿 · {0}
+txnInfoPaper,情报纸条交付
+infoPaperNote,情报费在购买消息时列支。零价交付纸条只作备查。
+tapeDamaged,磁带 {0}（受损）
+tapeCorrupt,磁带 {0}（损毁）
+rentShort,{0} 应付 {1}     ·     账上现金 {2}     ·     房租还差 {3}
+comparePriorGap,上期缺少记录。上期只列已记录金额，暂不计算变动。
+compareThisGap,本期缺少记录。本期只列已记录金额，暂不计算变动。

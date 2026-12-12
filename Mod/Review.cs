@@ -24,6 +24,7 @@ namespace ProbablyAccountant
             bool good=p.Verified && p.BridgeCheck==0;
             string label=T(good?"verified":p.Gap?"coverageGap":"missingShort");
             if(p.Estimated) label+=" · "+T("estShort");
+            if(v.Page=="premises") label=T("shopPeriodStatus",label);
             Button(label,()=>ReviewSpan(p.From,p.To,span),width,height:33);
             ui.Last.button.name=good?"CSA.Good":"CSA.Alert";
             ui.WithTooltip(T("openChecks"));
@@ -123,6 +124,11 @@ namespace ProbablyAccountant
             if(e.Kind==Kind.Gap) return T("explainGap");
             if(e.Kind==Kind.Seal) return T("explainSeal");
             if(e.Id.StartsWith("commissary.",StringComparison.Ordinal)) return T("explainStamp");
+            if(e.Id.StartsWith("liquid.check",StringComparison.Ordinal)) return T("liquidReview");
+            if(e.Id.StartsWith("theft.mismatch",StringComparison.Ordinal) ||
+                e.Id.StartsWith("seizure.mismatch",StringComparison.Ordinal) ||
+                e.Id.StartsWith("repo.mismatch",StringComparison.Ordinal) ||
+                e.Id.StartsWith("trash.mismatch",StringComparison.Ordinal)) return T("removalReview");
             if(e.Id.StartsWith("front.clear.",StringComparison.Ordinal)) return T("explainFront");
             if(e.Id.StartsWith("afterhours.",StringComparison.Ordinal)) return T("explainOuting");
             if(e.Id.StartsWith("dismantle.",StringComparison.Ordinal)) return T("explainDismantle");

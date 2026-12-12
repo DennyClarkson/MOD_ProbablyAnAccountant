@@ -21,6 +21,7 @@ namespace ProbablyAccountant
             public Func<Report,decimal> ReadMetric;
             public Flow? CashFlow;
             public int Quality, Matched, Until;
+            public LotOrder LotSort;
             public bool SealedOnly, Exact;
             public string Evidence;
             public bool Full,Weekly,Compare;
@@ -48,7 +49,7 @@ namespace ProbablyAccountant
         static A[] Accounts;
         static Kind[] Kinds;
         static bool legacy;
-        static readonly string[] Menu={"tDaily","journal","lots","trial","statements","history","ratios","valuation","charts","notes"};
+        static readonly string[] Menu={"tDaily","journal","lots","trial","statements","history","premises","ratios","valuation","charts","notes"};
         static readonly Stack<View> Back=new Stack<View>();
         static View v,mark;
 #if READER_QA
@@ -58,7 +59,7 @@ namespace ProbablyAccountant
 #endif
         static CustomUIBuilder ui;
         static Report r,prior;
-        public static string N(decimal value)=>value.ToString("#,##0.##",CultureInfo.InvariantCulture);
+        public static string N(decimal value)=>value.ToString(value==decimal.Truncate(value)?"#,##0":"#,##0.00",CultureInfo.InvariantCulture);
         public static void Clear() { Close(); ItemNames.Clear(); Paper.Clear(); mark=null; Back.Clear(); v=null; }
         public static void Close()
         {
@@ -85,7 +86,7 @@ namespace ProbablyAccountant
             v.To=unit==1?Book.Day:Book.Day-1;
             v.Offset=0; Refresh();
         }
-        static bool Live(string page)=>page=="journal" || page=="tDaily";
+        static bool Live(string page)=>page=="journal" || page=="tDaily" || page=="premises";
         static void Navigate(string page,Action<View> init=null)
         {
             Push();
@@ -219,6 +220,7 @@ namespace ProbablyAccountant
                 case "lots": Lots(); break;
                 case "review": Review(); break;
                 case "history": History(); break;
+                case "premises": Premises(); break;
                 case "trial": Ledger(); break;
                 case "account": Account(); break;
                 case "statements": Statements(); break;
@@ -377,6 +379,16 @@ namespace ProbablyAccountant
                 case "afterhours.abandon": return T("txnAbandon");
                 case "story.serpico.food": return T("txnSerpicoFood");
                 case "afterhours.unmatched": return T("txnAfterHoursCheck");
+                case "paper.delivery": return T("txnPaper");
+                case "information.paper": return T("txnInfoPaper");
+                case "theft.mismatch":
+                case "seizure.mismatch":
+                case "repo.mismatch":
+                case "trash.mismatch": return T("txnRemovalCheck");
+                case "liquid.move": return T("txnLiquidMove");
+                case "liquid.tap": return T("txnLiquidTap");
+                case "liquid.drain": return T("txnLiquidDrain");
+                case "liquid.check": return T("txnLiquidCheck");
                 case "power.batch": return T("txnBatchPower");
                 case "barter.reward": return T("txnRewardChoice");
                 case "story.eleanor.food": return T("txnMeals");
@@ -477,6 +489,11 @@ namespace ProbablyAccountant
                 if(e.Id.StartsWith("commissary.buy#",StringComparison.Ordinal)) Text(T("stampPurchased"),890);
                 Button(T("commissaryBalance"),()=>Find(ProbablyAccountant.Book.CommissaryKey),280);
             }
+            if(e.Id.StartsWith("paper.delivery#",StringComparison.Ordinal)) Text(T("paperNote"),890);
+            if(e.Id.StartsWith("information.paper#",StringComparison.Ordinal)) Text(T("infoPaperNote"),890);
+            if(e.Id.StartsWith("liquid.tap/",StringComparison.Ordinal)) Text(T("tapNote"),890);
+            if(e.Id.StartsWith("liquid.move/",StringComparison.Ordinal) || e.Id.StartsWith("liquid.drain#",StringComparison.Ordinal))
+                Text(T("pourNote"),890);
             if(e.Kind==Kind.Gift && e.Lines.Count==0) Text(T("giftNote"),895,true);
             if(ZeroExit(e)) Text(T("zeroExitNote"),895,true);
             if(e.Kind==Kind.Sell && !e.Lines.Any(l=>l.Debit==A.Cash)) Text(T("noProceeds"),895,true);
@@ -535,6 +552,7 @@ namespace ProbablyAccountant
                     Figure(N(gross.Value),130,true);End();
                 }
             }
+            ShopVoucher(i);
             RelatedVouchers(i);
         }
         static void TraceDay(int day,A a) => Navigate("journal",x=>{x.From=x.To=day;x.Span=1;x.Account=Array.IndexOf(Accounts,a)+1;});
@@ -542,7 +560,7 @@ namespace ProbablyAccountant
         static void LotLink(string key,float width,int index=-1)
         {
             string label=ItemNames.At(Book,key,index);
-            Link(ItemNames.Short(label,width>260?36:28),()=>Find(key),width);
+            Link(ItemNames.IndexLabel(label,"",width>260?36:28),()=>Find(key),width);
             ui.WithTooltip((label==key?key:label+"\n"+key).Replace("<","(").Replace(">",")"));
         }
     }

@@ -129,12 +129,14 @@ namespace ProbablyAccountant
                     var bottle = MachineHydroponic.GetWaterSlotItem(__0);
                     if (!s.Current(b) || !Held(bottle) || Host(bottle) != __0 || Quantity(bottle) != 1 ||
                         bottle.uniqueId <= 0 || !Key(bottle).StartsWith("item/", StringComparison.Ordinal) ||
-                        bottle.unitValue <= 0 || bottle.FindAllChildItems().Count != 0) return;
+                        bottle.FindAllChildItems().Count != 0) return;
+                    var share = b.LiquidShare(Key(bottle), bottle.IsTag(WineHelper.WINE_CONTAINER_TAG) ? 0 : bottle.unitValue,
+                        Describe(bottle).Weight, out _);
+                    if (!share.HasValue) return;
                     s.Bottle = bottle;
                     s.BottleKey = Key(bottle);
                     s.Volume = WaterHelper.GetCurrentCapacityUL(bottle);
-                    decimal liquid = bottle.unitValue;
-                    s.LiquidShare = liquid / (liquid + Math.Max(0, WaterHelper.GetContainerPrice(bottle)));
+                    s.LiquidShare = share.Value;
                 });
             }
 

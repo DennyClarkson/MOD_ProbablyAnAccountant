@@ -33,6 +33,8 @@ namespace ProbablyAccountant
                         return null;
                     return Known(lines.Where(l => l.Debit == A.Cost && Stock(l.Credit)).Sum(l => l.Amount));
                 case Kind.Move:
+                    if (e.Id.StartsWith("liquid.move/", StringComparison.Ordinal) && Exact())
+                        return e.InternalCost;
                     if (Voucher("wine.water") && e.Item.Split(DetailSeparators, StringSplitOptions.None).Length == 2
                         && Exact()) return TransferCost(index);
                     return null;

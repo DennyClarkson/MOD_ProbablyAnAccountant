@@ -9,6 +9,69 @@ namespace ProbablyAccountant
         {
             if(!ok) throw new Exception("Lease/BASE "+message);
         }
+        static void ShopChecks()
+        {
+            var b=new Book("week-2",8);
+            b.Opening(A.Cash,516);
+            for(int i=0;i<6;i++){ b.LeaseClose(true,209,0); b.Close(b.Day,b.Cash); }
+            var prior=Storage.Encode(b,null,null);
+            var s=new ShopTrace(b,8,14);
+            Check(s.Expense==179.14m && s.Due==179.14m && s.Rows.Count==6 && !s.PaidToday &&
+                s.Paid==0 && !s.Gap,"live quoted rent is not an extra accrual");
+            b.RentPayment(209); b.RentPayment(209);
+            int stop=b.Journal.Count;
+            s=new ShopTrace(b,14,14,stop);
+            Check(s.Opening==179.14m && s.Expense==29.86m && s.Paid==209 && s.Due==0 &&
+                s.PaidToday && s.Rows.Count==1 && b.Cash==307,"14th day payment and observed cash");
+            b.Post("mortgage.down/14",A.Shop,A.Cash,100,Flow.Investing);
+            b.Post("mortgage.loan/14",A.Shop,A.Debt,500);
+            b.LeaseClose(false,0,0); b.Close(14,b.Cash);
+            Check(new ShopTrace(b,14,14,stop).Property==0,"no later purchase on rent slip");
+            s=new ShopTrace(b,8,14);
+            Check(s.Expense==209 && s.Paid==209 && s.Due==0 && !s.PaidToday &&
+                s.Property==600 && s.Debt==500 && s.Funding==500 && s.TotalCash==309,
+                "full week payment and acquisition");
+            b.Post("mortgage.principal/3",A.Debt,A.Cash,125,Flow.Financing);
+            b.Post("mortgage.interest/3",A.Interest,A.Cash,5,Flow.Operating);
+            for(int i=15;i<=28;i++) b.Close(i,b.Cash);
+            s=new ShopTrace(b,1,28);
+            Check(s.Gap && s.Property==600 && s.Principal==125 && s.Interest==5 &&
+                s.TotalCash==439 && s.Debt==375 && s.Expense==209 && s.Paid==209 &&
+                s.Rows.Count==11,"monthly sweep is not a refund");
+            s=new ShopTrace(b,29,29);
+            Check(s.Property==600 && s.Debt==375 && !s.Rows.Any() && s.TotalCash==0,"opening mortgage position");
+            b=Storage.Decode(prior,"week-2",null);
+            b.RentGrace(209);
+            s=new ShopTrace(b,8,14);
+            Check(s.GraceToday && !s.PaidToday && s.Due==209 && s.Paid==0 && s.Property==0 &&
+                s.Rows.Count==7,"deferral branch replaces the paid future");
+            b.Close(14,b.Cash);
+            for(int i=15;i<=20;i++){ b.LeaseClose(true,220,209); b.Close(i,b.Cash); }
+            b.RentPayment(429); b.Close(21,b.Cash);
+            s=new ShopTrace(b,15,21);
+            Check(s.Opening==209 && s.Expense==220 && s.Paid==429 && s.Due==0 &&
+                s.Rows.Last().Due==0 && s.Adjustment==0,"late rent does not double expenses");
+            b=new Book("rent-import",4);
+            b.Opening(A.Cash,400); b.LeaseOpening(70,100); b.LeaseClose(true,70,100);
+            b.Close(4,b.Cash);
+            s=new ShopTrace(b,4,4);
+            Check(s.Adjustment==130 && s.Expense==10 && s.Due==140 && s.TotalCash==0,"opening due kept separate");
+            b.LeaseClose(true,70,100); // abandoned unclosed day
+            b.ResumeAfterGap(8);
+            b.Opening(A.Cash,300); b.LeaseOpening(77,100); b.LeaseClose(true,77,100);
+            b.Close(8,b.Cash);
+            s=new ShopTrace(b,4,8);
+            Check(s.Adjustment==90 && s.Expense==21 && s.Paid==0 && s.Due==111 && s.Gap &&
+                s.Rows.All(x=>b.Journal[x.Index].Day!=5),"restart excludes provisional tail and its reversal");
+            b.Post("property/9",A.Shop,A.Cash,200,Flow.Investing);
+            b.LeaseClose(false,0,0); b.Close(9,b.Cash);
+            s=new ShopTrace(b,9,9);
+            Check(s.Opening==111 && s.Due==0 && s.Expense==-111 && s.Outlay==200 && s.Paid==0 &&
+                s.Property==200,"cash buyout reverses uncharged rent without a payment");
+            b.Issue(b.Id("mortgage.schedule"));
+            Check(new ShopTrace(b,10,10).Uncertain && !new ShopTrace(b,9,9).Uncertain,
+                "review flag confined to its period");
+        }
         public static void Run()
         {
             var b=new Book("tenant",1);
@@ -90,7 +153,8 @@ namespace ProbablyAccountant
             r=new Report(b,1,1);
             Check(r.Profit==0 && r.Revenue==0 && r.Cash==48 && r.Inventory==33 && !r.Verified,
                 "BASE and incomplete material costs never create sales");
-            Console.WriteLine("Lease and BASE: 15 checks.");
+            ShopChecks();
+            Console.WriteLine("Lease and BASE: 15 checks + 12 property tracing checks.");
         }
     }
 }

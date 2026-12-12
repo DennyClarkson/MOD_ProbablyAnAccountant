@@ -59,7 +59,14 @@ namespace ProbablyAccountant
             Row(); Text(T(v.Focus==null?"total":"subtotal"),274,true);
             foreach(var totals in new[]{r.Opening,r.Debit,r.Credit,r.End}) Figure(N(keys.Sum(a=>totals[a])),123,true);
             End();
-            if(v.Focus!=null) Button(T("all"),()=>{v.Focus=null;Render();});
+            if(v.Focus!=null)
+            {
+                Row();
+                Button(T("all"),()=>{v.Focus=null;Render();},174);
+                if(v.Focus.Any(a=>a==A.Rent || a==A.RentDue || a==A.Debt || a==A.Shop || a==A.Interest))
+                    Button(T("premises"),()=>OpenShop(r.To,v.Span==Period.Month?Period.Month:Period.Week),240);
+                End();
+            }
         }
         static void Account()
         {
@@ -108,9 +115,10 @@ namespace ProbablyAccountant
         {
             row=0;
             comparison=Navigation.Compare(r,prior);
-            if(comparison==Comparison.Incomplete || comparison==Comparison.Unequal || comparison==Comparison.Unverified)
-                Text(T(comparison==Comparison.Incomplete?"compareGap":comparison==Comparison.Unequal?
-                    "compareLength":"compareCheck"),897,true);
+            if(comparison==Comparison.Incomplete)
+                Text(T(r.Complete?"comparePriorGap":prior.Complete?"compareThisGap":"compareGap"),897,true);
+            else if(comparison==Comparison.Unequal || comparison==Comparison.Unverified)
+                Text(T(comparison==Comparison.Unequal?"compareLength":"compareCheck"),897,true);
             Row(); Text(T(key),prior==null?698:370,true); RightLabel(T("current"),160,true);
             if(prior!=null) { RightLabel(T("prior"),160,true);RightLabel(T("diff"),160,true); }
             End();

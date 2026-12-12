@@ -161,6 +161,8 @@ namespace ProbablyAccountant
             int pages=Math.Max(1,(n+pageSize-1)/pageSize);
             Row();
             PageControls(pages);
+            if(a==A.Rent || a==A.RentDue || a==A.Debt || a==A.Shop || a==A.Interest)
+                Button(T("shopWeek"),()=>OpenShop(v.To),244);
             End();
             ui.AddSpace(4);
             Rule(Side*2+14,1);

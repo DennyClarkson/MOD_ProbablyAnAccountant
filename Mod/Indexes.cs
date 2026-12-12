@@ -59,7 +59,11 @@ namespace ProbablyAccountant
         static void Journal()
         {
             if(v.Until>0) Text(T("sourceLimit",VoucherId(v.Until-1)),896,true);
-            if(v.Exact) Text(T("exactLot",ItemNames.Lot(v.Filter)),896,true);
+            if(v.Exact)
+            {
+                Text(T("exactLot",ItemNames.Lot(v.Filter)),896,true);
+                ui.WithTooltip(v.Filter.Replace("<","(").Replace(">",")"));
+            }
             int day=v.From;
             string query=v.Filter;
             void ApplyQuery()
@@ -143,18 +147,19 @@ namespace ProbablyAccountant
                 int i=matches==null?hi-1-row:matches[count-1-row];
                 var e=Book.Journal[i];
                 string id=VoucherId(i), label=Summary(e);
-                string details=string.IsNullOrEmpty(e.Item)?"":ItemNames.Details(e.Item,Book,i);
-                string tooltip=(label+"\n"+(details==""?"":details+"\n")+e.Id).Replace("<","(").Replace(">",")");
+                string details=ItemNames.Details(e.Item,Book,i,v.Exact?v.Filter:null,out string units);
+                string shown=v.Exact?ItemNames.At(Book,v.Filter,i):details;
+                string context=v.Exact && details!=shown+units?shown+units+"\n":"";
+                string tooltip=(label+"\n"+context+(details==""?"":details+"\n")+e.Id).Replace("<","(").Replace(">",")");
                 void Open()=>Navigate("voucher",x=>x.Selected=i);
                 Row();
                 if((stripe++&1)!=0) Shade(false);
                 Button(id,Open,104); ui.WithTooltip(tooltip);
                 Compact(T("day",e.Day),77);
                 Link(label,Open,summary); ui.WithTooltip(tooltip);
-                string shown=v.Exact?ItemNames.At(Book,v.Filter,i):details;
                 if(!string.IsNullOrEmpty(shown))
                 {
-                    Link(ItemNames.Brief(shown,v.Exact?24:29),Open,detail);
+                    Link(v.Exact?ItemNames.IndexLabel(shown,units,24):ItemNames.Brief(shown),Open,detail);
                     ui.WithTooltip(tooltip);
                 }
                 else Compact("—",detail);
@@ -177,7 +182,13 @@ namespace ProbablyAccountant
 
         static void Lots()
         {
-            Text(T("lotToday"));
+            string query=v.Filter;
+            Row();
+            Text(T("lotToday"),586);
+            Compact(T("lotSort"),72,true);
+            Choice(new[]{T("lotSortId"),T("lotSortNet"),T("lotSortName"),T("lotSortQty")},
+                (int)v.LotSort,224,i=>{v.LotSort=(LotOrder)i;v.Filter=query;});
+            End();
             var accounts=StockAccounts.Concat(new[]{A.Equipment}).ToList();
             if(Book.Lots.TryGetValue(ProbablyAccountant.Book.CommissaryKey,out var points))
             {
@@ -189,7 +200,6 @@ namespace ProbablyAccountant
             }
             // A bookmark can outlive a spent credit balance.
             if(v.Account>accounts.Count) v.Account=0;
-            string query=v.Filter;
             void Filter() { v.Filter=query;v.Offset=0;Refresh(); }
             Row();
             Search(query,284,s=>query=s,Filter,"lotQuery");
@@ -200,14 +210,16 @@ namespace ProbablyAccountant
             Button(T("query"),Filter,90);
             Button(T("clearFilter"),ClearFilters,112);
             End();
-            var lots=Book.Lots.Where(x=>{
+            var matches=Book.Lots.Where(x=>{
                 var l=x.Value;
                 if(v.Account>0 && l.Account!=accounts[v.Account-1]) return false;
                 if(v.Quality==1 && !l.Missing || v.Quality==2 && !l.HasEstimatedCost ||
                     v.Quality==3 && (l.Missing || l.Cost!=0)) return false;
-                return v.Filter=="" || Has(x.Key,v.Filter) || Has(l.Type,v.Filter)
-                    || Has(ItemNames.At(Book,x.Key),v.Filter) || Has(ItemNames.Lot(x.Key),v.Filter) || Has(T("a"+l.Account),v.Filter);
-            }).OrderBy(x=>x.Key,StringComparer.Ordinal).ToList();
+                return v.Filter=="" || Has(x.Key,v.Filter) || Has(l.Type,v.Filter) || Has(T("a"+l.Account),v.Filter)
+                    || Has(ItemNames.At(Book,x.Key),v.Filter)
+                    || x.Key.EndsWith("/wine_bottle",StringComparison.Ordinal) && Has(ItemNames.Lot(x.Key),v.Filter);
+            });
+            var lots=LotIndex.Sort(matches,v.LotSort,key=>ItemNames.At(Book,key));
             var display=Paginate(lots);
             if(lots.Count==0) return;
             Row(); Shade(true);
@@ -223,7 +235,7 @@ namespace ProbablyAccountant
             {
                 var lot=p.Value;
                 Row();if((stripe++&1)!=0) Shade(false);
-                LotLink(p.Key,318); Figure(N(lot.Qty),98);
+                LotLink(p.Key,318); Figure(LotIndex.Units(lot.Qty),98);
                 bool unknown=lot.Missing && lot.Cost==0;
                 Figure(unknown?"—":N(lot.Cost),111);Figure(unknown?"—":N(lot.Reserve),111);
                 Figure(unknown?"—":N(lot.Net),111);

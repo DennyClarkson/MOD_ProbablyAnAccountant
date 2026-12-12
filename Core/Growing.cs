@@ -18,7 +18,7 @@ namespace ProbablyAccountant
                 {
                     var bottle = d.Get(water);
                     if (bottle == null || bottle.Qty != 1 || (bottle.Account != A.Goods && bottle.Account != A.Raw)
-                        || fraction <= 0 || fraction > 1)
+                        || fraction < 0 || fraction > 1)
                         d.E.Missing = true;
                     else
                     {

@@ -11,6 +11,7 @@ foreach ($lib in 'Microsoft.CodeAnalysis', 'Microsoft.CodeAnalysis.CSharp') {
 $sources = @(
     Get-ChildItem -LiteralPath (Join-Path $root 'Core') -File -Filter '*.cs'
     Get-Item -LiteralPath (Join-Path $root 'Mod/ItemNames.cs'), (Join-Path $root 'Mod/Language.cs')
+    Get-Item -LiteralPath (Join-Path $root 'Mod/LotIndex.cs')
     Get-ChildItem -LiteralPath (Join-Path $root 'Tests/ItemLabels') -File -Filter '*.cs'
 )
 $trees = foreach ($file in $sources) {

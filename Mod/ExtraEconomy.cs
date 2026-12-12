@@ -380,7 +380,10 @@ namespace ProbablyAccountant
         {
             internal GameItem Source;
             internal int Volume, Till;
-            internal decimal Liquid, Container;
+            internal decimal Liquid, Total;
+            internal Book Owner;
+            internal string Key;
+            internal bool Done;
         }
 
         // Revenue and subsequent collection are already recorded by Economy.
@@ -395,24 +398,27 @@ namespace ProbablyAccountant
                     if (water == null || !GeneralHelper.IsItemEffectivelyOwned(water)) return null;
                     return new Water {
                         Source = water, Volume = WaterHelper.GetCurrentCapacityUL(water),
-                        Liquid = Math.Max(0, water.unitValue), Container = Math.Max(0, WaterHelper.GetContainerPrice(water)),
+                        Owner = Main.Current, Key = Economy.Key(water),
+                        Liquid = water.IsTag(WineHelper.WINE_CONTAINER_TAG) ? 0 : water.unitValue,
+                        Total = Economy.Describe(water).Weight,
                         Till = __3.ReadTagInt("VENDING_CASH")
                     };
                 });
             static void Postfix(GameItem __3, Water __state) => Economy.Observe("fountain.cost", b =>
             {
-                if (__state == null || __3.ReadTagInt("VENDING_CASH") <= __state.Till) return;
+                if (__state == null || __state.Done || __state.Owner != b || __3.ReadTagInt("VENDING_CASH") <= __state.Till) return;
+                __state.Done = true;
                 string key = Economy.Key(__state.Source);
                 int used = __state.Volume - WaterHelper.GetCurrentCapacityUL(__state.Source);
-                if (used <= 0 || used > __state.Volume || __state.Liquid <= 0
+                decimal? share = b.LiquidShare(key, __state.Liquid, __state.Total, out _);
+                if (used <= 0 || used > __state.Volume || !share.HasValue || key != __state.Key
                     || !b.Lots.TryGetValue(key, out var lot) || lot.Qty != 1
                     || (lot.Account != A.Goods && lot.Account != A.Raw))
                 {
                     b.Issue(b.Id("fountain.unmatched"), key);
                     return;
                 }
-                decimal share = __state.Liquid / (__state.Liquid + __state.Container);
-                b.Portion(b.Id("fountain.cost"), key, share * used / __state.Volume);
+                if (share.Value > 0) b.Portion(b.Id("fountain.cost"), key, share.Value * used / __state.Volume);
             });
         }
     }

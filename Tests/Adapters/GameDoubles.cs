@@ -181,6 +181,7 @@ namespace ProbablyAccountant
         {
             var result = stock.Contents().ToList();
             result.AddRange(frontInvinvElement.Contents());
+            if (trashcan != null) result.AddRange(trashcan.FindAllChildItems());
             if (!isBurglary) result.AddRange(hidden.Contents());
             if (includeAfterhour) result.AddRange(afterHours.Contents().Concat(carry.Contents()));
             result.AddRange(vendingMachineElement.Contents());
@@ -291,7 +292,8 @@ namespace ProbablyAccountant
     class ContrabandHelper
     {
         public void DisposeContraband() { }
-        internal static List<GameItem> GetSeizedItems(List<GameItem> items) => items;
+        internal static List<GameItem> GetSeizedItems(List<GameItem> items) =>
+            items.Where(i => !i.IsTag("low-level")).ToList();
     }
     partial class StartingPerkContent
     {

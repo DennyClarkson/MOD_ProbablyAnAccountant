@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using UnityEngine.Localization;
 using UnityEngine.Localization.Settings;
@@ -142,6 +143,19 @@ namespace ProbablyAccountant
                 ? Plain(cached) : null;
         }
 
+        // CassetteHelper.GetCassetteId in 1.0.1.5 uses 1..14 and an
+        // optional condition suffix. Never run an item factory for a title.
+        static string Tape(string id)
+        {
+            if(id.Length<9 || id.Length>11 || !id.StartsWith("cassette",StringComparison.Ordinal)) return null;
+            char last=id[id.Length-1];
+            bool worn=last=='l' || last=='d';
+            string track=id.Substring(8,id.Length-8-(worn?1:0));
+            if(track.Length==0 || track[0]=='0' || !int.TryParse(track,NumberStyles.None,
+                CultureInfo.InvariantCulture,out int n) || n<1 || n>14) return null;
+            return T(!worn?"lotTape":last=='l'?"tapeDamaged":"tapeCorrupt",n);
+        }
+
         internal static string Lot(string key,int depth=0)
         {
             if(string.IsNullOrEmpty(key)) return "";
@@ -160,9 +174,7 @@ namespace ProbablyAccountant
             int split=pool?4:key.IndexOf('/',5);
             if((!pool && split<=5) || split==key.Length-1) return key;
             string id=key.Substring(split+1);
-            string name=Name(key,id);
-            if(name==null && (id=="cassette3d" || id=="cassette4d" || id=="cassette5d" || id=="cassette6d"))
-                name=T("lotTape",id.Substring(8).ToUpperInvariant());
+            string name=Name(key,id)??Tape(id);
             // Keep the numeric ID at the end, where both index compactors
             // preserve it. The raw key stays available for search and audit.
             if(name==null) name=id.Replace('_',' ');
@@ -197,12 +209,13 @@ namespace ProbablyAccountant
             return text.Substring(0,left)+"…"+text.Substring(right);
         }
 
+        static int Units(string text) => text.Sum(c=>c>255?2:1);
+
         // Compact only the index. The voucher, search and tooltip retain the
         // full names. A middle crop can hide the direction of a transfer or
         // the only identifying digits of a multi-item receipt.
         internal static string Brief(string details,int width=29)
         {
-            int Units(string s) => s.Sum(c => c>255 ? 2 : 1);
             if(Units(details)<=width) return details;
             string Side(string value,int budget)
             {
@@ -233,9 +246,44 @@ namespace ProbablyAccountant
             return Side(details,width);
         }
 
-        internal static string Details(string raw,Book book=null,int index=-1)
+        // Only positive quantities and the craft log's explicit used/available
+        // counts have a defined meaning here. Keep the original precision.
+        static bool TraceUnits(string text)
         {
+            int slash=text.IndexOf('/');
+            var format=CultureInfo.InvariantCulture;
+            if(slash<0) return decimal.TryParse(text,NumberStyles.AllowDecimalPoint,format,out decimal n) && n>0;
+            return int.TryParse(text.Substring(0,slash),NumberStyles.None,format,out int used) && used>0 &&
+                int.TryParse(text.Substring(slash+1),NumberStyles.None,format,out int available) && used<=available;
+        }
+
+        // These cells represent one lot, even if its own label contains a dot
+        // or an arrow. Reserve the quantity and ID before shortening the name.
+        internal static string IndexLabel(string label,string units,int width)
+        {
+            if(Units(label)+Units(units)<=width) return label+units;
+            if(Units(units)>width-4) units=" ×…";
+            int budget=width-Units(units);
+            int id=label.LastIndexOf("  #",StringComparison.Ordinal);
+            int tail=id<0?budget/2:Math.Max(budget/2,label.Length-id-1);
+            int left=0,right=label.Length,room=Math.Min(tail,budget-2);
+            while(right>0 && (room-=label[right-1]>255?2:1)>=0) right--;
+            if(right<label.Length && char.IsLowSurrogate(label[right])) right++;
+            string suffix=label.Substring(right)+units;
+            room=width-Units(suffix)-2;
+            while(left<right && (room-=label[left]>255?2:1)>=0) left++;
+            if(left>0 && char.IsHighSurrogate(label[left-1])) left--;
+            return label.Substring(0,left)+"…"+suffix;
+        }
+
+        internal static string Details(string raw,Book book=null,int index=-1) =>
+            Details(raw,book,index,null,out _);
+
+        internal static string Details(string raw,Book book,int index,string exact,out string units)
+        {
+            units="";
             if(string.IsNullOrEmpty(raw)) return "";
+            bool found=false;
             var parts=raw.Split(Separators,StringSplitOptions.None);
             int offset=0;
             var result=new System.Text.StringBuilder();
@@ -249,6 +297,13 @@ namespace ProbablyAccountant
                 }
                 int n=p.LastIndexOf(" ×",StringComparison.Ordinal);
                 string key=n<0?p:p.Substring(0,n);
+                // A finish can mention the same unquantified job and its
+                // quantified output. Two explicit quantities are ambiguous.
+                if(n>0 && key==exact)
+                {
+                    units=!found && TraceUnits(p.Substring(n+2))?p.Substring(n):"";
+                    found=true;
+                }
                 // Finish uses the same key as job and output. Show the
                 // previous state on the input side of this one voucher.
                 int at=index;

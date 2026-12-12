@@ -246,7 +246,8 @@ namespace ProbablyAccountant
                 if(txt.name=="CSA.Print" || txt.name=="Label" && ((Color32)txt.color).r==55) continue;
                 Color32 color=txt.color;
                 Color32 ink=color.r==253 && color.g==210?(daily?Rust:Sea):Ink;
-                txt.color=txt.name=="CSA.Band"?Cream:txt.name=="CSA.Figure"?ValueInk(txt.text,ink):ink;
+                txt.color=txt.name=="CSA.Band"?Cream:txt.name=="CSA.Warning"?Rust:
+                    txt.name=="CSA.Figure"?ValueInk(txt.text,ink):ink;
                 Typeface(txt,txt.name=="CSA.Figure");
             }
             foreach(var btn in root.GetComponentsInChildren<Button>(true))

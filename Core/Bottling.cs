@@ -25,6 +25,21 @@ namespace ProbablyAccountant
                 {
                     if (!target || e.Kind != Kind.Start || !e.Id.StartsWith("wine.start#", StringComparison.Ordinal))
                         break;
+                    var contents = ContentsCost(bottle.Key, i);
+                    // A previous write-down can make gross liquid history and
+                    // the net goods-to-WIP charge incomparable.
+                    foreach (int earlier in PreviousMentions(bottle.Key, i))
+                    {
+                        var prior = Journal[earlier];
+                        if (prior.Kind == Kind.Impairment) contents = null;
+                        if (prior.Kind != Kind.Move) break;
+                    }
+                    if (contents.HasValue)
+                    {
+                        decimal combined = e.Lines.Where(l => l.Item == bottle.Key && l.Debit == A.Wip &&
+                            l.Credit == A.Goods).Sum(l => l.Amount);
+                        if (contents.Value >= 0 && contents.Value <= combined) return combined - contents.Value;
+                    }
                     foundStart = true;
                     continue;
                 }

@@ -46,6 +46,7 @@ namespace ProbablyAccountant
         {
             Console.WriteLine("OFFLINE synthetic callbacks only. Game signatures, patch installation and timing untested.");
             Inventory();
+            DisposalReplay();
             StockUpgrades();
             WholesaleAndValues();
             Trades();
@@ -59,6 +60,7 @@ namespace ProbablyAccountant
             CraftingReplay();
             StackReceiptReplay();
             FermentationReplay();
+            LiquidReplay();
             int production = checks - story;
             VendingAndLease();
             int vending = checks - story - production;

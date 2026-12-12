@@ -32,13 +32,23 @@ namespace ProbablyAccountant
             var test=new Book("synthetic-reader-check",1);
             test.Opening(A.Cash,100000m);
             test.Import(new Part("test/coffee","beans",5),100m);
-            int fill=-1, sale=-1, missing=-1, rental=-1, giftSale=-1, redeem=-1, purchase=-1, guide=-1, left=-1;
+            int fill=-1, sale=-1, missing=-1, rental=-1, giftSale=-1, redeem=-1, purchase=-1, guide=-1, left=-1, paid=-1, loan=-1, tap=-1, pour=-1;
             for(int d=1;d<=57;d++)
             {
                 var p=new Part("printed.sample.item.0000000000000000000000000000000000000","probe");
                 test.Buy(test.Id("test"),200.25m,p);
                 test.Sell(test.Id("test.sale"),345.67m,p);
                 test.Post(test.Id("test.service"),A.Expense,A.Cash,20,Flow.Operating);
+                if(d>=8 && d<=55)
+                {
+                    if(d%7!=0) test.LeaseClose(true,209,d>=22 && d<=28?209:0);
+                    else if(d==21) test.RentGrace(209);
+                    else
+                    {
+                        paid=test.Journal.Count;
+                        test.RentPayment(d==28?418:209);
+                    }
+                }
                 if(d==28) test.Post(test.Id("report.reward"),A.Cash,A.Other,70,Flow.Operating);
                 if(d==57)
                 {
@@ -84,7 +94,22 @@ namespace ProbablyAccountant
             purchase=test.Journal.Count;
             test.Move(test.Id("commissary.buy"),ProbablyAccountant.Book.CommissaryPoints(12),
                 new Part("item/42/topical_bandage_item","topical_bandage_item"));
+            test.LeaseOpening(210,90);
+            test.LeaseClose(false,0,0);
+            test.Post("mortgage.down/60",A.Shop,A.Cash,100,Flow.Investing);
+            loan=test.Journal.Count;
+            test.Post("mortgage.loan/60",A.Shop,A.Debt,800);
+            var jug=new Part("item/111/large_bottled_water","large_bottled_water",1,50);
+            var jar=new Part("item/112/large_bottled_water","large_bottled_water",1,10);
+            test.Buy("jug",20,jug);
+            test.Buy("jar",10,jar);
+            pour=test.Journal.Count;
+            test.Pour(jug,jar,true,700,1000,40,null);
+            tap=test.Journal.Count;
+            test.Tap(jug,false);
             test.Close(60,test.Cash);
+            test.Post("mortgage.principal/3",A.Debt,A.Cash,100,Flow.Financing);
+            test.Post("mortgage.interest/3",A.Interest,A.Cash,5,Flow.Operating);
             test.Close(61,test.Cash);
             foreach(string lang in new[]{"English","简体中文"})
             {
@@ -128,6 +153,15 @@ namespace ProbablyAccountant
                 Add("history",1,61,x=>x.HistoryUnit=7);
                 Add("history",1,61,x=>x.HistoryUnit=28);
                 Add("lots",60,61,x=>x.Account=6);
+                foreach(LotOrder order in Enum.GetValues(typeof(LotOrder))) Add("lots",60,61,x=>x.LotSort=order);
+                foreach(int index in new[]{paid,loan,pour,tap}) Add("voucher",1,61,x=>x.Selected=index);
+                Add("tDaily",1,56,x=>x.Account=Array.IndexOf(Accounts,A.RentDue));
+                Add("premises",8,14);
+                Add("premises",15,21);
+                Add("premises",1,28,x=>x.Offset=2);
+                Add("premises",57,61);
+                Add("premises",62,62);
+                Add("premises",60,61);
                 Add("voucher",60,60,x=>x.Selected=redeem);
                 Add("voucher",60,60,x=>x.Selected=purchase);
                 Add("journal",1,62,x=>{x.Filter=ProbablyAccountant.Book.CommissaryKey;x.Exact=true;});

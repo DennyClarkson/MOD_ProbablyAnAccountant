@@ -114,6 +114,77 @@ namespace ProbablyAccountant
             Economy.Audit(b);
             Check(b.Journal.Last().Kind == Kind.Base && b.Balance(A.Suspense) == -50 &&
                 b.Lots[Economy.Key(book)].Estimated, "unobserved retained guide needs review, not an assumed gift");
+
+            b = GiftDay(14);
+            page = Document("tutorial_page", 0, 743);
+            var paper = Document("newspaper", 0, 895);
+            book = Document(guide, 50, 744);
+            Buy(book, 0);
+            Sale(book, 42);
+            Sale(page, 0); Sale(page, 0);
+            Sale(paper, 0); Sale(paper, 0);
+            var deliveries = b.Journal.Where(e => e.Id.StartsWith("paper.delivery#")).ToList();
+            Check(deliveries.Count == 2 && deliveries.All(e => !e.Missing && !e.Estimated &&
+                e.Kind == Kind.Sell && !e.Lines.Any()) && Book.Mentions(deliveries[0], Economy.Key(page)) &&
+                Book.Mentions(deliveries[1], Economy.Key(paper)), "mixed checkout records free papers once as notes");
+            Check(b.Cash == 142 && b.Balance(A.Cost) == 0 && b.Balance(A.Sales) == -42 &&
+                !b.Lots.Any() && !b.Journal.Any(e => e.Missing), "papers have no money, cost or inventory effect");
+            b = Reload(b);
+            Sale(paper, 0);
+            Check(b.Journal.Count == 5, "free document replay after reload");
+
+            b = GiftDay(14);
+            page = Document("tutorial_page", 0, 1);
+            Buy(page, 8);
+            Sale(page, 0);
+            Check(!b.Lots.Any() && b.Balance(A.Cost) == 8 && !b.Journal.Last().Missing,
+                "booked document retains cost even if current BASE and proceeds are zero");
+            Sale(Document(guide, 50, 2), 0);
+            Check(b.Journal.Last().Missing, "unbooked valuable guide stays under review");
+            Sale(Tagged(Document("newspaper", 0, 3), "BOUGHT_PRICE_TAG"), 0);
+            Check(b.Journal.Last().Missing, "bought-price marker excludes paper shortcut");
+            Sale(Document("newspaper", 0, 4), 10);
+            Check(b.Journal.Last().Missing && b.Balance(A.Sales) == -10, "paid sale cannot use memo shortcut");
+            var packed = Document("notes_case", 0, 5);
+            var insert = packed.children.Add("insert", value: 12, uniqueId: 6);
+            Buy(insert, 12);
+            Sale(packed, 0);
+            Check(b.Journal.Last().Missing && b.Balance(A.Cost) == 20 && !b.Lots.Any(),
+                "document bundle keeps normal cost flow for its contents");
+
+            b = GiftDay(14);
+            GameItem Slip(string id, int n, params string[] tags)
+            {
+                var slip = Tagged(Stock.Add(id, value: 0, uniqueId: n), TypeHelper.DOCUMENT);
+                foreach (var tag in tags) Tagged(slip, tag);
+                return slip;
+            }
+            var intel = Slip("slip", 990, "SLIP_TITLE", "SLIP_BODY", "SLIP_DATA");
+            var inspection = Slip("sec_slip", 991, "title", "body");
+            var order = Slip("procurement_slip", 992, "PROCUREMENT_HEADER", "PROCUREMENT_ORDER_BODY", "PROCUREMENT_DAY");
+            b.Post(b.Id("information"), A.Expense, A.Cash, 50, Flow.Operating);
+            Store.playerCash -= 50;
+            Economy.Audit(b);
+            Check(!Economy.Stock().Any() && b.Journal.Count == 2 && !b.Lots.Any(),
+                "service receipts and order notices do not create unexplained stock at close");
+            Sale(intel, 0);
+            Sale(intel, 0);
+            Check(b.Journal.Count == 3 && b.Journal.Last().Id.StartsWith("information.paper#") &&
+                b.Balance(A.Expense) == 50 && b.Cash == 50 && !b.Journal.Last().Missing,
+                "zero-price intel slip does not expense the market information twice");
+            Sale(inspection, 0);
+            Sale(order, 0);
+            Check(b.Journal.Count == 5 && b.Journal.Skip(3).All(e => e.Id.StartsWith("paper.delivery#") &&
+                !e.Lines.Any() && !e.Missing), "inspection and order papers have no release cost");
+            var bare = Slip("slip", 993, "SLIP_TITLE", "SLIP_BODY");
+            var foreignSlip = Slip("mod_receipt", 994, "SLIP_TITLE", "SLIP_BODY", "SLIP_DATA");
+            var priced = Slip("slip", 995, "SLIP_TITLE", "SLIP_BODY", "SLIP_DATA", "BOUGHT_PRICE_TAG");
+            var valuable = Slip("sec_slip", 996, "title", "body");
+            valuable.unitValue = 18;
+            Check(Economy.Stock().Count == 4, "untagged, modded, bought or valuable notes remain in inventory");
+            foreach (var item in new[] { bare, foreignSlip, priced, valuable }) Sale(item, 0);
+            Check(b.Journal.Skip(5).Count(e => e.Missing) == 4,
+                "no blanket exemption for zero-price vouchers");
         }
     }
 }

@@ -452,6 +452,64 @@ namespace ProbablyAccountant
                 "independent branch unavailable after conflict");
         }
 
+        static void HiddenKeys(Data later)
+        {
+            // A patched getter can silently return the fallback while the
+            // original value remains in the game's backing dictionary.
+            ModHelper.HiddenKey = "ledger";
+            Load(6, later);
+            var saved = Save();
+            ModHelper.HiddenKey = null;
+            Check(Mod.Blocked && !B.HasPosting("sale") && saved["ledger"] == later["ledger"],
+                "hidden token overwritten by a new opening");
+            Load(6, saved);
+            Check(!Mod.Blocked && B.HasPosting("sale"), "hidden token no longer restorable");
+
+            foreach (var key in new[] { "ledger_limit", "ledger_limit_backup" })
+            {
+                var guarded = new Data(later) { [key] = Storage.RecoveryMark(later["ledger"], 5) };
+                ModHelper.HiddenKey = key;
+                Load(6, guarded);
+                saved = Save();
+                ModHelper.HiddenKey = null;
+                Check(Mod.Blocked && !B.HasPosting("sale") && saved[key] == guarded[key] &&
+                    saved["ledger"] == later["ledger"], "hidden recovery limit revived a future sale");
+                Load(6, saved);
+                Check(Mod.Blocked && !B.HasPosting("sale"), "recovered hidden limit lost its original cutoff");
+            }
+        }
+
+        static void SaveDuringPosting(Data later)
+        {
+            // Only the partial final chunk changes. A posting during its write
+            // would otherwise leave the root count ahead of the block's entries.
+            Load(6, later);
+            B.Post("before", A.Receivable, A.Sales, 2);
+            ModHelper.OnWrite = () => {
+                ModHelper.OnWrite = null;
+                B.Post("during", A.Receivable, A.Sales, 3);
+            };
+            var interrupted = Save();
+            Check(Mod.Blocked && interrupted["ledger"] == later["ledger"] && B.HasPosting("during"),
+                "published an inconsistent block after a posting during the write");
+            Load(6, Save());
+            Check(!Mod.Blocked && B.Balance(A.Sales) == -62 && B.HasPosting("during") &&
+                B.HasPosting("before"), "retry lost or duplicated a posting");
+        }
+
+        static void InterruptedClose(Data later)
+        {
+            Load(6, later);
+            ModHook.OnGoingSleepEarly();
+            Reader.FailClose = true;
+            Prefix("BeforeDay");
+            Reader.FailClose = false;
+            StoreStation.Day++;
+            Load(7, Save());
+            Check(!Mod.Blocked && B.IsClosed(6) && B.Balance(A.Sales) == -57,
+                "window error suppressed the day seal and following saves");
+        }
+
         static void NewGame(Data later)
         {
             Load(6, later, "another");
@@ -462,9 +520,11 @@ namespace ProbablyAccountant
             Prefix("NewRun");
             PlayerStore.Instance.runID = "new-run";
             PlayerStore.Instance.saveSlotId = 3;
+            ModHelper.ThrowGet = "probe";
             var first = Save();
+            ModHelper.ThrowGet = null;
             Check(!Mod.Blocked && B.Run == "new-run" && B.First == 1 && B.Journal.Count == 1 &&
-                B.Journal[0].Kind == Kind.Opening && !first.ContainsKey("ledger_limit"),
+                B.Journal[0].Kind == Kind.Opening && first.ContainsKey("ledger") && !first.ContainsKey("ledger_limit"),
                 "initial save carried another run or created a seal");
             Load(1, first, "new-run", slot: 3);
             Check(B.Journal.Count == 1 && B.Cash == 100 && Save()["ledger"] == first["ledger"],
@@ -484,6 +544,9 @@ namespace ProbablyAccountant
             OwnerSwitch(later);
             ReadFailures(later);
             ConcurrentReplacement(later);
+            HiddenKeys(later);
+            SaveDuringPosting(later);
+            InterruptedClose(later);
             NewGame(later);
             mod.OnDisable();
             Check(B == null, "disable retained a book");

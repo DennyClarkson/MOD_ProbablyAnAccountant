@@ -147,6 +147,10 @@ namespace ProbablyAccountant
                     d.Pair(p.Account,A.Cash,price,p.Account==A.Equipment?Flow.Investing:Flow.Operating,p.Key);
                 });
             });
+        // Free papers that are explicitly outside stock can still pass
+        // through the game's checkout. Keep the delivery searchable.
+        internal void DeliverPaper(Part item,bool intel=false) =>
+            Record(Id(intel?"information.paper":"paper.delivery"),Kind.Sell,Detail(new[]{item}),d=>{});
         public void Sell(string id,decimal received,params Part[] items) =>
             Record(id,Kind.Sell,Detail(items),d=>{
                 d.E.Estimated=items.Length>1;

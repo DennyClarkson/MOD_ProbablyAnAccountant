@@ -41,6 +41,7 @@ namespace ProbablyAccountant
             internal Part Body;
             internal GameInventory Origin;
             internal int Water;
+            internal LiquidTransfer.Change Liquid;
             internal bool Done;
             internal readonly Dictionary<GameItem, Part> Before = new Dictionary<GameItem, Part>();
 
@@ -127,10 +128,11 @@ namespace ProbablyAccountant
 
             static void Prefix(GameItem __instance, GameItem __0, out Change __state)
             {
-                __state = null;
-                if (__0?.identifier != "drain") return;
-                __state = Economy.Capture("wine.discard", () =>
+                __state = Economy.Capture("liquid.check", () =>
                 {
+                    var liquid = LiquidTransfer.BeforeTarget(__instance, __0);
+                    if (liquid != null) return new Change { Liquid = liquid };
+                    if (__0?.identifier != "drain") return null;
                     int stage = Stage(__instance);
                     if ((stage != 1 && stage != 2) || !Present(__instance)) return null;
                     var s = Capture(__instance, stage);
@@ -142,6 +144,11 @@ namespace ProbablyAccountant
             static void Postfix(GameItem __instance, GameItem __0, Change __state)
             {
                 if (__state == null) return;
+                if (__state.Liquid != null)
+                {
+                    LiquidTransfer.End(__instance, __0, __state.Liquid);
+                    return;
+                }
                 Economy.Observe("wine.discard", b =>
                 {
                     if (Stage(__instance) != 0 || !__state.Confirm(b, __instance)) return;

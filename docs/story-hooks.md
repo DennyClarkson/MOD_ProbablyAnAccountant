@@ -38,7 +38,7 @@
 
 [社区 Wiki 的 Eleanor 路线](https://probablystolen.wiki.gg/wiki/Eleanor)描述了举报后的二选一奖励、物资箱、食物求助和告别赠礼。以下结算点按本机构建静态核对。攻略中的来访日和标价都不参与记账。
 
-- **免费自选**。三条路线使用 `BarterOfferList.CreateFreeRewardChoice`。切换选项会清掉上次展示的非自有物品。确认时 `AcceptBarter` 先完成顾客交易，再转移柜台所有权。适配器要求同一账套、顾客从未完成变为已完成、`isFreeReward` 为真、现金不变、自有对象只增不减，才记 `barter.reward`。普通易物仍需双向变化。成交时只改变原对象的堆叠数量、夹带补价或赠品同时移出自有物品时，无法可靠分摊，留待核对。
+- **免费自选**。三条路线使用 `BarterOfferList.CreateFreeRewardChoice`。切换选项会清掉上次展示的非自有物品。确认时 `AcceptBarter` 先完成顾客交易，再转移柜台所有权。适配器要求同一账套、顾客从未完成变为已完成、`isFreeReward` 为真、现金不变、自有对象只增不减，才记 `barter.reward`。普通易物仍需双向变化。可核实的原堆数量变化和 `Merge` 合堆按实差记账。多头混合后无法分清数量、夹带补价或赠品同时移出自有物品时，留待核对。
 - **实物援助**。`eleanor4` 的预算为零，可接收食物、零食和饮料。`PlayerStore.SellItem` 先按预算封顶，再把实收额传给 `RunStats.OnItemSold`，最后解除物品所有权。虽然零价不会增加原版销售统计，补丁仍可在回调返回时观察自有主件与子件。仅对这位顾客此次零价交付记 `story.eleanor.food`，其他有偿交易照常确认销售。
 - **物资箱**。`CreateEleanorUncle` 的举报动作和 `AddEleanorCrateTrap` 的延迟动作均可收走 `luxury_supply_crate`。对比动作前后的自有箱子和内容物，按成本池合并核对箱外同类物资。若逮捕失败并恢复归属，净减少为零。若收走成功，只在该次净减少时记 `story.eleanor.crate`，后续销毁不再出库。未取得所有权的展示箱不记损失。举报奖金独立核对。
 - **告别赠礼**。`Eleanor9` 的交付动作只对实增的 `self_refilling_neuroactive_perfume` 记 `story.eleanor.farewell.grant`。重复对话、柜台已满且物品未放入时均不预记。
