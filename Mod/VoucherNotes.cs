@@ -9,6 +9,7 @@ namespace ProbablyAccountant
         static string EstimateBasis(Entry e)
         {
             if (!e.Estimated || e.Kind==Kind.Seal || e.Kind==Kind.Gap) return null;
+            if (e.Id.StartsWith("commissary.open#",StringComparison.Ordinal)) return T("stampBasis");
             if (e.Kind==Kind.Rent || e.Id.StartsWith("opening.rent#",StringComparison.Ordinal)) return T("basisRent");
             if (e.Id.StartsWith("power.batch/service/",StringComparison.Ordinal)) return T("basisPower");
             if (e.Id.StartsWith("personal.drink#",StringComparison.Ordinal)) return T("basisBottle");
@@ -18,7 +19,9 @@ namespace ProbablyAccountant
                 case Kind.Opening: return T("basisOpen");
                 case Kind.Buy: return T("basisPurchase");
                 case Kind.Sell:
-                    return ProbablyAccountant.Book.DetailKeys(e).Skip(1).Any()?T("basisSaleSplit"):T("basisSale");
+                    return ProbablyAccountant.Book.DetailKeys(e)
+                        .Where(k=>!k.StartsWith(ProbablyAccountant.Book.RecyclingPrefix,StringComparison.Ordinal))
+                        .Skip(1).Any()?T("basisSaleSplit"):T("basisSale");
                 case Kind.Finish:
                     return ProbablyAccountant.Book.DetailKeys(e).Skip(2).Any()?T("basisOutputs"):T("basisInherit");
                 case Kind.Adjust:

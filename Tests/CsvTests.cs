@@ -99,6 +99,26 @@ namespace ProbablyAccountant
             Check(before == Snapshot() && book.Cash == 478.75m, "read-only export");
             Check(rows[2][26]=="1.25" && rows[3][26]=="" && rows[2][25]=="", "gross once per sale");
             Transfers();
+            Quantities();
+            VoucherLookupTests.Run();
+        }
+
+        static void Quantities()
+        {
+            var b = new Book("quantity", 1);
+            void Add(string detail, params string[] keys) => b.Journal.Add(new Entry {
+                Day = 1, Id = b.Id("in"), Kind = Kind.Buy, Item = detail,
+                Lines = keys.Select(k => new Line { Item = k, Debit = A.Goods, Credit = A.Cash, Amount = 1 }).ToList()
+            });
+            Add("a ×1 · a ×2 · b ×3 ← c ×2/5 → d ×0 · e ×-1 · f ×.12 · g ×? · g ×1",
+                "a", "b", "b", "c", "d", "e", "f", "g", "", null);
+            Add("a ×1.20", null, "", "a", "a", "b");
+            Add("a", "a");
+            var rows = Read(LedgerCsv.Export(b, 1, 1, k => k, e => e.Id));
+            Check(rows.Skip(1).Select(r => r[17]).SequenceEqual(new[] {
+                "", "3", "", "", "", "", "0.12", "", "", "",
+                "1.2", "1.2", "1.2", "", "", ""
+            }), "only the first row of each unambiguous key has quantity");
         }
 
         static void Transfers()

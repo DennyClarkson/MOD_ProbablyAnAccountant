@@ -73,7 +73,7 @@ namespace ProbablyAccountant
             // basis if the counter happens to return to the same value later.
             if (s.Recycler)
             {
-                string carry = "recycle/progress/" + Economy.Key(s.Machine);
+                string carry = Book.RecyclingPrefix + Economy.Key(s.Machine);
                 if (b.Lots.TryGetValue(carry, out var lot))
                     b.Use(b.Id("recycle.pending"), new Part(carry, lot.Type, lot.Qty, 1, A.Wip), A.Suspense);
             }
@@ -152,10 +152,41 @@ namespace ProbablyAccountant
             b.Finish(b.Id(s.Source + ".finish"), s.Job, outputs.ToArray());
         }
 
+        const decimal Unit = RecyclerHelper.PROGRESS_PER_OUTPUT * RecyclerHelper.PROGRESS_SCALE;
+
+        // SupplyOutputs can initialise a recipe catalogue by creating items.
+        // Read only existing progress tags when the recycler is idle or sold.
+        internal static decimal? RecyclingProgress(GameItem machine)
+        {
+            if (machine.identifier != RecyclerHelper.IDENTIFIER || machine.uniqueId <= 0 ||
+                !machine.IsTag(RecyclerHelper.RECYCLER_TAG) || machine.modifiedState?.dict == null) return null;
+            decimal total = 0;
+            foreach (var pair in machine.modifiedState.dict)
+            {
+                if (!pair.Key.StartsWith(RecyclerHelper.PROGRESS_INT_PREFIX, StringComparison.Ordinal)) continue;
+                if (pair.Value == null || pair.Key.Length == RecyclerHelper.PROGRESS_INT_PREFIX.Length) return null;
+                int value = pair.Value.GetInt();
+                if (value < 0 || value >= Unit) return null;
+                total += value;
+            }
+            return total / Unit;
+        }
+
+        internal static void ReviewRecycling(Book b, string key, decimal quantity,
+            Dictionary<string, List<GameItem>> groups)
+        {
+            string body = key.Substring(Book.RecyclingPrefix.Length);
+            if (!body.StartsWith("item/", StringComparison.Ordinal) ||
+                !body.EndsWith("/" + RecyclerHelper.IDENTIFIER, StringComparison.Ordinal)) return;
+            if (!groups.TryGetValue(body, out var items) || items.Count != 1 ||
+                !items[0].IsGameItemType(TypeHelper.MACHINE) || Economy.Quantity(items[0]) != 1 ||
+                RecyclingProgress(items[0]) != quantity)
+                b.ReviewRecycling(body);
+        }
+
         static void Progress(Book b, Batch s, List<Part> inputs, List<Part> outputs)
         {
-            const decimal unit = RecyclerHelper.PROGRESS_PER_OUTPUT * RecyclerHelper.PROGRESS_SCALE;
-            string carry = "recycle/progress/" + Economy.Key(s.Machine);
+            string carry = Book.RecyclingPrefix + Economy.Key(s.Machine);
             decimal before = 0, after = 0;
             // FlushOutputs has already initialized these lists. Untouched progress
             // remains in the same machine pool at its prior equivalent quantity.
@@ -168,14 +199,15 @@ namespace ProbablyAccountant
                 before += initial;
                 after += current;
             }
-            if ((before > 0 || after > 0) && !Economy.Key(s.Machine).StartsWith("item/", StringComparison.Ordinal))
+            if ((before > 0 || after > 0) && (s.Machine.uniqueId <= 0 ||
+                !Economy.Key(s.Machine).StartsWith("item/", StringComparison.Ordinal)))
                 s.Uncertain = true;
             b.Lots.TryGetValue(carry, out var lot);
             // A mid-game installation can see progress without any opening
             // ledger lot. Pass that input to Start as missing, or every future
             // partial run would be rejected until all bars hit zero at once.
-            if (lot != null && lot.Qty != before / unit) s.Uncertain = true;
-            if (before > 0) inputs.Add(new Part(carry, carry, before / unit, 1, A.Wip));
+            if (lot != null && lot.Qty != before / Unit) s.Uncertain = true;
+            if (before > 0) inputs.Add(new Part(carry, carry, before / Unit, 1, A.Wip));
             if (after > 0)
             {
                 // A progress bar has no standalone BASE. Retain the equivalent
@@ -183,7 +215,7 @@ namespace ProbablyAccountant
                 // actual outputs by their own BASE. Never spawn a sample item.
                 decimal made = outputs.Sum(p => p.Qty);
                 decimal weight = made == 0 ? 1 : outputs.Sum(p => p.Qty * (p.Weight > 0 ? p.Weight : 1)) / made;
-                outputs.Add(new Part(carry, carry, after / unit, weight, A.Wip));
+                outputs.Add(new Part(carry, carry, after / Unit, weight, A.Wip));
             }
         }
 

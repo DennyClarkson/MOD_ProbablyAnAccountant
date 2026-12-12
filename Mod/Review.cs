@@ -50,6 +50,14 @@ namespace ProbablyAccountant
             End();
             if(index.FirstMissing!=0)
                 Text(T("reviewGap",Range(index.FirstMissing,index.LastMissing)),895,true);
+            if(r.GapCash!=0 || r.GapEquity!=0)
+            {
+                Text(T("restartChanges",N(r.GapCash),N(r.GapEquity)),890,true);
+                Button(T("restartTrace"),()=>Navigate("journal",x=>{
+                    x.From=r.From;x.To=r.To;x.Span=v.Span;
+                    x.SealedOnly=true; x.Type=Array.IndexOf(Kinds,Kind.Gap)+1;
+                }),285);
+            }
             if(r.End[A.Suspense]!=0)
             {
                 Row();
@@ -114,6 +122,8 @@ namespace ProbablyAccountant
         {
             if(e.Kind==Kind.Gap) return T("explainGap");
             if(e.Kind==Kind.Seal) return T("explainSeal");
+            if(e.Id.StartsWith("commissary.",StringComparison.Ordinal)) return T("explainStamp");
+            if(e.Id.StartsWith("recycle.orphan",StringComparison.Ordinal)) return T("explainRecycle");
             if(e.Id.StartsWith("mortgage.",StringComparison.Ordinal)) return T("explainMortgage");
             if(e.Id.StartsWith("power.unmatched",StringComparison.Ordinal)) return T("explainPower");
             if(e.Kind==Kind.Adjust && e.Lines.Any(l=>l.Flow==Flow.Unclassified)) return T("explainCash");

@@ -204,7 +204,7 @@ compareItems,Prior matches
 query,Filter
 policynow,Write-downs at cutoff
 unknown,Unverified
-subtotal,Recorded amount
+subtotal,Selected accounts
 periodStart,Opening balances
 tAccountNote,Debits on the left, credits on the right. Select a voucher for details.
 apRatioIntro,Select a ratio for its meaning. Select either input for current-period accounts.
@@ -626,3 +626,35 @@ txnJunker,Salvage tools
 txnCartelKit,First contract kit
 txnCheng,Cheng gift
 txnCharity,Charity gift
+txnStampOpening,Opening food credit
+txnStampRedeem,Redeem food stamp
+txnStampBuy,Commissary purchase
+txnStampIn,Food credit surplus
+txnStampOut,Food credit shortage
+txnStampMismatch,Food credit mismatch
+commissaryBalance,Commissary credit
+stampUnits,Commissary · {0} points    ·    Cost {1}    ·    View redemptions and purchases
+stampValue,Quantity is in points. The cost of redeemed stamps passes to goods in proportion to the points spent.
+stampBasis,Previously untracked points use the base value of a genuine stamp, 0.75 per point. Earlier closes stay unchanged.
+stampRedeemed,The stamp’s carrying amount moved to prepaid credit. Redeeming points has no cash effect.
+stampPurchased,The goods absorb the share of prepaid cost corresponding to points spent. No cash changed hands.
+explainStamp,The ticket, point balance or delivery did not reconcile. Check the station balance and inventory.
+apStamps,Food stamps become prepaid credit at carrying cost. Purchases transfer that cost by points used, without further cash payment. A pre-existing balance is estimated at 0.75 per point.
+invalidPage,Enter a page number from 1 to {0}.
+pageGo,Go
+pageNumber,Page
+tFullPosted,Period total
+historyAll,All periods
+historyWeek,Weeks only
+historyMonth,Months only
+historyPeriod,Period
+historyTip,Select a period for statements or an amount for its records. Each month already includes its weeks.
+txnRecycleOrphan,Unmatched recycler work
+historyCash,Cash from ops.
+historyTrace,Select a period for statements, an amount for its records or the status to review the books.
+explainRecycle,The machine or progress no longer matches the ledger. Residual cost went to suspense.
+restartCash,Cash reset on reopening
+restartEquity,Equity reset on reopening
+restartChanges,The reopening changed cash by {0} and equity by {1}. The missing days have no breakdown. These changes are excluded from cash flows and profit.
+restartTrace,View restart vouchers
+traceActivity,The result above excludes month-end transfers. The trial balance below includes them.

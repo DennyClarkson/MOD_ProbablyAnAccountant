@@ -48,6 +48,22 @@ namespace ProbablyAccountant
                 Dcf.AtClose(b,b.LastClose(14).Seal)?.Equity==old.Valuation &&
                 new Report(b,15,15).Profit==35 && b.Cash==475 && b.Lots.Count==0,"mixed models after upgrade");
             Check(history.Load(token).Lots["job"].Qty==1,"old checkpoint after continuation");
+
+            b.Post("abandoned",A.Cash,A.Sales,70,Flow.Operating);
+            b.ResumeAfterGap(19);
+            b.Opening(A.Cash,500);
+            while(b.Day<=49)
+            {
+                b.Post(b.Id("daily"),A.Cash,A.Sales,10,Flow.Operating);
+                b.Close(b.Day,b.Cash);
+            }
+            b=history.Replay(b);
+            Check(b.LastClose(14).Seal.Valuation==old.Valuation &&
+                Dcf.AtClose(b,b.LastClose(19).Seal)?.Reason=="dcfGap" &&
+                Dcf.AtClose(b,b.LastClose(48).Seal)?.Reason=="dcfGap" &&
+                b.LastClose(49).Seal.Valuation.HasValue,"gap blocks only samples that include it");
+            foreach(var seal in b.Journal.Where(e=>e.Kind==Kind.Seal))
+                Check(Dcf.AtClose(b,seal)!=null,"replay historical forecast across restarts "+seal.Day);
         }
 
         static void MissingDays()
@@ -81,7 +97,9 @@ namespace ProbablyAccountant
                 "unsealed historical tail in first partial week");
             var across=new Report(b,4,8);
             Check(across.Gap && !across.Complete && across.Days==2 && across.Revenue==13 &&
-                across.Operating==13 && across.Cash==248 && across.Inventory==0,"gap combined activity");
+                across.Operating==13 && across.Cash==248 && across.Inventory==0 &&
+                across.GapCash==135 && across.GapEquity==120 && across.CashCheck==0 &&
+                across.EquityCheck==0,"gap combined activity and changes between sealed segments");
             var resumed=new Report(b,8,8);
             Check(resumed.Gap && resumed.Opening[A.Cash]==240 && resumed.Opening.Inventory==0 &&
                 resumed.CashCheck==0 && resumed.EquityCheck==0,"restart uses new opening");
@@ -94,6 +112,85 @@ namespace ProbablyAccountant
             b.Close(9,248);
             var next=new Report(b,9,9);
             Check(next.Verified && !next.Estimated && next.Cash==248,"old estimated stock after gap");
+        }
+
+        static void RepeatedGaps()
+        {
+            var b=new Book("run",24);
+            var goods=new Part("unit","goods");
+            b.Opening(A.Cash,100);
+            b.Import(goods,20,false);
+            b.Sell("first",40,goods);
+            b.Close(24,140);
+            b.Post("abandoned.sale",A.Cash,A.Sales,900,Flow.Operating);
+            b.ResumeAfterGap(26);
+            b.Opening(A.Cash,500);
+            b.Import(new Part("abandoned","stock"),99);
+            // This replacement was itself abandoned before a close.
+            b.ResumeAfterGap(28);
+            b.Opening(A.Cash,250);
+            b.Issue("import.warning");
+            b.Opening(A.Debt,-50);
+            b.Import(new Part("unit","goods",2),70,false);
+            b.Sell("second",89,goods);
+            b.Close(28,339);
+            // An upgrade on the first day of the next month admits capital
+            // today. It must not be absorbed into the previous restart.
+            b.OpenCommissary(40,true);
+            b.AdvanceGeorgioLoan(9,9);
+            b.Post("third",A.Cash,A.Sales,20,Flow.Operating);
+            b.Close(29,350);
+            b.Post("abandoned.fee",A.Expense,A.Cash,45,Flow.Operating);
+            b.ResumeAfterGap(32);
+            b.Opening(A.Cash,115);
+            b.OpenCommissary(20,false);
+            b.Opening(A.Debt,-10);
+            b.Post("reward",A.Cash,A.Other,7,Flow.Operating);
+            b.Close(32,125); // 3 unclassified, independent of either gap.
+            b=new History().Replay(b);
+
+            var empty=new Report(b,25,27);
+            Check(empty.Gap && empty.Days==0 && empty.Cash==140 && empty.Opening[A.Cash]==140 &&
+                empty.GapCash==0 && !empty.Estimated,"no seal in range keeps the last closed position");
+            Check(new TAccount(b,A.Cash,25,25).Closing==1040 && new TAccount(b,A.Cash,26,26).Closing==500,
+                "working ledger retains both abandoned days");
+            var priorMonth=new Report(b,1,28);
+            Check(priorMonth.Days==2 && priorMonth.Gap && !priorMonth.Estimated &&
+                priorMonth.GapCash==110 && priorMonth.GapEquity==130 && priorMonth.End[A.Prepaid]==0,
+                "an abandoned estimated lot and a later capital voucher stay outside the closed month");
+            for(int start=25;start<=28;start++)
+            {
+                var part=new Report(b,start,29);
+                Check(part.Gap && !part.Verified && part.Days==2 && part.Expected==30-start &&
+                    part.Opening[A.Cash]==250 && part.Opening.Equity==270 && part.Opening.Inventory==70 &&
+                    b.Journal[part.FirstPosting].Id=="second" && part.GapCash==0 && part.GapEquity==0 &&
+                    part.Cash==350 && part.Equity==374 && part.Profit==74 && part.Activity[A.Capital]==-30 &&
+                    part.CashCheck==0 && part.EquityCheck==0 && part.BridgeCheck==0,
+                    "first observed opening excludes abandoned days "+start);
+                foreach(A a in Enum.GetValues(typeof(A)))
+                    Check(b.Journal.Take(part.OpeningLimit(b)).SelectMany(e=>e.Lines).Sum(l=>l.Delta(a))==
+                        part.Opening[a],"opening voucher trace "+a);
+            }
+            var month=new Report(b,29,31);
+            Check(month.Days==1 && month.Gap && month.Opening[A.Cash]==339 && month.Opening[A.Prepaid]==0 &&
+                month.End[A.Prepaid]==30 && month.Investing==-9 && month.Operating==20 && month.Cash==350 &&
+                month.EquityCheck==0 && month.CashCheck==0 && month.GapCash==0 && month.GapEquity==0,
+                "month opening and trailing unsealed activity");
+            var all=new Report(b,24,32);
+            Check(all.Gap && !all.Complete && all.Days==4 && all.GapCash==-125 && all.GapEquity==-124 &&
+                all.Operating==156 && all.Investing==-9 && all.Profit==101 && all.Cash==125 &&
+                all.Unknown==3 && all.CashCheck==3 && all.EquityCheck==0 && all.BridgeCheck==0 &&
+                all.Ratios().All(x=>!x.Value.HasValue) &&
+                Navigation.Compare(all,new Report(b,29,29))==Comparison.Incomplete,
+                "keep the actual cash discrepancy and block comparison");
+            var starts=Reconciliation.Daily(b,all,t=>t.Assets);
+            Check(starts.Select(p=>p.Start).SequenceEqual(new decimal[]{120,320,374,130}) &&
+                starts.Average(p=>p.Mean)==all.MeanAssets && all.MeanAssets==252.75m &&
+                all.MeanInventory==24.375m && all.MeanEquity==224.875m,
+                "use each observed opening exactly once in daily means");
+            foreach(A a in Enum.GetValues(typeof(A)))
+                Check(all.Opening[a]+all.Debit[a]-all.Credit[a]==all.End[a] &&
+                    all.End[a]==new TAccount(b,a,24,32).Closing,"all restart trial legs "+a);
         }
 
         static void Power()
@@ -258,6 +355,7 @@ namespace ProbablyAccountant
         {
             Legacy();
             MissingDays();
+            RepeatedGaps();
             Comparisons();
             Power();
             Lease();

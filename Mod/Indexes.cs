@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using TMPro;
 using static ProbablyAccountant.L;
@@ -109,10 +110,19 @@ namespace ProbablyAccountant
                 i=>{v.CashFlow=i==0?(Flow?)null:flows[i-1];ApplyQuery();});
             End();
 
-            int lo=Book.FirstIndex(v.From),hi=v.Until>0?v.Until:Book.FirstIndex(v.To+1);
-            var list=Enumerable.Range(lo,Math.Max(0,hi-lo)).Where(i=>Match(Book.Journal[i],i)).Reverse().ToList();
-            var display=Paginate(list);
-            if(list.Count==0) return;
+            int lo=Book.FirstIndex(v.From),hi=v.Until>0?v.Until:
+                v.To==int.MaxValue?Book.Journal.Count:Book.FirstIndex(v.To+1);
+            // The unfiltered journal is contiguous. Do not allocate an array
+            // for every voucher just to display the newest ten.
+            List<int> matches=null;
+            if(v.Exact || v.Filter!="" || v.CashFlow.HasValue || v.Account!=0 || v.Type!=0 || v.Quality!=0)
+            {
+                var candidates=v.Exact?Book.MentionIndices(v.Filter,lo,hi):Enumerable.Range(lo,Math.Max(0,hi-lo));
+                matches=candidates.Where(i=>Match(Book.Journal[i],i)).ToList();
+            }
+            int count=matches?.Count??Math.Max(0,hi-lo);
+            var display=PageIndices(count);
+            if(count==0) return;
             Row();
             Compact(T("voucher"),104,true);Compact(T("date"),77,true);
             Compact(T("entrySummary"),SummaryWidth,true);Compact(T("lot"),DetailWidth,true);
@@ -120,8 +130,9 @@ namespace ProbablyAccountant
             End();
             Rule(888,1);
             int stripe=0;
-            foreach(int i in display)
+            foreach(int row in display)
             {
+                int i=matches==null?hi-1-row:matches[count-1-row];
                 var e=Book.Journal[i];
                 string id=VoucherId(i), label=Summary(e);
                 string details=string.IsNullOrEmpty(e.Item)?"":ItemNames.Details(e.Item);
@@ -147,18 +158,28 @@ namespace ProbablyAccountant
         static void Lots()
         {
             Text(T("lotToday"));
+            var accounts=StockAccounts.Concat(new[]{A.Equipment}).ToList();
+            if(Book.Lots.TryGetValue(ProbablyAccountant.Book.CommissaryKey,out var points))
+            {
+                accounts.Add(A.Prepaid);
+                string cost=points.Missing && points.Net==0?"—":N(points.Net);
+                if(points.Missing || points.HasEstimatedCost) cost+=" · "+T(points.Missing?"missingShort":"estShort");
+                Link(T("stampUnits",N(Book.CommissaryBalance),cost),()=>Find(ProbablyAccountant.Book.CommissaryKey),896);
+                ui.WithTooltip(T("stampValue"));
+            }
+            // A bookmark can outlive a spent credit balance.
+            if(v.Account>accounts.Count) v.Account=0;
             string query=v.Filter;
             void Filter() { v.Filter=query;v.Offset=0;Refresh(); }
             Row();
             Search(query,284,s=>query=s,Filter,"lotQuery");
-            Choice(new[]{T("anyAccount")}.Concat(StockAccounts.Concat(new[]{A.Equipment})
+            Choice(new[]{T("anyAccount")}.Concat(accounts
                 .Select(a=>T("a"+a))).ToArray(),v.Account,225,i=>{v.Account=i;v.Filter=query;});
             Choice(new[]{T("anyQuality"),T("missingShort"),T("estShort"),T("freeShort")},v.Quality,164,
                 i=>{v.Quality=i;v.Filter=query;});
             Button(T("query"),Filter,90);
             Button(T("clearFilter"),ClearFilters,112);
             End();
-            var accounts=StockAccounts.Concat(new[]{A.Equipment}).ToArray();
             var lots=Book.Lots.Where(x=>{
                 var l=x.Value;
                 if(v.Account>0 && l.Account!=accounts[v.Account-1]) return false;

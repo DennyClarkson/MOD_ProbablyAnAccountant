@@ -49,6 +49,7 @@ namespace ProbablyAccountant
             StockUpgrades();
             WholesaleAndValues();
             Trades();
+            CommissaryReplay();
             StoryActions();
             LoanReplay();
             int story = checks;

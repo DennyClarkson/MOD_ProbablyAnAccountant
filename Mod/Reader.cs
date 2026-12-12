@@ -17,12 +17,14 @@ namespace ProbablyAccountant
             public string Page="journal", Filter="";
             public int From,To,Span,Offset,Type,Account,Selected=-1;
             public A[] Focus;
+            public string Metric;
+            public Func<Report,decimal> ReadMetric;
             public Flow? CashFlow;
             public int Quality, Matched, Until;
             public bool SealedOnly, Exact;
             public string Evidence;
             public bool Full,Weekly,Compare;
-            public int Sheet,Chart,ChartDay,Expanded=-1;
+            public int Sheet,Chart,ChartDay,HistoryUnit,Expanded=-1;
             public float Scroll=1;
             public View Copy() => (View)MemberwiseClone();
         }
@@ -132,10 +134,11 @@ namespace ProbablyAccountant
             v.ChartDay=0; v.From=first; v.To=Navigation.End(first,v.Span,LastDay,v.Matched);
             v.Offset=0; Refresh();
         }
-        static void FlowJournal(Report p,Flow flow)
+        static void FlowJournal(Report p,Flow flow,int stride=0)
         {
             Navigate("journal",x=>{
                 x.From=p.From;x.To=p.To;x.CashFlow=flow;
+                if(stride>0) x.Span=stride;
                 x.SealedOnly=true; x.Matched=x.Full?0:p.Expected;
             });
         }
@@ -193,10 +196,13 @@ namespace ProbablyAccountant
             ItemNames.Prepare();
             Vector2? pos=ui?.Handle?.root ? ((RectTransform)ui.Handle.root.transform).anchoredPosition : (Vector2?)null;
             int to=Math.Min(v.To,Book.Day-1);
-            r=new Report(Book,v.From,to);
             int shift=Math.Max(v.Span,Math.Max(1,to-v.From+1));
             int pFrom=v.From-shift,pTo=v.Full?v.From-1:to-shift;
-            prior=pFrom>=1 && pTo>=Book.First && pFrom<=pTo?new Report(Book,pFrom,pTo):null;
+            bool needsReport=v.Page!="lots" && v.Page!="history" && v.Page!="voucher" &&
+                !(Live(v.Page) && v.To==Book.Day);
+            r=needsReport?new Report(Book,v.From,to):null;
+            prior=needsReport && v.Page!="notes" && v.Page!="review" && v.Page!="valuation" && v.Page!="charts"
+                && pFrom>=1 && pTo>=Book.First && pFrom<=pTo?new Report(Book,pFrom,pTo):null;
             if(prior!=null && prior.Days==0) prior=null;
             bool daily=v.Page=="tDaily" || v.Page=="journal" || v.Page=="voucher" || v.Page=="lots";
             ui=CustomUIManager.Window(Window,"C S A     /     "+T(daily?"daily":"reports")+"     ·     "+T("day",Book.Day),
@@ -238,38 +244,35 @@ namespace ProbablyAccountant
                 scroll.verticalNormalizedPosition=v.Scroll;
             }
         }
-        static IEnumerable<TItem> Paginate<TItem>(List<TItem> items)
+        static IEnumerable<int> PageIndices(int total,int size=Rows)
         {
-            int count=Math.Max(1,(items.Count+Rows-1)/Rows);
-            v.Offset=Math.Min(v.Offset,count-1);
+            int count=1+Math.Max(0,total-1)/size;
+            v.Offset=Math.Max(0,Math.Min(v.Offset,count-1));
             Row();
-            if(v.Offset>0) Button("‹",()=>{v.Offset--;Refresh();},55);
-            Text(T("pages",v.Offset+1,count),140,true);
-            if(v.Offset+1<count) Button("›",()=>{v.Offset++;Refresh();},55);
-            Text(T("resultsCount",items.Count),292);
+            PageControls(count);
+            Compact(T("resultsCount",total),206);
             End();
-            if(items.Count==0) Text(T("noEntry"));
-            return items.Skip(v.Offset*Rows).Take(Rows);
+            if(total==0) Text(T("noEntry"));
+            int start=v.Offset*size;
+            return Enumerable.Range(start,Math.Min(total-start,size));
         }
-        static void History()
+        static void PageControls(int count)
         {
-            var periods=new List<(int lo,int span)>();
-            foreach(int span in new[]{Period.Month,Period.Week})
-                for(int d=Book.Day<=1?0:Period.Start(Book.Day-1,span);d+span-1>=Book.First && d>0;d-=span) periods.Add((d,span));
-            foreach(var p in Paginate(periods.OrderByDescending(p=>p.lo+p.span).ToList()))
+            if(count>1) Button("‹",()=>{v.Offset--;Refresh();},55,enabled:v.Offset>0);
+            Compact(T("pages",v.Offset+1,count),count>=100?225:155,true);
+            if(count>1) Button("›",()=>{v.Offset++;Refresh();},55,enabled:v.Offset+1<count);
+            if(count<3) return;
+            int target=v.Offset+1;
+            void Go()
             {
-                int last=Math.Min(p.lo+p.span-1,Book.Day-1);
-                var s=new Report(Book,p.lo,last);
-                Row();
-                Button(T(p.span==Period.Week?"weekly":"monthly",Period.Number(p.lo,p.span)),
-                       ()=>Jump(p.lo,p.span,"statements"),158);
-                Text(Range(p.lo,last),174);
-                AuditLink(s,p.span,254);
-                if(s.Days>0) Text(T("net")+"  "+N(s.Profit),172);
-                Button(T("journal"),()=>Jump(p.lo,p.span,"journal",true),112);
-                End();
+                if(target<1 || target>count){notice=T("invalidPage",count);Render();return;}
+                v.Offset=target-1; Refresh();
             }
+            Search(target.ToString(),108,s=>target=int.TryParse(s,out int p)?p:-1,Go,"pageNumber");
+            Button(T("pageGo"),Go,104);
         }
+        static IEnumerable<TItem> Paginate<TItem>(List<TItem> items)=>
+            PageIndices(items.Count).Select(i=>items[i]);
         static string VoucherId(int i)=>"V"+(i+1).ToString("D5");
         static string Status(Entry e)=>e.Missing && e.Estimated?T("estimated")+" · "+T("missing"):
             e.Missing?T("missing"):e.Estimated?T("estimated"):"";
@@ -361,6 +364,13 @@ namespace ProbablyAccountant
                 case "story.cartel.intro.grant": return T("txnCartelKit");
                 case "story.cheng.grant": return T("txnCheng");
                 case "story.charity.grant": return T("txnCharity");
+                case "commissary.open": return T("txnStampOpening");
+                case "commissary.redeem": return T("txnStampRedeem");
+                case "commissary.buy": return T("txnStampBuy");
+                case "commissary.in": return T("txnStampIn");
+                case "commissary.out": return T("txnStampOut");
+                case "commissary.mismatch": return T("txnStampMismatch");
+                case "recycle.orphan": return T("txnRecycleOrphan");
                 case "power.batch": return T("txnBatchPower");
                 case "barter.reward": return T("txnRewardChoice");
                 case "story.eleanor.food": return T("txnMeals");
@@ -451,6 +461,12 @@ namespace ProbablyAccountant
             if(e.Missing) Text(Reason(e),895,true);
             string basis=EstimateBasis(e);
             if(basis!=null) Text(basis,895);
+            if(e.Id.StartsWith("commissary.",StringComparison.Ordinal))
+            {
+                if(e.Id.StartsWith("commissary.redeem#",StringComparison.Ordinal)) Text(T("stampRedeemed"),890);
+                if(e.Id.StartsWith("commissary.buy#",StringComparison.Ordinal)) Text(T("stampPurchased"),890);
+                Button(T("commissaryBalance"),()=>Find(ProbablyAccountant.Book.CommissaryKey),280);
+            }
             if(e.Kind==Kind.Gift && e.Lines.Count==0) Text(T("giftNote"),895,true);
             if(e.Kind==Kind.Sell && !e.Lines.Any(l=>l.Debit==A.Cash)) Text(T("noProceeds"),895,true);
             if(e.Kind==Kind.Gap) Text(T("gapNote"),895);

@@ -24,6 +24,9 @@ namespace ProbablyAccountant
         // A weight only apportions an existing total. UnitBase can also be
         // a measured zero, or null when no price can be established.
         public readonly decimal? UnitBase;
+        // A physical observation for this operation only. The recycler and its
+        // unfinished work retain separate, independently saved lots.
+        internal decimal? RecyclerProgress = null;
         public decimal AllocationWeight => Weight > 0 ? Weight : 1;
         public A Account;
         public Part(string key, string type, decimal qty=1, decimal weight=0, A account=A.Goods)
@@ -125,7 +128,7 @@ namespace ProbablyAccountant
                 Next=next, Seal=e, End=new Totals(balances), OpeningEstimate=openingEstimate
             });
         }
-        internal Closing LastClose(int through)
+        int ClosedThrough(int through)
         {
             int lo=0,hi=closes.Count;
             while(lo<hi)
@@ -134,7 +137,21 @@ namespace ProbablyAccountant
                 if(closes[mid].Seal.Day<=through) lo=mid+1;
                 else hi=mid;
             }
-            return lo==0?null:closes[lo-1];
+            return lo;
+        }
+        internal Closing LastClose(int through)
+        {
+            int count=ClosedThrough(through);
+            return count==0?null:closes[count-1];
+        }
+        // Live indexes need only the continuity warning. Avoid building two
+        // complete financial reports before a search over the entire book.
+        internal bool HasCloseGap(int from,int to)
+        {
+            if(to<from) return false;
+            if(from<First || ClosedThrough(to)-ClosedThrough(from-1)!=to-from+1) return true;
+            int first=FirstIndex(from);
+            return first<Journal.Count && Journal[first].Kind==Kind.Gap;
         }
         internal bool IsClosed(int day) => LastClose(day)?.Seal.Day==day;
         internal int FirstIndex(int from)
@@ -165,6 +182,7 @@ namespace ProbablyAccountant
         }
         public void RestoreIndex()
         {
+            voucherLookup=null;
             ids.Clear();
             closes.Clear();
             georgioEntries.Clear();

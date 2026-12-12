@@ -47,6 +47,7 @@ if($Test -or $OnlyTests){
     & $replay
     if($LASTEXITCODE -ne 0){throw 'Lifecycle replay failed'}
     & (Join-Path $PSScriptRoot 'tools/VerifyAdapters.ps1')
+    & (Join-Path $PSScriptRoot 'tools/VerifyItemLabels.ps1')
     if($OnlyTests){return}
 }
 $files=$core+@(Get-ChildItem ./Mod -Filter *.cs -File)

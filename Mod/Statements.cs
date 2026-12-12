@@ -11,13 +11,38 @@ namespace ProbablyAccountant
         static readonly A[] Assets=StockAccounts.Concat(new[]{A.Cash,A.Receivable,A.Prepaid,A.Equipment,A.Accum,A.Shop}).ToArray();
         static readonly A[] Rights=ProbablyAccountant.Book.Income.Concat(new[]{A.Capital,A.Draw,A.Retained}).ToArray();
         static readonly A[] Operations={A.Sales,A.Cost,A.Expense,A.Rent,A.Depreciation,A.Loss};
-        static void Focus(A[] accounts,Report forPeriod=null)
+        static void Focus(A[] accounts,Report forPeriod=null,string key=null,Func<Report,decimal> read=null,int stride=0)
         {
             var span=forPeriod??r;
-            Navigate("trial",x=>{x.Focus=accounts.Intersect(Accounts).ToArray();x.From=span.From;x.To=span.To;});
+            Navigate("trial",x=>{
+                x.Focus=accounts.Intersect(Accounts).ToArray();x.From=span.From;x.To=span.To;
+                x.Metric=key; x.ReadMetric=read;
+                if(stride>0) x.Span=stride;
+            });
+        }
+        static void MetricHeading()
+        {
+            if(v.Focus==null || v.Metric==null || v.ReadMetric==null || r.Days==0) return;
+            string label=T(v.Metric);
+            string Signed(decimal z)=>z<0?"("+N(z)+")":N(z);
+            switch(v.Metric)
+            {
+                case "gross": label+="   =   "+T("aSales")+" "+Signed(r.Revenue)+"  −  "+T("aCost")+" "+Signed(r.Cost);break;
+                case "ebit": label+="   =   "+T("gross")+" "+Signed(r.Gross)+"  −  "+T("expenses")+" "+Signed(r.Expenses);break;
+                case "net": label+="   =   "+T("ebit")+" "+Signed(r.EBIT)+"  −  "+T("aInterest")+" "+
+                    Signed(r.Interest)+"  +  "+T("aOther")+" "+Signed(-r.Activity[A.Other]);break;
+            }
+            Row();Shade(true);
+            Text(label,706,true);
+            Figure(N(v.ReadMetric(r)),168,true);
+            End();
+            if(v.Metric=="gross" || v.Metric=="net" || v.Metric=="ebit" || v.Metric=="aSales" ||
+               v.Metric=="aCost" || v.Metric=="expenses" || v.Metric=="aOther")
+                Text(T("traceActivity"),895);
         }
         static void Ledger()
         {
+            MetricHeading();
             Text(T("trialNote"));
             Row(); Text(T("subject"),274,true);
             foreach(string k in new[]{"begin","debit","credit","end","prior"}) RightLabel(T(k),123,true);
@@ -95,7 +120,7 @@ namespace ProbablyAccountant
             void Detail(Report p)
             {
                 if(flow.HasValue) FlowJournal(p,flow.Value);
-                else Focus(accounts,p);
+                else Focus(accounts,p,key,get);
             }
             Row();
             bool total=key=="net" || key=="ebit" || key=="gross" || key=="assets" || key=="owners" || key=="cashEnd" || key=="fcff" || key=="liabilities" || key=="expenses" || key=="inv";
@@ -171,12 +196,14 @@ namespace ProbablyAccountant
                 Value("fInvesting",p=>p.Investing,cash,Flow.Investing);
                 Value("fFinancing",p=>p.Financing,cash,Flow.Financing);
                 if(r.Unknown!=0 || (prior?.Unknown??0)!=0) Value("fUnclassified",p=>p.Unknown,cash,Flow.Unclassified);
+                if(r.GapCash!=0 || (prior?.GapCash??0)!=0) Value("restartCash",p=>p.GapCash,cash);
                 Value("change",p=>p.Cash-p.Opening[A.Cash],cash);
                 Value("cashEnd",p=>p.Cash,cash);
                 Value("discrepancy",p=>p.CashCheck,cash);
             }
             if(sheet!=3) return;
             Heading("equity");
+            if(r.GapEquity!=0 || (prior?.GapEquity??0)!=0) Value("restartEquity",p=>p.GapEquity,Rights);
             Value("equityCheck",p=>p.EquityCheck,Rights);
             Value("ebit",p=>p.EBIT,Operations);
             Value("operatingOther",p=>p.OperatingOther,new[]{A.Other});

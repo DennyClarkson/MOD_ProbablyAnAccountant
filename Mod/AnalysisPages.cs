@@ -187,6 +187,7 @@ namespace ProbablyAccountant
             Text(b, "apOpening");
             Text(b, "apCosts");
             Text(b, "apImpair");
+            Text(b, "apStamps");
             Text(b, "apProduction");
             Text(b, "growthPolicy");
             Text(b, "basePolicy");

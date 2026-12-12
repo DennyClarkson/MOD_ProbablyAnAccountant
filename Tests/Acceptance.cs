@@ -143,6 +143,7 @@ namespace ProbablyAccountant
                 StorageTests.Run(); AnalyticsTests.Run(); DailyTests.Run(); LeaseAndBaseTests.Run(); CsvTests.Run();
                 ContinuityTests.Run(); ConsumptionTests.Run(); CraftTests.Run();
                 BridgeTests.Run(); FinanceTests.Run(); ChartTests.Run(); ReconciliationTests.Run();
+                PeriodIndexTests.Run();
                 Console.WriteLine("PASS: "+assertions+" acceptance checks + storage, DCF, T-account, lease, BASE, CSV, continuity, FCFF, reconciliation and chart suites.");
                 return 0;
             } catch(Exception error) { Console.Error.WriteLine(error); return 1; }

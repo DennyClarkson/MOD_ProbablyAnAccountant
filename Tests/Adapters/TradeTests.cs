@@ -7,6 +7,7 @@ namespace ProbablyAccountant
     {
         static void WholesaleAndValues()
         {
+            FreeTrades();
             var b = Start();
             var wine = WineBottle(1);
             wine.tags["BOUGHT_PRICE_TAG"] = 41;
@@ -97,6 +98,46 @@ namespace ProbablyAccountant
             Call(t, "Wholesale", "Postfix");
             Call(t, "Wholesale", "Finalizer");
             Check(next.Journal.Count == 1 && b.Cash == 59, "receipt cannot cross book boundary");
+        }
+
+        static void FreeTrades()
+        {
+            var t=typeof(Economy);
+            void Free(GameItem item)=>Call(t,"Purchase","Postfix",item,0);
+            var b=Start();
+            var first=Stock.Add("water",1,10,804);
+            var second=Stock.Add("water",1,10,805);
+            Free(first); Free(first); Free(second);
+            Check(b.Lots.Count==2 && b.Journal.Count==3 && b.Cash==100,
+                "two free numbered units and one repeated notification");
+            b=Reload(b);
+            Free(first);
+            Sale(first,0); Sale(first,0);
+            b=Reload(b);
+            Sale(first,0);
+            Check(!b.Lots.ContainsKey(Economy.Key(first)) && b.Journal.Count==4 && !b.Journal.Last().Missing,
+                "numbered zero-price purchase and sale observations survive reload");
+            Free(first); Sale(first,0);
+            Check(b.Journal.Count==6 && b.Lots.Count==1,"zero-price resale after same-day reacquisition");
+            b=Start();
+            var root=Stock.Add("roll");
+            var another=Stock.Add("roll");
+            Free(root); Free(root); Free(another); Free(root);
+            Check(b.Lots["pool/roll"].Qty==2 && b.Journal.Count==3,
+                "free pooled receipts distinguish physical objects");
+            Sale(root,0); Sale(root,0);
+            Check(b.Lots["pool/roll"].Qty==1 && b.Journal.Count==4,
+                "repeated free handover cannot consume another unit from the pool");
+            Free(root); Sale(root,0); Sale(another,0); Sale(root,0);
+            Check(b.Journal.Count==7 && b.Lots.Count==0 && b.Cash==100,
+                "another pooled unit and a second receipt are distinct");
+            b=Start();
+            Call(t,"Wholesale","Prefix");
+            Call(t,"WholesaleQuote","Postfix",0);
+            Free(Stock.Add("voucher",1,8,118));
+            Call(t,"Wholesale","Postfix");Call(t,"Wholesale","Postfix");Call(t,"Wholesale","Finalizer");
+            Check(b.Journal.Count==2 && b.Lots.Single().Value.Qty==1,
+                "free wholesale finalizes only once");
         }
 
         static Book Legacy(out GameItem[] tapes)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using UnityEngine.Localization;
 using UnityEngine.Localization.Settings;
 using UnityEngine.Localization.Tables;
 using static ProbablyAccountant.L;
@@ -12,53 +13,128 @@ namespace ProbablyAccountant
     internal static class ItemNames
     {
         static readonly Dictionary<string,string> Labels=new Dictionary<string,string>(StringComparer.Ordinal);
+        static readonly Dictionary<string,string> Sold=new Dictionary<string,string>(StringComparer.Ordinal);
         static StringTable table;
+        static Locale locale;
         static string code;
-        static readonly char[] Markup={ '<', '>', '{', '}', '\r', '\n' };
+        static bool readSales, warned;
+        static readonly char[] Markup={ '<', '>', '{', '}' };
         static readonly string[] Separators={ " · ", " ← ", " → " };
 
         internal static void Clear()
         {
-            code=null; table=null; Labels.Clear();
+            code=null; table=null; locale=null; warned=false;
+            Labels.Clear(); Sold.Clear(); readSales=false;
         }
 
         internal static void Prepare()
         {
-            string wanted=Language=="简体中文" || Language=="Auto" && T("tab")=="会计"?"zh":"en";
-            if(code==wanted) return;
-            Clear();
-            code=wanted;
+            // One render can search the entire journal. Resolve each type once
+            // per render, and never carry mod or sale names into the next view.
+            Labels.Clear(); Sold.Clear(); readSales=false;
+            code=Language=="简体中文"?"zh":"en";
             try
             {
-                var locales=LocalizationSettings.AvailableLocales.Locales;
-                var locale=locales.FirstOrDefault(x=>x.Identifier.Code.Equals(wanted=="zh"?"zh-Hans":"en",StringComparison.OrdinalIgnoreCase))
-                    ??locales.FirstOrDefault(x=>x.Identifier.Code.StartsWith(wanted,StringComparison.OrdinalIgnoreCase));
-                if(locale!=null) table=LocalizationSettings.StringDatabase.GetTable("Item",locale);
+                var target=Language=="Auto"?ModHelper.GetCurrentLocale():null;
+                if(target==null)
+                {
+                    var locales=LocalizationSettings.AvailableLocales.Locales;
+                    Locale Find(string id) => locales.FirstOrDefault(x=>x!=null &&
+                        id.Equals(x.Identifier.Code,StringComparison.OrdinalIgnoreCase));
+                    target=Find(code) ?? (code=="zh" ? Find("zh-Hans") ?? Find("zh-CN") :
+                        locales.FirstOrDefault(x=>x!=null && x.Identifier.Code.StartsWith("en-",StringComparison.OrdinalIgnoreCase)));
+                }
+                if(target!=null) code=target.Identifier.Code;
+                if(target!=null && table && locale==target) return;
+                locale=target;
+                table=target==null?null:LocalizationSettings.StringDatabase.GetTable("Item",target);
+                warned=false;
             }
-            catch(Exception ex) { Main.Warn("Item labels: "+ex.Message); }
+            catch(Exception ex)
+            {
+                locale=null; table=null;
+                if(!warned) Main.Warn("Item labels: "+ex.Message);
+                warned=true;
+            }
         }
 
-        static string Name(string id)
+        static string Plain(string value) =>
+            string.IsNullOrWhiteSpace(value) || value.IndexOfAny(Markup)>=0 || value.Any(char.IsControl)
+                ? null : value.Trim();
+
+        // Only use verified exceptions to the usual item_{identifier}_name
+        // convention. Guessing by dropping arbitrary suffixes conflates items.
+        static string Alias(string id)
         {
-            if(!table || id.Length==0) return null;
+            switch(id)
+            {
+                case "bandage_item":
+                case "hemostatic_bandage_item":
+                case "topical_bandage_item": return id.Substring(0,id.Length-5);
+                case "gene_scanner": return "genetic_scanner";
+                case "nutrient_tablet": return "hydroponic_nutrient_tablet";
+                case "self_refilling_neuroactive_perfume": return "self_refilling_perfume";
+                case "lou_locker": return "evidence_box";
+                case "beerCase": return "beer_case";
+                case "energy_credit_hyp": return "hypertech_power_cell";
+                case "rm_access_panel_small": return "rm_access_panel";
+                case "rm_anti_tamper_powered": return "rm_anti_tamper";
+                default: return null;
+            }
+        }
+
+        static string Localized(string id)
+        {
+            string key="item_"+id+"_name";
+            // The public directory lookup returns a delegate. Never run it,
+            // or call GeneralHelper.GetDisplayNameFromID (it spawns on a miss).
+            var factory=DirectoryMaster.GetFactory<GameItem>(id);
+            var owner=factory==null?null:ModSourceHelper.FindModByDelegate(factory);
+            if(owner!=null)
+            {
+                if(!owner.IsEnabled || owner.Localization==null) return null;
+                string Read(string lang) => owner.Localization.TryGetValue(lang,out var names)
+                    && names.TryGetValue(key,out string text)?Plain(text):null;
+                return Read(code) ?? (code.StartsWith("zh-",StringComparison.OrdinalIgnoreCase)?Read("zh"):null)
+                    ?? (code=="en"?null:Read("en"));
+            }
+            if(!table) return null;
+            var entry=table.GetEntry(key);
+            if(entry==null && Alias(id) is string alias) entry=table.GetEntry("item_"+alias+"_name");
+            return entry==null || entry.IsSmart ? null : Plain(entry.LocalizedValue);
+        }
+
+        static string Name(string key,string id)
+        {
             if(!Labels.TryGetValue(id,out string value))
             {
-                try
-                {
-                    var entry=table.GetEntry("item_"+id+"_name");
-                    if(entry!=null && !entry.IsSmart) value=entry.LocalizedValue;
-                    if(string.IsNullOrWhiteSpace(value) || value.IndexOfAny(Markup)>=0) value=null;
-                }
+                try { value=Localized(id); }
                 catch(Exception) { value=null; }
                 Labels[id]=value;
             }
-            return value;
+            if(value!=null || Language!="Auto" || !PlayerStore.HasInstance) return value;
+
+            // These snapshots have no locale tag. Use them only in Follow game
+            // mode. A sale's instance name must never leak to another batch.
+            var store=PlayerStore.Instance;
+            if(!readSales && key.StartsWith("item/",StringComparison.Ordinal))
+            {
+                readSales=true;
+                if(store.soldItemsTracker!=null)
+                    foreach(var sale in store.soldItemsTracker)
+                        if(sale!=null && Plain(sale.itemName) is string label)
+                            Sold["item/"+sale.itemUniqueId+"/"+sale.itemId]=label;
+            }
+            if(Sold.TryGetValue(key,out string sold)) return sold;
+            return store.itemDisplayNameCache!=null && store.itemDisplayNameCache.TryGetValue(id,out string cached)
+                ? Plain(cached) : null;
         }
 
         internal static string Lot(string key,int depth=0)
         {
             if(string.IsNullOrEmpty(key)) return "";
             if(depth>3) return key;
+            if(key==Book.CommissaryKey) return T("commissaryBalance");
             if(key.StartsWith("power/",StringComparison.Ordinal)) return T("lotEnergy",Lot(key.Substring(6),depth+1));
             if(key.StartsWith("print/",StringComparison.Ordinal)) return T("lotPrint",Lot(key.Substring(6),depth+1));
             if(key.StartsWith("recycle/progress/",StringComparison.Ordinal)) return T("lotRecycle",Lot(key.Substring(17),depth+1));
@@ -67,15 +143,18 @@ namespace ProbablyAccountant
                 var ids=key.Split('/');
                 if(ids.Length==3) return T("lotGrowth",ids[1],ids[2]);
             }
-            if(key.StartsWith("pool/",StringComparison.Ordinal)) return Name(key.Substring(5))??key;
-            if(!key.StartsWith("item/",StringComparison.Ordinal)) return key;
-            int split=key.IndexOf('/',5);
-            if(split<=5) return key;
+            bool pool=key.StartsWith("pool/",StringComparison.Ordinal);
+            if(!pool && !key.StartsWith("item/",StringComparison.Ordinal)) return key;
+            int split=pool?4:key.IndexOf('/',5);
+            if((!pool && split<=5) || split==key.Length-1) return key;
             string id=key.Substring(split+1);
-            string name=Name(id);
+            string name=Name(key,id);
             if(name==null && (id=="cassette3d" || id=="cassette4d" || id=="cassette5d" || id=="cassette6d"))
                 name=T("lotTape",id.Substring(8).ToUpperInvariant());
-            return name==null?key:name+"  #"+key.Substring(5,split-5);
+            // Keep the numeric ID at the end, where both index compactors
+            // preserve it. The raw key stays available for search and audit.
+            if(name==null) name=id.Replace('_',' ');
+            return pool?name:name+"  #"+key.Substring(5,split-5);
         }
 
         internal static string Short(string text,int max=21)

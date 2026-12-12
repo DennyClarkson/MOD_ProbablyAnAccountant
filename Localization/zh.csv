@@ -204,7 +204,7 @@ compareItems,上期同条件
 query,筛选
 policynow,截至本期末的减值政策
 unknown,待核
-subtotal,已记录金额
+subtotal,所选科目合计
 periodStart,期初余额
 tAccountNote,左借右贷，点击编号查原始凭证。
 apRatioIntro,点击比率名称展开解释。点击分子或分母查看本期相关科目。
@@ -626,3 +626,35 @@ txnJunker,回收工具赠品
 txnCartelKit,初次委托物资
 txnCheng,老人赠品
 txnCharity,善举回礼
+txnStampOpening,期初配给额度
+txnStampRedeem,兑换食品券
+txnStampBuy,配给站领货
+txnStampIn,配给额度增加待核
+txnStampOut,配给额度减少待核
+txnStampMismatch,配给站交易待核
+commissaryBalance,配给站额度
+stampUnits,配给站 {0} 点    ·    预付成本 {1}    ·    查兑换与领货
+stampValue,数量为可用点数。账面金额按食品券的取得成本计算，领货时按点数比例转入商品。
+stampBasis,首次接入的配给站余额按真券基础价值估计，每点 0.75。已结期间保持原样。
+stampRedeemed,实物券换成可用额度，按交出券的账面净额转入预付款项。现金不变。
+stampPurchased,按实际扣点占原有点数的比例结转预付成本。此次领货没有再次支付现金。
+explainStamp,食品券、配给额度或领货数量无法相互核对。请对照配给站余额与实物记录。
+apStamps,食品券兑换后，按净成本计入预付款项。配给站领货按消耗的点数分摊成本，不重复扣现金。首次见到的旧余额按每点 0.75 估计。
+invalidPage,请输入 1 到 {0} 之间的页码。
+pageGo,跳页
+pageNumber,页码
+tFullPosted,全期发生额
+historyAll,周月合看
+historyWeek,只看周报
+historyMonth,只看月报
+historyPeriod,会计期间
+historyTip,点周次或月份打开三张报表，点金额追查来源。月报包含下方各周，请勿重复相加。
+txnRecycleOrphan,回收机余量待核
+historyCash,经营现金流
+historyTrace,点周次或月份查看三张报表，点金额查看明细，点状态核对账目。
+explainRecycle,机器或剩余进度与账簿不符，残余成本转入待核。
+restartCash,重建期初的现金变动
+restartEquity,重建期初的权益变动
+restartChanges,新旧账衔接时，现金变动 {0}，权益变动 {1}。停用期内的交易明细未知，这些差额单列，不计入现金流或损益。
+restartTrace,查重建凭证
+traceActivity,上方按经营结果列示，不含月末结转。下方试算表包含结转分录。

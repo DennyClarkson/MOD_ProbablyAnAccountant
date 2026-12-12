@@ -118,7 +118,13 @@ namespace ProbablyAccountant
     partial class GameItem
     {
         internal string identifier;
-        internal int uniqueId, unitCount, unitValue, charge, count, progress;
+        internal int uniqueId, unitCount, unitValue, charge, count;
+        internal readonly TagSystem modifiedState = new TagSystem();
+        internal int progress
+        {
+            get => RecyclerHelper.GetProgress(this, "glass");
+            set => modifiedState.dict[RecyclerHelper.PROGRESS_INT_PREFIX + "glass"] = new TagState(value);
+        }
         internal int unitBaseValue => 0;
         internal object mayStackItemFunc { get; set; }
         internal GameInventory parentInventory;
@@ -158,7 +164,7 @@ namespace ProbablyAccountant
         internal readonly GameInventory offsite = new GameInventory();
         internal readonly List<GameItem> aliases = new List<GameItem>();
         internal GameItem cassettePlayer;
-        internal GameItem trashcan => null;
+        internal GameItem trashcan { get; set; }
         internal List<GameItem> GetAllOwnedItems(bool isBurglary, bool includeAfterhour)
         {
             var result = stock.Contents().ToList();
@@ -202,14 +208,26 @@ namespace ProbablyAccountant
         public void UpdateServiceCost() { }
         public void Supply() { }
     }
+    class TagSystem
+    {
+        internal readonly Dictionary<string, TagState> dict = new Dictionary<string, TagState>();
+    }
+    class TagState
+    {
+        readonly int value;
+        internal TagState(int value) { this.value = value; }
+        internal int GetInt() => value;
+    }
     class RecyclerHelper
     {
+        internal const string IDENTIFIER = "recycler", RECYCLER_TAG = "recycler", PROGRESS_INT_PREFIX = "progress/";
         internal const int PROGRESS_PER_OUTPUT = 100, PROGRESS_SCALE = 100;
         internal const string LAST_NIGHT_COUNT_INT = "count";
         internal static readonly Dictionary<string,int> OutputNames =
             new Dictionary<string,int> { { "metal", 0 }, { "glass", 0 } };
         internal static readonly string[] SupplyOutputs = Array.Empty<string>();
-        internal static int GetProgress(GameItem machine, string id) => id == "glass" ? machine.progress : 0;
+        internal static int GetProgress(GameItem machine, string id) =>
+            machine.modifiedState.dict.TryGetValue(PROGRESS_INT_PREFIX + id, out var tag) ? tag.GetInt() : 0;
         public void RunNight() { }
     }
 

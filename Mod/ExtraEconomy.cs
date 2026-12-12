@@ -114,6 +114,7 @@ namespace ProbablyAccountant
             internal Part Part;
             internal Book Owner;
             internal Drink Drink;
+            internal Commissary.Stamp Stamp;
             internal bool Personal, Nested;
         }
         static ActionItem activated;
@@ -183,12 +184,19 @@ namespace ProbablyAccountant
                     if (action == null) return null;
                     action.Owner = Main.Current;
                     action.Drink = Drink.Before(__instance);
+                    action.Stamp = Commissary.Before(__instance);
                     return action;
                 });
             }
             static void Postfix(ActionItem __state) => Economy.Observe("personal.use", b =>
             {
-                if (__state?.Personal != true || __state.Nested || __state.Owner != b) return;
+                if (__state == null || __state.Nested || __state.Owner != b) return;
+                if (__state.Stamp != null)
+                {
+                    __state.Stamp.Settle(b, __state.Item, __state.Part);
+                    return;
+                }
+                if (!__state.Personal) return;
                 if (__state.Drink != null)
                     __state.Drink.Settle(b, __state.Item, __state.Part);
                 else if (Gone(__state))

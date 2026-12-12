@@ -32,7 +32,7 @@ namespace ProbablyAccountant
             var test=new Book("synthetic-reader-check",1);
             test.Opening(A.Cash,100000m);
             test.Import(new Part("test/coffee","beans",5),100m);
-            int fill=-1, sale=-1, missing=-1, rental=-1, giftSale=-1;
+            int fill=-1, sale=-1, missing=-1, rental=-1, giftSale=-1, redeem=-1, purchase=-1;
             for(int d=1;d<=57;d++)
             {
                 var p=new Part("printed.sample.item.0000000000000000000000000000000000000","probe");
@@ -65,8 +65,15 @@ namespace ProbablyAccountant
             test.Import(zero,25,true);
             giftSale=test.Journal.Count;
             test.Sell(test.Id("zero"),0,zero);
-            test.Close(60,300);
-            test.Close(61,300);
+            var stamp=new Part("item/77/food_stamp","food_stamp");
+            test.Buy(test.Id("stamp"),17,stamp);
+            redeem=test.Journal.Count;
+            test.Move(test.Id("commissary.redeem"),stamp,ProbablyAccountant.Book.CommissaryPoints(40));
+            purchase=test.Journal.Count;
+            test.Move(test.Id("commissary.buy"),ProbablyAccountant.Book.CommissaryPoints(12),
+                new Part("item/42/topical_bandage_item","topical_bandage_item"));
+            test.Close(60,test.Cash);
+            test.Close(61,test.Cash);
             foreach(string lang in new[]{"English","简体中文"})
             {
                 foreach(var key in Menu.Concat(new[]{"voucher","account","review"}))
@@ -88,6 +95,12 @@ namespace ProbablyAccountant
                 Add("review",57,57,x=>x.Span=7);
                 Add("statements",57,57,x=>x.Span=7);
                 Add("statements",57,60,x=>x.Span=7);
+                Add("statements",50,61,x=>x.Sheet=2);
+                Add("statements",50,61,x=>x.Sheet=3);
+                Add("review",50,61);
+                Add("trial",29,56,x=>{x.Focus=ProbablyAccountant.Book.Income;x.Metric="net";x.ReadMetric=p=>p.Profit;});
+                Add("trial",8,14,x=>{x.Focus=new[]{A.Sales,A.Cost};x.Metric="gross";x.ReadMetric=p=>p.Gross;});
+                Add("trial",8,14,x=>{x.Focus=Operations;x.Metric="ebit";x.ReadMetric=p=>p.EBIT;});
                 Add("statements",36,37,x=>{x.Span=7;x.Full=true;});
                 Add("statements",61,61);
                 Add("journal",57,61,x=>x.Quality=2);
@@ -99,6 +112,15 @@ namespace ProbablyAccountant
                     Add("evidence",29,56,x=>x.Evidence=evidence);
                 Add("journal",1,57,x=>{x.Filter="item/115/water_ration_small";x.Exact=true;});
                 Add("history",57,57);
+                Add("history",1,61,x=>x.Offset=2);
+                Add("history",1,61,x=>x.HistoryUnit=7);
+                Add("history",1,61,x=>x.HistoryUnit=28);
+                Add("lots",60,61,x=>x.Account=6);
+                Add("voucher",60,60,x=>x.Selected=redeem);
+                Add("voucher",60,60,x=>x.Selected=purchase);
+                Add("journal",1,62,x=>{x.Filter=ProbablyAccountant.Book.CommissaryKey;x.Exact=true;});
+                Add("journal",1,62,x=>x.Offset=3);
+                Add("tDaily",1,62,x=>x.Offset=2);
                 foreach(int selected in new[]{fill,sale,missing,rental}) Add("voucher",57,57,x=>x.Selected=selected);
                 Add("tDaily",8,21);
                 for(int j=0;j<summaryKeys.Length;j+=Rows) Add("journal",1,56,x=>x.Selected=j);

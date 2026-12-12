@@ -32,6 +32,9 @@ namespace ProbablyAccountant
         public Totals Opening, Debit=new Totals(), Credit=new Totals(), End, Activity=new Totals();
         public decimal Operating, Investing, Financing, Unknown, Capex, Production, Power, NonCash, WorkingChange;
         public decimal OperatingOther;
+        // Changes between a sealed balance and a replacement opening are
+        // neither observed cash flows nor income or owner contributions.
+        public decimal GapCash, GapEquity;
         public decimal MeanInventory, MeanAssets, MeanEquity;
         public decimal Cash=>End[A.Cash];
         public decimal Debt=>-End[A.Debt];
@@ -49,9 +52,9 @@ namespace ProbablyAccountant
         public decimal Profit=>Activity.Earnings;
         public decimal Free=>Operating+Interest-Capex;
         public decimal? Turnover=>Verified && MeanInventory>0 && Cost>0?Cost/MeanInventory:(decimal?)null;
-        public decimal CashCheck=>Cash-Opening[A.Cash]-Operating-Investing-Financing;
+        public decimal CashCheck=>Cash-Opening[A.Cash]-GapCash-Operating-Investing-Financing;
         public decimal PositionCheck=>Assets-Equity-Liabilities;
-        public decimal EquityCheck=>Equity-Opening.Equity-Profit+Activity[A.Capital]+Activity[A.Draw];
+        public decimal EquityCheck=>Equity-Opening.Equity-GapEquity-Profit+Activity[A.Capital]+Activity[A.Draw];
         public decimal BridgeCheck=>Free-(EBIT+OperatingOther+NonCash-WorkingChange-Capex);
         internal static bool ActivityEntry(Entry e) =>
             e.Kind!=Kind.Transfer && e.Kind!=Kind.Opening && e.Kind!=Kind.Gap;
@@ -86,6 +89,18 @@ namespace ProbablyAccountant
             Gap=from<b.First && Expected>0;
             var prior=b.LastClose(Math.Min(to,start-1));
             int i=prior?.Next??0,limit=b.LastClose(to)?.Next??0;
+            // A period may begin inside a disabled interval. Skip abandoned
+            // working days (including earlier restarts that never closed) when
+            // the first observed day supplies a complete replacement opening.
+            int first=i;
+            while(first<limit && !b.IsClosed(b.Journal[first].Day))
+                first=b.FirstIndex(b.Journal[first].Day+1);
+            int current=first<limit?b.Journal[first].Day:0;
+            if(first<limit && b.Journal[first].Kind==Kind.Gap)
+            {
+                i=first;
+                start=current;
+            }
             Opening=prior?.End.Copy()??new Totals();
             Impairment=prior?.Seal.Impairment??false;
             MonthlyRate=prior?.Seal.Rate??0;
@@ -100,32 +115,50 @@ namespace ProbablyAccountant
                     if(e.Day!=start || (e.Kind!=Kind.Opening && e.Kind!=Kind.Gap && e.Kind!=Kind.Issue)) break;
                     Missing|=e.Missing || e.Kind==Kind.Issue;
                 }
-                if(e.Kind==Kind.Gap) { Estimated=false; if(e.Day==start) Gap=true; }
-                if(e.Kind==Kind.Opening) Estimated|=e.Estimated;
-                foreach(var l in e.Lines) Opening.Apply(l);
+                if(e.Kind==Kind.Gap)
+                {
+                    // The reversal belongs to the working ledger. Its base can
+                    // include abandoned activity that this report never read.
+                    Opening=new Totals();
+                    Estimated=false;
+                    if(e.Day==start) Gap=true;
+                }
+                else
+                {
+                    if(e.Kind==Kind.Opening) Estimated|=e.Estimated;
+                    foreach(var l in e.Lines) Opening.Apply(l);
+                }
                 i++;
             }
             FirstPosting=i; AfterPostings=limit;
             End=Opening.Copy();
             decimal inv=End.Inventory,assets=End.Assets,equity=End.Equity;
-            int previous=start-1,current=0;
-            bool closed=false;
+            decimal lastCash=End[A.Cash];
+            int previous=start-1;
+            bool closed=true; // current is the first observed close above
             for(;i<limit;i++)
             {
                 var e=b.Journal[i];
                 if(current!=e.Day) { current=e.Day; closed=b.IsClosed(current); }
-                Missing|=e.Missing || e.Kind==Kind.Issue || e.Kind==Kind.Adjust;
-                Estimated|=e.Estimated;
-                if(e.Kind==Kind.Gap)
+                if(closed)
+                {
+                    Missing|=e.Missing || e.Kind==Kind.Issue || e.Kind==Kind.Adjust;
+                    Estimated|=e.Estimated;
+                }
+                if(closed && e.Kind==Kind.Gap)
                 {
                     Gap=true;
                     var restart=RestartOpening(b,i,limit);
+                    // Compare with the last real close, not the provisional
+                    // working balance reversed by the gap voucher.
+                    GapCash+=restart[A.Cash]-lastCash;
+                    GapEquity+=restart.Equity-equity;
                     inv=restart.Inventory; assets=restart.Assets; equity=restart.Equity;
                 }
                 if(e.Kind==Kind.Seal)
                 {
                     if(previous+1!=e.Day) Gap=true;
-                    previous=e.Day; Days++;
+                    previous=e.Day; Days++; lastCash=End[A.Cash];
                     MeanInventory+=(inv+End.Inventory)/2; inv=End.Inventory;
                     MeanAssets+=(assets+End.Assets)/2; assets=End.Assets;
                     MeanEquity+=(equity+End.Equity)/2; equity=End.Equity;

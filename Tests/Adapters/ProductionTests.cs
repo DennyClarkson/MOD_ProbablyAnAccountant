@@ -154,6 +154,7 @@ namespace ProbablyAccountant
         {
             GrowingReplay();
             Recycling();
+            RecyclerDisposals();
             Deconstruction(true);
             Deconstruction(false);
             Furnace("battery");

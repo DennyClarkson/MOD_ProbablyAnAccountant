@@ -112,7 +112,7 @@ namespace ProbablyAccountant
                     Button(T("lastMonth"),()=>Jump(Period.Start(Book.Day,Period.Month)-Period.Month,Period.Month,"statements"),245);
                 End();
             }
-            else if(r.Days>0 && !(live && v.To==Book.Day))
+            else if(r!=null && r.Days>0 && !(live && v.To==Book.Day))
             {
                 Row();
                 if(v.Page!="review") AuditLink(r,v.Span,250);
@@ -127,7 +127,7 @@ namespace ProbablyAccountant
                 }
                 End();
             }
-            if((r.Gap && r.Expected>0) || v.From<Book.First)
+            if(v.From<Book.First || (r==null?Book.HasCloseGap(v.From,to):r.Gap && r.Expected>0))
                 Text(T("partialWarning"),920,true);
             Rule(940,1);
         }

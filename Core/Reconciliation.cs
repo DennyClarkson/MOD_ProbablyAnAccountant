@@ -62,7 +62,8 @@ namespace ProbablyAccountant
             for (int i=period.FirstPosting; i<period.AfterPostings; i++)
             {
                 var e = book.Journal[i];
-                if (e.Kind==Kind.Gap) start = read(Report.RestartOpening(book,i,period.AfterPostings));
+                if (e.Kind==Kind.Gap && book.IsClosed(e.Day))
+                    start = read(Report.RestartOpening(book,i,period.AfterPostings));
                 if (e.Kind!=Kind.Seal) continue;
                 decimal end = read(book.LastClose(e.Day).End);
                 result.Add((i,start,end,(start+end)/2));

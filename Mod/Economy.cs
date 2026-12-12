@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 
 namespace ProbablyAccountant
@@ -20,7 +21,13 @@ namespace ProbablyAccountant
             internal readonly HashSet<GameItem> Seen = new HashSet<GameItem>();
         }
         static WholesaleReceipt wholesale;
-        internal static void Reset() { wholesale = null; ResetPower(); ResetGrowing(); }
+        internal static void Reset()
+        {
+            wholesale = null;
+            freeTrades = new ConditionalWeakTable<GameItem,FreeTrade>();
+            ResetPower();
+            ResetGrowing();
+        }
 
         internal static void Observe(string source, Action<Book> record)
         {
@@ -113,7 +120,10 @@ namespace ProbablyAccountant
             A account = item.IsGameItemType(TypeHelper.MACHINE) ? A.Equipment :
                 Fermentation.InProgress(item) ? A.Wip :
                 Material(item) ? A.Raw : A.Goods;
-            return new Part(Key(item), item.identifier, qty, BodyValue(item) / qty, account);
+            var part = new Part(Key(item), item.identifier, qty, BodyValue(item) / qty, account);
+            if (account == A.Equipment && qty == 1 && part.Key.StartsWith("item/", StringComparison.Ordinal))
+                part.RecyclerProgress = OtherProduction.RecyclingProgress(item);
+            return part;
         }
 
         static IEnumerable<GameItem> Bundle(GameItem item)
@@ -182,6 +192,7 @@ namespace ProbablyAccountant
         {
             var store = PlayerStore.Instance;
             var stats = store.runStats;
+            Commissary.Open(b, false);
             if(store.IsPayingRent()) b.LeaseOpening(store.rentValue,store.temporaryRent);
             if (store.IsPropertyPaid || store.isPayingMortgage)
             {
@@ -241,6 +252,7 @@ namespace ProbablyAccountant
         // evidence of capital, or reach across a disabled interval.
         internal static void Resume(Book b)
         {
+            Commissary.Open(b, true);
             var yesterday = b.LastClose(b.Day - 1)?.Seal;
             if (yesterday?.Day != b.Day - 1 || b.Journal.Any(e => e.Day == b.Day && e.Kind == Kind.Gap)) return;
             var store = PlayerStore.Instance;
@@ -286,6 +298,7 @@ namespace ProbablyAccountant
         internal static void Audit(Book b)
         {
             var store = PlayerStore.Instance;
+            Commissary.Audit(b);
             var debt = store.isPayingMortgage ? Principal(store, store.mortgageWeekLeft) : 0;
             if (debt != -b.Balance(A.Debt)) b.Issue(b.Id("mortgage.balance"));
             var groups = Stock().GroupBy(Key).ToDictionary(g => g.Key, g => g.ToList());
@@ -324,7 +337,13 @@ namespace ProbablyAccountant
             }
             foreach (var pair in b.Lots.ToArray())
             {
+                if (pair.Key == Book.CommissaryKey) continue;
                 var lot = pair.Value;
+                if (lot.Account == A.Wip && pair.Key.StartsWith(Book.RecyclingPrefix, StringComparison.Ordinal))
+                {
+                    OtherProduction.ReviewRecycling(b, pair.Key, lot.Qty, groups);
+                    continue;
+                }
                 if (lot.Qty <= 0 || (lot.Account == A.Wip && !pair.Key.StartsWith("item/", StringComparison.Ordinal)))
                     continue;
                 counts.TryGetValue(pair.Key, out decimal count);
@@ -486,6 +505,7 @@ namespace ProbablyAccountant
             {
                 var bill = wholesale;
                 if (bill?.Owner != b || bill.Items.Count == 0) return;
+                bill.Owner = null;
                 long paid = (long)bill.Before - Cash;
                 if (paid < 0 || paid > int.MaxValue || (paid == 0 && bill.Price != 0))
                 {
@@ -519,6 +539,46 @@ namespace ProbablyAccountant
                 stats.stockSpent+"/"+stats.drJacksonSpent);
         }
 
+        // Both RunStats counters skip zero-price transactions. Numbered units
+        // survive a reload. Pool keys, in contrast, identify many physical
+        // objects, so only deduplicate the same observed object in this book.
+        sealed class FreeTrade
+        {
+            internal Book Owner;
+            internal int Day, Next;
+            internal Kind Direction;
+            internal string Key;
+        }
+        static ConditionalWeakTable<GameItem,FreeTrade> freeTrades = new ConditionalWeakTable<GameItem,FreeTrade>();
+
+        static bool RepeatFreeTrade(Book b,GameItem item,Kind kind)
+        {
+            if(item==null) return true;
+            string key=Key(item);
+            if(item.uniqueId>0 && key.StartsWith("item/",StringComparison.Ordinal))
+            {
+                // Acquiring the unit again reopens the sale, even on the same day.
+                if(b.Lots.ContainsKey(key)==(kind==Kind.Sell)) return false;
+                return b.Entries(b.Day,b.Day).Any(e=>e.Kind==kind && Book.Mentions(e,key) &&
+                    !e.Lines.Any(l=>l.Debit==A.Cash || l.Credit==A.Cash));
+            }
+            if(!freeTrades.TryGetValue(item,out var previous) || previous.Owner!=b ||
+                previous.Day!=b.Day || previous.Direction!=kind || previous.Key!=key) return false;
+            for(int i=previous.Next;i<b.Journal.Count;i++)
+                if(b.Journal[i].Kind!=kind && Book.Mentions(b.Journal[i],key)) return false;
+            return true;
+        }
+
+        static void RememberTrade(Book b,GameItem item,int paid,Kind kind)
+        {
+            if(item==null) return;
+            freeTrades.Remove(item);
+            if(paid!=0) return;
+            string key=Key(item);
+            if(item.uniqueId>0 && key.StartsWith("item/",StringComparison.Ordinal)) return;
+            freeTrades.Add(item,new FreeTrade { Owner=b,Day=b.Day,Next=b.Journal.Count,Direction=kind,Key=key });
+        }
+
         [HarmonyPatch(typeof(RunStats), nameof(RunStats.OnItemBought))]
         static class Purchase
         {
@@ -532,7 +592,12 @@ namespace ProbablyAccountant
                     foreach (var item in Bundle(__0))
                         if (wholesale.Seen.Add(item)) wholesale.Items.AddRange(Components(item));
                 }
-                else b.Buy(TradeId(b,"RunStats.OnItemBought",__1), __1, Parts(new[] { __0 }));
+                else
+                {
+                    if(__1==0 && RepeatFreeTrade(b,__0,Kind.Buy)) return;
+                    b.Buy(TradeId(b,"RunStats.OnItemBought",__1), __1, Parts(new[] { __0 }));
+                    RememberTrade(b,__0,__1,Kind.Buy);
+                }
             });
         }
 
@@ -737,7 +802,9 @@ namespace ProbablyAccountant
                     if (__1 != 0) b.Issue(b.Id("permit.cash"), Key(__0));
                     return;
                 }
+                if(__1==0 && RepeatFreeTrade(b,__0,Kind.Sell)) return;
                 b.Sell(TradeId(b,"RunStats.OnItemSold",__1,true), __1, Parts(new[] { __0 }));
+                RememberTrade(b,__0,__1,Kind.Sell);
             });
         }
 

@@ -65,6 +65,7 @@ namespace ProbablyAccountant
                 Check(p);
                 var lot=Get(p.Key);
                 allowance=0;
+                decimal attached=p.RecyclerProgress.HasValue ? TakeRecycling(this,p,lot,dest) : 0;
                 if(lot==null || lot.Qty==0) { E.Missing=true; return 0; }
                 if(lot.Qty<p.Qty) E.Missing=true;
                 decimal n=Math.Min(p.Qty,lot.Qty);
@@ -77,7 +78,7 @@ namespace ProbablyAccountant
                 if (lot.Account==A.Equipment)
                     Pair(A.Accum,A.Equipment,allowance,Flow.None,p.Key);
                 Pair(dest,lot.Account,cost-allowance,Flow.None,p.Key);
-                return cost-allowance;
+                return cost-allowance+attached;
             }
             public void Commit()
             {
@@ -249,7 +250,9 @@ namespace ProbablyAccountant
         public void Move(string id,Part from,Part to)
         {
             if(from.Key==to.Key) return;
-            Record(id,Kind.Move,Detail(new[]{from,to}),d=>{
+            bool credit=from.Key==CommissaryKey || to.Key==CommissaryKey;
+            string detail=credit?Detail(new[]{from})+" → "+Detail(new[]{to}):Detail(new[]{from,to});
+            Record(id,Kind.Move,detail,d=>{
                 var source=d.Get(from.Key);
                 decimal net=d.Take(from,to.Account,out decimal reserve);
                 // Physical splits carry the original cost ceiling. Consumption into

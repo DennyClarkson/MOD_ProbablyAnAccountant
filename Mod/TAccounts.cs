@@ -120,16 +120,15 @@ namespace ProbablyAccountant
             Rule(Side*2+14,1);
             Row();
             Shade(true);
-            Amounts(T("tPosted"),t.Dr,false);Spine(28);Amounts(T("tPosted"),t.Cr,false);
+            string posted=T(n>pageSize?"tFullPosted":"tPosted");
+            Amounts(posted,t.Dr,false);Spine(28);Amounts(posted,t.Cr,false);
             End();
             Pair("end",t.Closing);
             if(v.From-v.Span>=Book.First && Book.IsClosed(v.To-v.Span))
-                Pair("tPrevious",new TAccount(Book,a,v.From-v.Span,v.To-v.Span).Closing);
+                Pair("tPrevious",Book.LastClose(v.To-v.Span).End[a]);
             int pages=Math.Max(1,(n+pageSize-1)/pageSize);
             Row();
-            if(v.Offset>0) Button("‹",()=>{v.Offset--;Refresh();},55);
-            Text(T("pages",v.Offset+1,pages),150);
-            if(v.Offset+1<pages) Button("›",()=>{v.Offset++;Refresh();},55);
+            PageControls(pages);
             End();
         }
     }
