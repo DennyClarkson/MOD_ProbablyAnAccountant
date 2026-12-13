@@ -73,6 +73,27 @@ namespace ProbablyAccountant
             }
         }
 
+        // Each stage appears once, on its own posting date. A cutoff inside
+        // the job must not import an earlier input or a later completion.
+        void Production(LedgerCsv.Sheet row)
+        {
+            foreach(int i in Entries())
+            {
+                var e=book.Journal[i];
+                var stage=ProductionCard.Read(e);
+                if(stage==null) continue;
+                string label=summary(e),id=Voucher(i),status=Status(e.Day);
+                foreach(var p in stage.Parts)
+                {
+                    string name=p.Label!=null?T(p.Label):itemAt?.Invoke(p.Key,i)??p.Key;
+                    row.Integer(e.Day); row.Text(id); row.Text(status); row.Text(label);
+                    row.Text(stage.Job); row.Text(T(stage.Phase)); row.Text(p.Key); row.Text(name);
+                    row.Text(p.Units); row.Amount(p.Amount);
+                    row.Text(Flag(e.Estimated)); row.Text(Flag(e.Missing)); row.End();
+                }
+            }
+        }
+
         void Checks(Row row)
         {
             foreach(var p in Periods())

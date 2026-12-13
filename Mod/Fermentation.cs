@@ -177,6 +177,21 @@ namespace ProbablyAccountant
             }
         }
 
+        // The vanilla game changes the name without changing the bottle
+        // ID. The optional product key is independent of the cost posting.
+        static string Product(GameItem item)
+        {
+            try
+            {
+                if(item.identifier!="wine_bottle" || string.IsNullOrEmpty(item.name)) return "";
+                string kind=item.IsTag(WineHelper.WINE_COUNTERFEIT_TAG)?"gloomberry":"bloomberry";
+                string name=LocHelper.GetLocalizedItem("item_wine_"+kind+"_name",Array.Empty<object>());
+                if(item.name==name) return "/"+kind;
+            }
+            catch(Exception) { }
+            return "";
+        }
+
         [HarmonyPatch(typeof(WineHelper), nameof(WineHelper.FinishFermentation))]
         static class Finish
         {
@@ -195,7 +210,7 @@ namespace ProbablyAccountant
                     b.Issue(b.Id("wine.check"), output.Key);
                     return;
                 }
-                b.Finish(b.Id("wine.finish"), output.Key, output);
+                b.Finish(b.Id("wine.finish")+Product(__0), output.Key, output);
             });
         }
 

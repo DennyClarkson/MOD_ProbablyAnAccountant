@@ -83,16 +83,17 @@ namespace ProbablyAccountant
             {
                 var source=Book.Journal[n];
                 void Open()=>Navigate("voucher",x=>x.Selected=n);
-                Row();
-                Button(VoucherId(n),Open,110);
-                Compact(T("day",source.Day),96);
-                Link(Summary(source),Open,226);
-                var names=ItemNames.Details(source.Item,Book,n);
-                Compact(ItemNames.Brief(names,37),312);
-                Hint(names.Replace("<","(").Replace(">",")"));
-                Compact(source.Missing?T("missingShort"):source.Estimated?T("estShort"):
-                    source.FreeReceipt || source.ZeroExit?T("freeShort"):"",112,source.Missing);
-                End();
+                string label=Summary(source),names=ItemNames.Details(source.Item,Book,n);
+                string status=source.Missing?T("missingShort"):source.Estimated?T("estShort"):
+                    source.FreeReceipt || source.ZeroExit?T("freeShort"):"";
+                var row=OpenRow(TWidth,44,Open,VoucherId(n)+"  "+label+"\n"+
+                    names.Replace("<","(").Replace(">",")"),(n&1)!=0);
+                row.Cell(VoucherId(n),111,gap:0);
+                row.Cell(T("day",source.Day),96,gap:0);
+                row.Cell(label+"  ›",212,ink:Paper.Sea,gap:0,bold:true,wrap:true);
+                row.Cell(ItemNames.Brief(names,40),361,gap:0,wrap:true);
+                row.Cell(status,126,true,source.Missing?Paper.Rust:Paper.Ink,gap:0);
+                row.Show();
             }
         }
     }

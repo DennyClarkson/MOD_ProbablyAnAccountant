@@ -16,6 +16,7 @@ namespace ProbablyAccountant
         static readonly Dictionary<string,string> Labels=new Dictionary<string,string>(StringComparer.Ordinal);
         static readonly Dictionary<string,string> Sold=new Dictionary<string,string>(StringComparer.Ordinal);
         static StringTable table, uiNames, mechanicNames;
+        static string bloomberry,gloomberry;
         static Locale locale;
         static string code;
         static bool readSales, warned;
@@ -24,7 +25,7 @@ namespace ProbablyAccountant
 
         internal static void Clear()
         {
-            code=null; table=uiNames=mechanicNames=null; locale=null; warned=false;
+            code=bloomberry=gloomberry=null; table=uiNames=mechanicNames=null; locale=null; warned=false;
             Labels.Clear(); Sold.Clear(); readSales=false;
         }
 
@@ -33,6 +34,7 @@ namespace ProbablyAccountant
             // One render can search the entire journal. Resolve each type once
             // per render, and never carry mod or sale names into the next view.
             Labels.Clear(); Sold.Clear(); readSales=false;
+            bloomberry=gloomberry=null;
             code=Language=="简体中文"?"zh":"en";
             try
             {
@@ -213,14 +215,27 @@ namespace ProbablyAccountant
         {
             if(book==null || string.IsNullOrEmpty(key) || !key.EndsWith("/wine_bottle",StringComparison.Ordinal))
                 return Lot(key);
-            var stage=book.BottleAt(key,index<0?book.Journal.Count-1:index);
+            var stage=book.BottleAt(key,index<0?book.Journal.Count-1:index,out string product);
             string name;
             switch(stage)
             {
                 case BottleStage.Empty: name=T("bottleEmpty"); break;
                 case BottleStage.Filled: name=T("bottleFilled"); break;
                 case BottleStage.Fermenting: name=T("bottleWip"); break;
-                case BottleStage.Finished: name=T("bottleDone"); break;
+                case BottleStage.Finished:
+                    string ProductName()
+                    {
+                        try
+                        {
+                            var entry=table && product!=null?table.GetEntry("item_"+product+"_name"):null;
+                            if(entry!=null && !entry.IsSmart && Plain(entry.LocalizedValue) is string known) return known;
+                        }
+                        catch(Exception) { }
+                        return T("bottleDone");
+                    }
+                    name=product=="wine_bloomberry"?bloomberry??(bloomberry=ProductName()):
+                        product=="wine_gloomberry"?gloomberry??(gloomberry=ProductName()):T("bottleDone");
+                    break;
                 default: return Lot(key);
             }
             return name+"  #"+key.Substring(5,key.IndexOf('/',5)-5);

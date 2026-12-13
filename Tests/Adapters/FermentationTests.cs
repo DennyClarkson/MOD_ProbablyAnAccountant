@@ -5,12 +5,18 @@ namespace ProbablyAccountant
 {
     partial class GameItem
     {
+        internal string name;
         public void Target(GameItem target) { }
+    }
+
+    static class LocHelper
+    {
+        internal static string GetLocalizedItem(string key,object[] args)=>key;
     }
 
     static partial class WineHelper
     {
-        internal const string WINE_YEAST_REUSABLE_TAG = "reusable";
+        internal const string WINE_YEAST_REUSABLE_TAG = "reusable",WINE_COUNTERFEIT_TAG="counterfeit";
         internal static bool IsWaterRation(GameItem item) => item.identifier == "water_ration";
         public static void StartFermentation() { }
         public static void FinishFermentation() { }
@@ -70,7 +76,10 @@ namespace ProbablyAccountant
             b.Close(1, Store.playerCash);
             b = Reload(b);
             var early = Storage.Encode(b, null, null);
-            BottleAction(bottle, "Finish", () => { bottle.tags[state] = 2; bottle.unitValue = 100; });
+            BottleAction(bottle, "Finish", () => { bottle.tags[state] = 2; bottle.unitValue = 100;
+                bottle.name="item_wine_bloomberry_name"; });
+            Check(b.BottleAt(key,b.Journal.Count-1,out var product)==BottleStage.Finished &&
+                product=="wine_bloomberry","wine product from verified original name");
             Economy.Audit(b);
             Check(b.Lots.Count == 2 && b.Lots[key].Net == 23 && b.Lots[key].Qty == 1
                 && b.Balance(A.Wip) == 0 && b.Balance(A.Goods) == 30 && b.Cash == 70,
@@ -101,7 +110,10 @@ namespace ProbablyAccountant
             b.Gift("bottle", Economy.Describe(bottle));
             b.Gift("fruit", Economy.Describe(gift));
             BottleAction(bottle, "Start", () => { bottle.tags[state] = 1; gift.Destroy(); });
-            BottleAction(bottle, "Finish", () => { bottle.tags[state] = 2; bottle.unitValue = 125; });
+            BottleAction(bottle, "Finish", () => { bottle.tags[state] = 2; bottle.unitValue = 125;
+                bottle.tags[WineHelper.WINE_COUNTERFEIT_TAG]=1; bottle.name="item_wine_gloomberry_name"; });
+            Check(b.BottleAt(key,b.Journal.Count-1,out product)==BottleStage.Finished &&
+                product=="wine_gloomberry","second product keeps its own verified key");
             Check(b.Lots[key].Net == 0 && !b.Lots[key].Missing && b.Lots[key].Qty == 1
                 && b.Balance(A.Suspense) == 0, "zero-cost wine stays free, no BASE gain");
 
@@ -110,7 +122,10 @@ namespace ProbablyAccountant
             Buy(bottle, 11);
             var missing = bottle.children.Add("unknown");
             BottleAction(bottle, "Start", () => { bottle.tags[state] = 1; missing.Destroy(); });
-            BottleAction(bottle, "Finish", () => { bottle.tags[state] = 2; bottle.unitValue = 125; });
+            BottleAction(bottle, "Finish", () => { bottle.tags[state] = 2; bottle.unitValue = 125;
+                bottle.name="mod-name"; });
+            Check(b.BottleAt(key,b.Journal.Count-1,out product)==BottleStage.Finished && product==null,
+                "unknown product keeps neutral stage");
             Check(b.Lots[key].Net == 11 && b.Lots[key].Missing && b.Balance(A.Suspense) == 0,
                 "uncertain recipe preserves all evidenced costs and marks shortfall");
 

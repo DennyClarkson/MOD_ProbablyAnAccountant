@@ -13,11 +13,12 @@ namespace ProbablyAccountant
     internal sealed partial class ReportExport
     {
         internal static IEnumerable<KeyValuePair<string,byte[]>> Files(Book book,int from,int to,int span,bool full,
-            Func<string,string> translate,Func<Entry,string> summary,Func<string,string> lotName=null,string liveTerms=null)
+            Func<string,string> translate,Func<Entry,string> summary,Func<string,string> lotName=null,string liveTerms=null,
+            Func<string,int,string> itemAt=null)
         {
             if(book==null || translate==null || summary==null) throw new ArgumentNullException();
             if(from<1 || from>to || to>book.Day) throw new ArgumentOutOfRangeException(nameof(from));
-            return new ReportExport(book,from,to,span,full,translate,summary,lotName,liveTerms).Write();
+            return new ReportExport(book,from,to,span,full,translate,summary,lotName,liveTerms,itemAt).Write();
         }
 
         readonly Book book;
@@ -25,14 +26,16 @@ namespace ProbablyAccountant
         readonly Func<string,string> translate,lotName;
         readonly Func<Entry,string> summary;
         readonly string liveTerms;
+        readonly Func<string,int,string> itemAt;
         readonly Report current,prior;
         readonly Comparison comparison;
         readonly Dictionary<string,string> labels=new Dictionary<string,string>(StringComparer.Ordinal);
         static readonly A[] Accounts=(A[])Enum.GetValues(typeof(A));
         static readonly CultureInfo Invariant=CultureInfo.InvariantCulture;
         ReportExport(Book book,int from,int to,int span,bool full,Func<string,string> translate,
-            Func<Entry,string> summary,Func<string,string> lotName,string liveTerms)
+            Func<Entry,string> summary,Func<string,string> lotName,string liveTerms,Func<string,int,string> itemAt)
         {
+            this.itemAt=itemAt;
             this.book=book; this.from=from; this.to=to;
             this.translate=translate; this.summary=summary; this.lotName=lotName; this.liveTerms=liveTerms;
             cutoff=Math.Min(to,book.Day-1);
@@ -159,6 +162,8 @@ namespace ProbablyAccountant
             yield return Table(Name("20-notes","apScope","xSnapshot"),"date reports notes",Notes);
             yield return Table(Name("21-overview","overview","xWorking"),
                 "xFrom xTo csvStatus quality csvEstimate xRecorded overview metric amount",Overview);
+            yield return Sheet(Name("22-production","batchCard","xWorking"),
+                "date voucher csvStatus csvSummary xBatch batchPhase csvItem xComponent batchUnits batchCost csvEstimate csvMissing",Production,buffer);
             yield return Table("00-index.csv","xFile reports apScope xFrom xTo xClosed quality xPriorStart xPriorEnd xComparison",
                 row=>index.ForEach(values=>row(values)));
         }

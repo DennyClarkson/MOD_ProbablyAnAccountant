@@ -33,6 +33,7 @@ namespace ProbablyAccountant
             int start=b.Journal.Count;
             b.BottleInputs(b.Id("wine.start"),empty,new[]{berry},true);
             b.Close(9,b.Cash);
+            var before=Storage.Encode(b,null,null);
             int done=b.Journal.Count;
             b.Finish(b.Id("wine.finish"),bottle.Key,bottle);
             b.Close(10,b.Cash);
@@ -85,6 +86,23 @@ namespace ProbablyAccountant
             b.Sell(b.Id("sale-again"),10,empty);
             Equal("Wine bottle  #398",At(b,bottle.Key));
             Equal("Finished wine  #398",Caption(done));
+            foreach(string suffix in new[]{"/bloomberry","/gloomberry","/unknown"})
+            {
+                b=Storage.Decode(before,"sale-trace",_=>null);
+                b.Finish(b.Id("wine.finish")+suffix,bottle.Key,bottle);
+                b.Close(10,b.Cash);
+                b=Storage.Decode(Storage.Encode(b,null,null),"sale-trace",_=>null);
+                string name=suffix=="/bloomberry"?"Sample berry wine":suffix=="/gloomberry"?"Another wine":"Finished wine";
+                b.Use(b.Id("theft"),bottle,A.Loss);
+                Equal("Fermenting wine  #398",Caption(start));
+                Equal(name+"  #398",Caption(done));
+                Equal(name+"  #398",Caption(sale));
+                b.Buy("back",4,empty);
+                Equal("Wine bottle  #398",At(b,bottle.Key));
+                L.Language="简体中文";Prepare();
+                Equal((suffix=="/bloomberry"?"测试莓果酿":"成品酒")+"  #398",Caption(sale));
+                L.Language="English";Prepare();
+            }
         }
 
         public static void Run(string enCsv,string zhCsv)
@@ -97,6 +115,9 @@ namespace ProbablyAccountant
             ModHelper.Chinese=zhCsv;
             var locales=LocalizationSettings.AvailableLocales.Locales;
             locales.AddRange(new[]{en,zh,ja});
+            zh.Table.Add("item_wine_bloomberry_name","测试莓果酿");
+            en.Table.Add("item_wine_bloomberry_name","Sample berry wine");
+            en.Table.Add("item_wine_gloomberry_name","Another wine");
             zh.Table.Add("item_topical_bandage_name","测试绷带");
             en.Table.Add("item_topical_bandage_name","Sample wrap");
             ja.Table.Add("item_topical_bandage_name","テスト");

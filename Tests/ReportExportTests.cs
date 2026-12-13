@@ -61,7 +61,7 @@ namespace ProbablyAccountant
                 !disk.ContainsKey("missing/00-index.csv"),"reject missing index");
             Check(Rejected(()=>ExportWriter.Save("early",files.Reverse<KeyValuePair<string,byte[]>>(),Write,Get)) &&
                 !disk.ContainsKey("early/00-index.csv"),"reject early index");
-            Check(ExportWriter.Save("ok",files,Write,Get)==22 && disk.ContainsKey("ok/00-index.csv") &&
+            Check(ExportWriter.Save("ok",files,Write,Get)==23 && disk.ContainsKey("ok/00-index.csv") &&
                 Rejected(()=>ExportWriter.Save("ok",files,Write,Get)),"complete, verified and not overwritten");
         }
 
@@ -72,7 +72,7 @@ namespace ProbablyAccountant
         {
             var set=ReportExport.Files(book,from,to,span,full,Key,Summary,k=>"\u200b@name", "=live, \"term\"\r\nnext")
                 .ToDictionary(f=>f.Key,f=>f.Value);
-            Check(set.Count==22 && set.Keys.All(name=>Regex.IsMatch(name,@"^\d\d-[a-z-]+\.csv$")),"safe unique file names");
+            Check(set.Count==23 && set.Keys.All(name=>Regex.IsMatch(name,@"^\d\d-[a-z-]+\.csv$")),"safe unique file names");
             foreach(var file in set.Values) Read(file);
             Check(Read(set["00-index.csv"]).Select(r=>r["xFile"]).OrderBy(x=>x)
                 .SequenceEqual(set.Keys.Where(x=>x!="00-index.csv").OrderBy(x=>x)),"index covers package");
@@ -80,8 +80,36 @@ namespace ProbablyAccountant
             return set;
         }
 
+        static void Production()
+        {
+            var b=new Book("production-files",1);
+            b.Opening(A.Cash,100);
+            string batch="@Batch-1";
+            var pack=new Part("pool/wood","wood",1,4,A.Raw);
+            b.Buy("stock",12,pack);
+            b.Start(b.Id("recipe.start"),batch,pack);
+            b.Close(1,b.Cash);
+            b.Power("meter",batch,4);
+            b.Finish(b.Id("recipe.finish"),batch,new Part("item/9/kit","kit",1,3),
+                new Part("item/12/tape","tape",1,1));
+            b.Finish(b.Id("unknown"),"missing",new Part("none","?",1,0));
+            var all=Read(ReportExport.Files(b,1,2,1,false,Key,Summary,itemAt:(key,i)=>"=item,"+i)
+                .Single(pair=>pair.Key=="22-production.csv").Value);
+            Check(all.Count==5 && all[0]["xBatch"]=="'@Batch-1" && all[0]["xComponent"]=="'=item,2" &&
+                all[0]["batchCost"]=="12" && all[0]["batchPhase"]=="batchFeed" && all[0]["batchUnits"]=="×1" &&
+                all[0]["csvStatus"]=="csvClosed","ingredient, period, safe batch and snapshot label");
+            Check(all[1]["batchPhase"]=="batchPower" && all[1]["batchCost"]=="4" &&
+                all[2]["batchCost"]=="12" && all[3]["batchCost"]=="4" && all[3]["batchPhase"]=="batchOutput" &&
+                all[2]["csvEstimate"]=="csvYes" && all[2]["csvStatus"]=="today","stage without repricing");
+            Check(all[4]["batchPhase"]=="batchBase" && all[4]["batchCost"]=="" && all[4]["csvMissing"]=="csvYes",
+                "unpriced estimate has no invented zero");
+            Check(Read(Files(b,1,1)["22-production.csv"]).Count==1 &&
+                Read(Files(b,2,2)["22-production.csv"]).Count==4,"each step stays on its own date");
+        }
+
         internal static void Run()
         {
+            Production();
             var b=new Book("reports",1) {Rate=.4641m};
             b.Opening(A.Cash,1000);
             for(int day=1;day<=14;day++)
@@ -274,7 +302,7 @@ namespace ProbablyAccountant
             Check(Rows("17-checks").First()["xMissingSales"]=="1" && Rows("12-charts").First()["chartGrossPct"]=="" &&
                 Rows("07-ratios").First()["xReason"]=="apWhymissingCost","missing cost cannot imply a 100% margin");
             Readback();
-            Console.WriteLine("Report export: 22 files, periods, live data, historical valuation, gaps, readback and CSV safety passed.");
+            Console.WriteLine("Report export: 23 files, periods, live data, historical valuation, gaps, readback and CSV safety passed.");
         }
     }
 }

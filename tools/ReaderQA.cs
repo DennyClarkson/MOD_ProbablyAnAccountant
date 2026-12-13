@@ -151,6 +151,24 @@ namespace ProbablyAccountant
                 if(day==28) monday.Post("service/28/SECOND",A.Expense,A.Cash,8,Flow.Operating);
                 monday.Close(day,monday.Cash);
             }
+            var factory=new Book("manufacturing",26);
+            factory.Opening(A.Cash,145);
+            var pieces=Enumerable.Range(1,11).Select(n=>new Part("item/"+(790+n)+"/wine_berry","wine_berry")).ToArray();
+            factory.Buy("lot",55,pieces);
+            int feed=factory.Journal.Count;
+            factory.Start(factory.Id("print.start"),"print/item/501/printer",pieces);
+            factory.Close(26,factory.Cash);
+            int charge=factory.Journal.Count;
+            factory.Power("converter/26","print/item/501/printer",7);
+            int released=factory.Journal.Count;
+            factory.Finish(factory.Id("print.finish"),"print/item/501/printer",
+                new Part("item/808/water_ration_small","water_ration_small",1,3),
+                new Part("pool/paper","paper",1,1));
+            int fallback=factory.Journal.Count;
+            factory.Finish(factory.Id("mod.finish"),"absent/item/111/printer",
+                new Part("pool/junk","junk",1,20),new Part("item/745/unidentified_material_extended","unknown"));
+            factory.Close(27,factory.Cash);
+            factory.Gift("repeat",pieces[0]);
             var firstSession=new Book("opening-session",25);
             firstSession.Opening(A.Cash,250);
             Book Visit(bool pay)
@@ -192,6 +210,16 @@ namespace ProbablyAccountant
                     special.Add(f,opening);
                     pages.Add((lang,f));
                 }
+                void Recipe(int n,int offset=0,bool plain=false)
+                {
+                    int day=factory.Journal[n].Day;
+                    var page=new View{Page="voucher",From=day,To=day,Span=1,Selected=n,Offset=offset,AllLines=plain};
+                    special.Add(page,factory);
+                    pages.Add((lang,page));
+                }
+                Recipe(feed);Recipe(feed,1);Recipe(feed,plain:true);
+                Recipe(charge);Recipe(released);Recipe(released,1);Recipe(released,plain:true);
+                Recipe(fallback);
                 Start(firstSession,"valuation",7);
                 foreach(int cutoff in new[]{7,14,20,21,28})
                 {
@@ -346,7 +374,7 @@ namespace ProbablyAccountant
                 Add("exportBook",62,62);
                 Add("exportBook",29,56);
                 Add("exportBook",29,56,x=>{
-                    x.ExportFiles=21;
+                    x.ExportFiles=23;
                     x.ExportPath=new string('W',90)+"/exports/D29-56-20261212-080000-1234567/00-index.csv";
                 });
                 Add("premises",8,14);
@@ -383,7 +411,9 @@ namespace ProbablyAccountant
                 Add("memoGroup",57,57,x=>{x.Selected=left-13;x.Until=left;});
                 Add("memoGroup",57,57,x=>{x.Selected=left;x.Until=left+11;x.Offset=1;});
                 Add("journal",1,62,x=>{x.Filter="item/398/wine_bottle";x.Exact=true;});
+                Add("voucher",57,57,x=>x.Selected=sale-2);
                 Add("voucher",57,57,x=>x.Selected=sale-1);
+                Add("voucher",57,57,x=>{x.Selected=sale-1;x.AllLines=x.Raw=true;});
                 for(int j=0;j<summaryKeys.Length;j+=Rows) Add("journal",1,56,x=>x.Selected=j);
             }
             bool restored=false;
@@ -449,6 +479,40 @@ namespace ProbablyAccountant
                         search && (!draft || draft.text!="Pear 512")) Emit(at+" menu rebuilt the page");
                 }
                 if(draft) draft.SetTextWithoutNotify(original);
+            }
+            void CheckBatch(string at)
+            {
+                if(fixture!=factory || v.Page!="voucher") return;
+                int index=v.Selected;
+                var copy=v.Copy();
+                var texts=scroll.content.GetComponentsInChildren<TextMeshProUGUI>(false).Select(t=>t.text).ToArray();
+                string toggle=T(v.AllLines?"batchReturn":"batchPostings");
+                if(!texts.Contains(toggle) || !texts.Contains(T("productionTrace"))) Emit(at+" missing cost controls");
+                if(v.AllLines)
+                {
+                    if(!texts.Contains(T("debit")) || !texts.Contains(T("credit"))) Emit(at+" missing detail postings");
+                    return;
+                }
+                if(index==fallback && (!texts.Contains(T("batchBase")) || !texts.Contains("—")))
+                    Emit(at+" missing unpriced output");
+                if(index==released && (!texts.Contains(T("batchOnce")) || !texts.Contains("62")))
+                    Emit(at+" wrong output total");
+                var rows=scroll.content.GetComponentsInChildren<Button>(false).Where(b=>b.name=="CSA.Record").ToArray();
+                int visible=index==released?(v.Offset==1?5:9):index==feed?(v.Offset==1?2:9):0;
+                if(visible!=0 && (rows.Length<visible || index==released && rows.Length!=visible)) Emit(at+" missing parts "+index);
+                int size=Back.Count;
+                if(index==released && v.Offset==0 || index==feed && v.Offset==0)
+                {
+                    rows[0].onClick.Invoke();
+                    if(Back.Count!=size+1 || index==released && (v.Page!="voucher" || v.Selected!=feed) ||
+                       index==feed && (v.Page!="journal" || v.Until!=feed+1 || v.To!=26 || v.Filter!=pieces[0].Key || !v.Exact))
+                        Emit(at+" wrong batch source "+index);
+                    if(Back.Count>size) {v=Back.Pop();Render();}
+                }
+                scroll.content.GetComponentsInChildren<Button>(false).First(b=>
+                    b.GetComponentsInChildren<TextMeshProUGUI>(false).Any(t=>t.text==toggle)).onClick.Invoke();
+                if(!v.AllLines || v.Selected!=index || Back.Count!=size) Emit(at+" wrong batch toggle");
+                v=copy;Render();
             }
             void CheckHome(string at)
             {
@@ -1300,6 +1364,8 @@ namespace ProbablyAccountant
                     var covers=indexLeaf.GetComponentsInChildren<Image>(false).Where(i=>i.name=="CSA.Cover").ToArray();
                     if(covers.Length!=2 || covers.Any(i=>!i.sprite || i.raycastTarget || i.rectTransform.rect.width<28) ||
                         covers[0].sprite==covers[1].sprite) Emit(at+" missing or interactive book emblem");
+                    foreach(var inline in page.GetComponentsInChildren<Button>(false).Where(b=>b.name=="CSA.Inline"))
+                        if(inline.image.sprite || inline.colors.normalColor.a>.25f) Emit(at+" unstyled inline link");
                     foreach(var button in page.GetComponentsInChildren<Button>(true))
                         if(button.name.StartsWith("CSA.",StringComparison.Ordinal) && button.colors.fadeDuration!=0)
                             Emit(at+" fading "+button.name);
@@ -1359,7 +1425,7 @@ namespace ProbablyAccountant
                         if(v.Page=="statements" && v.From==8 && !copy.Contains(T("compareOpening")))
                             Emit(at+" compared partial opening week");
                     }
-                    else if(fixture!=test && fixture!=grace && fixture!=settled && fixture!=loss && fixture!=crate && v.Page!="premises" && v.Page!="valuation")
+                    else if(fixture!=test && fixture!=factory && fixture!=grace && fixture!=settled && fixture!=loss && fixture!=crate && v.Page!="premises" && v.Page!="valuation")
                     {
                         var copy=page.GetComponentsInChildren<TextMeshProUGUI>(false).Select(label=>label.text).ToArray();
                         if(v.Page=="ratios")
@@ -1500,6 +1566,7 @@ namespace ProbablyAccountant
                             }
                             if(v.Page=="lots" || v.Page=="journal" && v.Selected<0 || v.Page=="memoGroup" || v.Page=="evidence")
                                 CheckListTurns(page,at);
+                            CheckBatch(at);
                             CheckHome(at);
                             count++;
                             Advance();

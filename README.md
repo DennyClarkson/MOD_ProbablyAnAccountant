@@ -1,6 +1,6 @@
 # 深空当铺：可能是会计 / Probably an Accountant
 
-**0.30.0 试验版 · Windows · Probably Stolen 1.0.1.5（101-REV5）**
+**0.31.0 试验版 · Windows · Probably Stolen 1.0.1.5（101-REV5）**
 
 模组自动记录店铺交易，睡觉时日结。红本查今天的 T 账，青本先看本周已结的赚亏和现金变化。周初就看今天的钱和上周小结。玩家无需录入分录。点击收款、付款、余额或赚亏就能看明细。制作与拆解可按批次追溯，交付不明时会标出估算。
 
@@ -13,7 +13,7 @@
 GitHub 的 **Code → Download ZIP** 只含源码。要从源码生成安装包，请按[构建与打包步骤](CONTRIBUTING.md)使用本机游戏程序集编译。
 
 1. 退出游戏。先将游戏存档与已有的 `ModData\probably_accountant` 目录一起备份。建议先用独立测试档核对。
-2. 解压 `ProbablyAccountant-0.30.0.zip`，把整个 `probably_accountant` 文件夹放进游戏目录的 `Mods` 下。确认 `Mods\probably_accountant\manifest.xml` 与 `ProbablyAccountant.dll`、`Localization` 同级。
+2. 解压 `ProbablyAccountant-0.31.0.zip`，把整个 `probably_accountant` 文件夹放进游戏目录的 `Mods` 下。确认 `Mods\probably_accountant\manifest.xml` 与 `ProbablyAccountant.dll`、`Localization` 同级。
 3. 进入「改装件」启用模组并重启游戏。中途启用会按当前可见资产和负债建账，先前交易无法补录。若已安装本地版本，直接检查启用状态即可。
 
 **降版提醒**　从 0.10 起，已有瓶身分拆的存档带附加成本记录。0.9 可读的旧档能在新版打开，0.9 无法打开已写入新分拆的账簿。回退旧版时请同时还原升级前的游戏存档与模组数据，详见[存档格式](docs/data.md)。
@@ -32,6 +32,7 @@ GitHub 的 **Code → Download ZIP** 只含源码。要从源码生成安装包�
 | 有收款，为什么还亏钱 | 青本 →「经营简报」先看「赚亏怎么算」。点「算上今天」预览本周或本月的未结业务，再点「只看已结账」切回。点已售商品成本，显示每笔成本对利润的影响。再看「为什么现金不同」，点库存、房租等调整追到原交易。 |
 | 今天买了什么，钱从哪里出 | 红本 →「日常 T 账」默认选「总 T 账」。按发生顺序逐行列借贷，例如现金买货 30，左边借商品 30，右边贷现金 30。一笔销售的收款与成本会放在同一页，只有单张超过五行的凭证才会跨页。点整行任意位置查原凭证。只有一笔没涉及金额的事件时，表下直接显示物品与原因，点它就能看到原凭证。可选日、周、月，或切换到单一科目查对方科目和余额。在现金账点「无现金收付」查赠品、投料和租金计提。 |
 | 拾荒与外出 | 当天还没有金额分录时，红本先列最近三组记录。点「看借贷余额」查看完整 T 账。第一笔金额入账后直接显示借贷。同一天连续的零成本拾取、放弃或清台记录会收在一行。点「+ 笔数」查组内原凭证，点「逐笔展开」恢复整页明细。估计、待核和有金额的记录始终分列。 |
+| 一批成品花了多少钱 | 从交易明细点投料或完工，查看制作成本单。点完工单上的投入看原凭证，再点具体材料查截至当时的记录。分摊后的成品已含投料和用电，两边的金额不要相加。点「看借贷分录」可切回分录。 |
 | 一笔交易的成本 | 打开「交易明细」→「筛选」，按科目、事项类型、待核或估计标记、现金流类别筛选，可用物品的当前语言名称、原编号、凭证号或摘要搜索。「库存成本」显示含今天的现存批次，可按编号、净额、名称或数量排序，合计覆盖筛选结果的所有页。单件显示类别，多件显示单位成本，有减值时显示抵减和净额。悬停看原编号，点名称看各步成本与整张凭证现金，点右侧看批次明细、瓶身与内容物、最近五张凭证及本科目今日 T 账。制作各步的成本可能相同，不能相加。四页起可去首页或末页，八页起也可输入页码回车直达。 |
 | 本周房租够不够 | 红本 →「房租与买店」。红本首页分开显示现有现金够不够交租、今晚扣完服务费还剩多少。点「查看租约」看交租前几晚的合计、交租时和当晚预计余款或缺口。若现金不足并已解锁宽限，会提示可以找房东。白天参考昨晚实付，关店后优先使用本晚报价。昨晚没扣服务费时先按现有现金算房租。付租或获宽限后，点该行直达凭证，今晚只估服务费。点「昨晚账单」查计算依据。从历史简报进入时，可点「回到本周」查看现行合同。付款日补提差额和实际付款分列。 |
 | 上周和上月经营情况 | 青本 →「周报与月报」。周月合看时一页一个月，月报已含下方各周。先看赚亏，再看收入、毛利和经营现金流。点期间看简报，点金额看对应交易，点右侧「三大报表」查报表。点三表中的科目查本期，点上期金额查上期。利润表直达交易，资产负债表点单个科目查 T 账。点「显示全部科目」可查看空行，统一导出一直保留完整报表。默认按相同天数比较。选择「对比完整上期」看整个上期，再选「改比相同天数」切回。 |
@@ -46,7 +47,7 @@ GitHub 的 **Code → Download ZIP** 只含源码。要从源码生成安装包�
 
 ## 统一导出账簿和报表
 
-点右上角「统一导出」，选「导出本期全套」或「导出全账套」。打开新文件夹里的 **`00-index.csv`**，可找到凭证、总 T 账、分科目账、试算、三表、周月报、比率、估值、图表数据、房租与产权、库存成本及差额说明，共 22 份 CSV。`21-overview.csv` 是经营简报，包含每项调整。只要凭证明细可选「导出凭证 CSV」。
+点右上角「统一导出」，选「导出本期全套」或「导出全账套」。打开新文件夹里的 **`00-index.csv`**，可找到凭证、总 T 账、分科目账、试算、三表、周月报、比率、估值、图表数据、房租与产权、库存成本及差额说明，共 23 份 CSV。`22-production.csv` 按投料、动力和产出分行。`21-overview.csv` 是经营简报，包含每项调整。只要凭证明细可选「导出凭证 CSV」。
 
 成功后点「复制文件夹路径」，在 Windows 资源管理器的地址栏粘贴。也可从以下目录找回以前的导出。
 
@@ -69,14 +70,14 @@ GitHub 的 **Code → Download ZIP** 只含源码。要从源码生成安装包�
 
 ## English
 
-**Preview 0.30.0 for Probably Stolen 1.0.1.5 on Windows.** The mod records shop transactions automatically. Open a sale to see its gross profit, estimate notes and earlier vouchers for the same items. Sleep closes the day. The book tracks confirmed deliveries, partial tool use, fermentation and verified night salvage across saves. Select a total for its underlying transactions. Unexplained differences remain flagged. Daily Books shows live T-accounts. Ledger & Reports opens with this week’s closed shop results. On the first day of the week, it shows today’s money above last week’s results.
+**Preview 0.31.0 for Probably Stolen 1.0.1.5 on Windows.** The mod records shop transactions automatically. Open a sale to see its gross profit, estimate notes and earlier vouchers for the same items. Sleep closes the day. The book tracks confirmed deliveries, partial tool use, fermentation and verified night salvage across saves. Select a total for its underlying transactions. Unexplained differences remain flagged. Daily Books shows live T-accounts. Ledger & Reports opens with this week’s closed shop results. On the first day of the week, it shows today’s money above last week’s results.
 
 ### Install and recover
 
 GitHub’s **Code → Download ZIP** contains source files. [Build from source](#build-from-source) using your local game installation to create an installable mod.
 
 1. Close the game. Back up the save files and any existing `ModData\probably_accountant` folder together. Start with a test save.
-2. Extract `ProbablyAccountant-0.30.0.zip` into the game's `Mods` folder. Check that `Mods\probably_accountant\manifest.xml` sits alongside `ProbablyAccountant.dll` and `Localization`.
+2. Extract `ProbablyAccountant-0.31.0.zip` into the game's `Mods` folder. Check that `Mods\probably_accountant\manifest.xml` sits alongside `ProbablyAccountant.dll` and `Localization`.
 3. Enable the mod in the mod menu and restart. Enabling mid-run creates opening balances from available assets and liabilities. Earlier trades cannot be reconstructed.
 
 **Downgrades.** Starting in 0.10, the ledger can store a split between a container and its contents. This build reads 0.9 ledgers. Version 0.9 cannot open a ledger containing the new split. Restore the pre-upgrade game save and mod data together before using 0.9 again.
@@ -94,6 +95,7 @@ Open **Accounts** in the shop calendar. To use the two books below the phone on 
 - **Daily Books** shows live cash in, cash out, cash on hand and profit so far. Select a figure for its sources. On the main T-account and shop results pages, choose today, yesterday, this or last week, or this or last month. Use the date marked **+** to enter a day or browse earlier periods.
 - **Daily Books → T-Accounts** opens the **General T-account** in posting order. A cash purchase of 30 shows a debit of 30 to goods on the left and a credit of 30 to cash on the right. Select either side for the same voucher. Collections and costs for the same sale stay together. Only vouchers longer than five lines span multiple pages. Choose a day, week or month, or switch to a single account to see its balances and counterparties.
 - Consecutive zero-cost pickups, abandoned goods and cleared counter items are grouped by day and source. Select the count to see the vouchers or choose **Show all**. Estimated, flagged and priced entries stay separate. Grouping never changes exports.
+- Open a production entry to see its materials, power and outputs. Select an input on a completion to open its voucher, then select a material to trace it up to that point. Output costs already include those inputs. **Show postings** opens the debits and credits.
 - A single event with no debit or credit lines appears below the general T-account. Select it for the original voucher. Confirmed free items lost to theft show zero cost.
 - In **Transactions**, open **Filters** to narrow entries by account, event, status or cash flow. Select **Noncash activity** on the Cash T-account for gifts, production and accruals. Search by localized item name, original ID, lot, voucher number or description. **Stock costs** shows current lots including today's changes. Sort by ID, net book value, name or quantity. Totals include all matching pages. Single units show categories, bulk lots show unit costs and written-down stock shows the deduction and net amount. Select a name to trace production and sale. Select the right side for the stock card, container and contents split when known, five recent vouchers and the account’s live T-account. Each step can carry the same cost. The cash column covers the entire voucher. Commissary points carry the cost of redeemed stamps. Purchases transfer cost in proportion to points spent. First and Last appear from four pages. From eight pages you can also enter a page number. Select the balance status to inspect gaps, estimates and corrections.
 - **Rent & property** follows the selected date. The live book shows the rent date and how much you can cover now. The home page separates rent coverage from tonight's costs. Select **View lease** for the nights until rent, the projected balance at payment and the balance after that night's services. If cash is short and grace is unlocked, the page explains how it works. After payment or a deferral, select the rent row to open its voucher. The estimate uses last night's payment during trading and prefers the current quote after closing. If no service payment was recorded last night, it does not repeat an earlier bill. After payment the estimate covers services only. The settings and export notes show the rent paid today, even when next week’s price has changed. **Last bill** opens the invoices. Check the current quote against cash, open a rent entry or inspect the T-account. The last day's accrual and the full cash settlement appear separately. Historical balances use the amounts booked at the time.
@@ -106,7 +108,7 @@ Statements show sales, net profit and closing cash automatically. Select the sta
 
 ### Export books and reports
 
-Choose **Export → Export this period** or **Export all dates**. After export, use **Copy folder path** and paste it into File Explorer. Start with **`00-index.csv`** in the new folder. The 22 CSV files include shop results (`21-overview.csv`), journals, T-accounts, trial balances, statements, weekly and monthly results, ratios, DCF, chart data, rent, inventory, cost traces and balance details. **Save journal CSV** keeps the original 27-column format.
+Choose **Export → Export this period** or **Export all dates**. After export, use **Copy folder path** and paste it into File Explorer. Start with **`00-index.csv`** in the new folder. The 23 CSV files include production costs by stage (`22-production.csv`), shop results (`21-overview.csv`), journals, T-accounts, trial balances, statements, weekly and monthly results, ratios, DCF, chart data, rent, inventory, cost traces and balance details. **Save journal CSV** keeps the original 27-column format.
 
 ```text
 %USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen\ModData\probably_accountant\exports\

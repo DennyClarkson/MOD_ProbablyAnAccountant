@@ -260,7 +260,7 @@ namespace ProbablyAccountant
         static void Link(string title,Action click,float width)
         {
             Button(title,click,width);
-            ui.Last.button.name="CSA.Link";
+            ui.Last.button.name="CSA.Inline";
             ui.Last.text.alignment=TextAlignmentOptions.MidlineLeft;
         }
     }

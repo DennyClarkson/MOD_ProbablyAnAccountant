@@ -80,9 +80,9 @@ namespace ProbablyAccountant
             if(v.Exact)
             {
                 string key=v.Filter;
-                bool available=Book.Lots.ContainsKey(key);
+                bool available=v.Until==0 && Book.Lots.ContainsKey(key);
                 Row();
-                Text(T("exactLot",ItemNames.At(Book,key)),available?627:896,true);
+                Text(T("exactLot",ItemNames.At(Book,key,v.Until-1)),available?627:896,true);
                 Hint(key.Replace("<","(").Replace(">",")"));
                 if(available) Button(T("openLotCard"),()=>OpenLot(key),260);
                 End();

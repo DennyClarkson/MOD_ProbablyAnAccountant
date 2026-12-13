@@ -564,7 +564,7 @@ knownOnly,Known only
 addInterest,Add back interest expense
 lotQuery,Item, lot ID or account
 tDayError,Choose a day from 1 to {0}.
-sourceLimit,Opening sources through {0}. Clear filters for the full journal and daily export.
+sourceLimit,Through {0}. Clear filters to see all records. Exports cover whole days.
 exactLot,Exact lot  ·  {0}
 allClosed,All closed days
 evidence,Ratio details
@@ -894,7 +894,7 @@ exportSelected,Export this period
 exportEverything,Export all dates
 exportJournal,Vouchers only
 exportOne,Save journal CSV
-exportPackage,Open 00-index.csv first. See 21-overview.csv for shop results and 05-statements.csv for the three statements.
+exportPackage,Start with 00-index.csv. Use 21-overview.csv for results, 05-statements.csv for statements and 22-production.csv for costs.
 exportBasis,Results include open entries. Statements use closed days. Stock and terms are from day {0}.
 exportToday,Today is still open. Choose Export all dates for prior statements.
 exportDone,Saved and verified {0} CSV files. Index at {1}
@@ -1329,3 +1329,28 @@ chartSoloHint,Click the plot to keep a reading, or a date for T-accounts. Dots m
 chartBlankHint,No values to plot. Pick a date and select Reading details to see the records.
 prevMonth,Last month
 slipOther,Remaining profit items
+batchCard,Production costs
+batchPower,Power used
+batchBase,BASE estimate
+batchFeed,Materials
+batchOpen,Batch opened
+batchOutput,Output
+batchBottle,Bottle and existing contents
+batchDiscard,Loss without output
+batchCarry,Cost carried between lots
+batchCharge,Added this step
+batchTotal,Batch cost
+batchKnown,Known cost
+batchReturn,Cost details
+batchPostings,Show postings
+batchOnce,Input costs are included in the output. Count them once. Select an input to trace it.
+batchEstimated,Input costs are unknown. Estimates use output base values. A dash means no reliable amount.
+batchNoFeed,No complete input breakdown is available. Only the costs released at this step are shown.
+batchPhase,Stage
+batchUnits,Qty or uses
+batchViewSource,See the records up to this voucher.
+batchSourceTip,Select a material to see records through this step. Uses show the amount used out of those remaining.
+xBatch,Production batch ID
+xComponent,Cost component
+batchCost,Step cost
+batchLost,This batch produced no stock. Its work in progress was charged to loss.

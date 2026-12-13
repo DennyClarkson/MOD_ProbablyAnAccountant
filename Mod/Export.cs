@@ -107,7 +107,7 @@ namespace ProbablyAccountant
                 if(bundle)
                 {
                     int count=ExportWriter.Save(stem,ReportExport.Files(Book,from,to,span,!all && v.Full,
-                        key=>T(key),Summary,key=>ItemNames.At(Book,key),TodayTerms()),
+                        key=>T(key),Summary,key=>ItemNames.At(Book,key),TodayTerms(),(key,i)=>ItemNames.At(Book,key,i)),
                         (path,bytes)=>ModHelper.WriteModDataFileBytes(Id,path,bytes),
                         path=>ModHelper.ReadModDataFileBytes(Id,path));
                     v.ExportFiles=count;

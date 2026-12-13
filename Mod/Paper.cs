@@ -238,7 +238,7 @@ namespace ProbablyAccountant
             bool red=alert || daily && !good;
             bool index=name=="CSA.Index" || name=="CSA.Chosen";
             bool amount=name=="CSA.Number";
-            bool link=name=="CSA.Link" || amount;
+            bool link=name=="CSA.Inline" || amount;
             bg.sprite=link?null:index?LeafButton(selected):Ticket();
             bg.type=link?Image.Type.Simple:Image.Type.Sliced;
             bg.color=Color.white;
@@ -255,7 +255,7 @@ namespace ProbablyAccountant
             btn.transition=Selectable.Transition.ColorTint;btn.colors=cc;
             foreach(var txt in btn.GetComponentsInChildren<TextMeshProUGUI>(true))
             {
-                txt.color=selected?Cream:!btn.interactable?Rgb(0x806b50):amount?ValueInk(txt.text,Sea):Ink;
+                txt.color=selected?Cream:!btn.interactable?Rgb(0x806b50):amount?ValueInk(txt.text,Sea):link?Sea:Ink;
                 if(link || index)
                 {
                     var rect=txt.rectTransform;

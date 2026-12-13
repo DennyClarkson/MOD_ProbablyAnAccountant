@@ -564,7 +564,7 @@ knownOnly,仅已知
 addInterest,加回财务费用
 lotQuery,物品、批次号或科目
 tDayError,请输入第 1 至 {0} 天之间的日期
-sourceLimit,仅列至 {0} 的期初来源。清除筛选后可查看或导出整日凭证。
+sourceLimit,记录截至 {0}。清除筛选可看全部交易，导出仍按完整日期。
 exactLot,精确追溯  ·  {0}
 allClosed,全部已结日
 evidence,比率计算依据
@@ -894,7 +894,7 @@ exportSelected,导出本期全套
 exportEverything,导出全账套
 exportJournal,仅凭证
 exportOne,导出凭证 CSV
-exportPackage,先打开 00-index.csv。21-overview.csv 是经营简报，三张正式报表在 05-statements.csv。
+exportPackage,先打开 00-index.csv。经营简报看 21-overview.csv，三表看 05-statements.csv，制作成本看 22-production.csv。
 exportBasis,简报和流水包含未结交易。报表只计已结日，库存和合同按第 {0} 天列示。
 exportToday,今天还没结账。要看以往的三大报表，选「导出全账套」。
 exportDone,已导出并校验 {0} 份 CSV。索引文件在 {1}
@@ -1329,3 +1329,28 @@ chartSoloHint,点图固定读数，点日期查 T 账。小点表示含估计，
 chartBlankHint,没有可画的数值。选定日期后点「看这笔数据」查看依据。
 prevMonth,上月
 slipOther,其余损益合计
+batchCard,制作成本单
+batchPower,生产用电
+batchBase,BASE 估算
+batchFeed,投料
+batchOpen,开工
+batchOutput,产出
+batchBottle,瓶身和原有内容物
+batchDiscard,无产出转损失
+batchCarry,批次间转入成本
+batchCharge,本次投入成本
+batchTotal,本批结转成本
+batchKnown,已知成本
+batchReturn,回到成本单
+batchPostings,看借贷分录
+batchOnce,投入的成本已计入产出，不要重复相加。点投入行看材料和来源。
+batchEstimated,耗料成本未能确认，按产出的基础价值估算。没有可靠金额时显示横线。
+batchNoFeed,未能还原完整的投入明细。这里只列本次转出的成本。
+batchPhase,环节
+batchUnits,数量或用次
+batchViewSource,查看截至这张凭证的记录。
+batchSourceTip,点材料看这一步之前和当时的记录。用次按本次使用量和原剩余次数列示。
+xBatch,生产批次编号
+xComponent,成本项目
+batchCost,本步成本
+batchLost,本批没有可入库的产出。在制成本已转入损失。

@@ -646,13 +646,13 @@ namespace ProbablyAccountant
                 End();
             }
             string names=string.IsNullOrEmpty(e.Item)?null:ItemNames.Details(e.Item,Book,i);
-            if(!string.IsNullOrEmpty(names)) Text(names);
-            if(e.Kind==Kind.Start || e.Kind==Kind.Finish || e.Kind==Kind.Base)
+            var recipe=ProductionCard.Read(e);
+            if(recipe!=null)
             {
-                int split=e.Item.IndexOfAny(new[]{'←','→'});
-                if(split>0) Button(T("productionTrace"),()=>Find(e.Id.StartsWith("wine.start",StringComparison.Ordinal)
-                    ?e.Item.Substring(split+1).Trim():e.Item.Substring(0,split).Trim()),290);
+                Production(i,recipe);
+                if(!v.AllLines) { RawEntry(e,names); return; }
             }
+            if(!string.IsNullOrEmpty(names)) Text(names);
             QuantityLinks(e,i);
             if(e.Kind==Kind.Seal) DaySlip(e,i);
             if(e.Kind==Kind.Policy) Text(T("policynow")+"   "+T(e.Impairment?"on":"off"));
@@ -697,6 +697,11 @@ namespace ProbablyAccountant
             }
             ShopVoucher(i);
             RelatedVouchers(i);
+            RawEntry(e,names);
+        }
+
+        static void RawEntry(Entry e,string names)
+        {
             Button(T(v.Raw?"hideSource":"showSource"),()=>{Remember();v.Raw=!v.Raw;Render();},248,v.Raw);
             if(!v.Raw) return;
             Text(T("source")+"   "+e.Id);
