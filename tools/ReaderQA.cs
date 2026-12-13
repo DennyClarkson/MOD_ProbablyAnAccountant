@@ -25,6 +25,7 @@ namespace ProbablyAccountant
             // Record both the callback and the time until pending canvas
             // layout is flushed. Do not mistake deferring work for saving it.
             var renderedPages=new List<(string Page,double Millis,double ThroughLayout,int Collections)>();
+            var indexTurns=new List<(string Page,double Millis,double ThroughLayout,int Collections)>();
             var reportTurns=new List<(string Page,double Millis,double ThroughLayout,int Collections)>();
             var turns=new List<(string Page,double Millis,double ThroughLayout,int Collections)>();
             var listTurns=new List<(string Page,double Millis,double ThroughLayout,int Collections)>();
@@ -146,7 +147,8 @@ namespace ProbablyAccountant
                 var item=new Part("test/pear"+day,"pear");
                 monday.Buy(monday.Id("stock"),12.25m,item);
                 monday.Sell(monday.Id("sale"),21,item);
-                monday.Post("service/"+day+"/CLEANING",A.Expense,A.Cash,15,Flow.Operating);
+                monday.Post("service/"+day+"/CLEANING",A.Expense,A.Cash,day==28?7:15,Flow.Operating);
+                if(day==28) monday.Post("service/28/SECOND",A.Expense,A.Cash,8,Flow.Operating);
                 monday.Close(day,monday.Cash);
             }
             var firstSession=new Book("opening-session",25);
@@ -407,6 +409,9 @@ namespace ProbablyAccountant
                 if(listTurns.Count(t=>t.Page=="historyTurn")<10) Emit("missing history turns");
                 foreach(var g in listTurns.GroupBy(t=>t.Page)) Timing(g.Key,g.ToList());
                 Timing("sheetTurn",turns);
+                foreach(var viewMode in new[]{"draft","condensed","expanded"})
+                    if(indexTurns.Count(t=>t.Page==viewMode)!=12) Emit("index coverage "+viewMode);
+                Timing("menu",indexTurns);
                 if(reportTurns.Count<20) Emit("statement turn coverage "+reportTurns.Count);
                 Timing("reportTurn",reportTurns);
                 Timing("all",renderedPages);
@@ -417,6 +422,114 @@ namespace ProbablyAccountant
             void Emit(string line)
             {
                 if(recorded.Add(line)){Main.Warn("QA "+line);warnings++;}
+            }
+            void CheckMenu(string at)
+            {
+                bool search=v.Page=="journal" && v.Advanced && v.Dates && v.Activity==ActivityFilter.Received;
+                if(!search && !(v.Page=="statements" && v.Sheet==2 && v.From==29 && v.To==56)) return;
+                var owner=ui;
+                var content=scroll.content;
+                var draft=search?content.GetComponentInChildren<TMP_InputField>(false):null;
+                string original=draft?draft.text:"";
+                if(draft) draft.SetTextWithoutNotify("Pear 512");
+                bool open=v.Advanced;
+                for(int i=0;i<6;i++)
+                {
+                    int gc=GC.CollectionCount(0);
+                    var timer=System.Diagnostics.Stopwatch.StartNew();
+                    more.onClick.Invoke();
+                    double callback=timer.Elapsed.TotalMilliseconds;
+                    Canvas.ForceUpdateCanvases();
+                    indexTurns.Add((search?"draft":v.AllLines?"expanded":"condensed",callback,
+                        timer.Elapsed.TotalMilliseconds,GC.CollectionCount(0)-gc));
+                    open=!open;
+                    if(owner!=ui || content!=scroll.content || open!=v.Advanced ||
+                        sections[SettingsIndex-1].gameObject.activeSelf!=open ||
+                        more.GetComponentInChildren<TextMeshProUGUI>(false).text!=T(open?"lessReports":"moreReports") ||
+                        search && (!draft || draft.text!="Pear 512")) Emit(at+" menu rebuilt the page");
+                }
+                if(draft) draft.SetTextWithoutNotify(original);
+            }
+            void CheckHome(string at)
+            {
+                var root=ui.Handle.ContentRoot;
+                var icons=root.GetComponentsInChildren<Image>(false).Where(i=>i.name=="CSA.MoneyIcon").ToArray();
+                bool strip=v.Page=="tDaily" && v.To>=Book.First ||
+                    (v.Page=="overview" || v.Page=="preview") && v.To>=v.From && (r==null || r.Days>0) ||
+                    v.Page=="voucher" && v.Selected>=0 && Book.Journal[v.Selected].Kind==Kind.Seal;
+                if(icons.Length!=(strip?4:0) || icons.Any(i=>i.raycastTarget || !i.sprite ||
+                   !i.GetComponentInParent<Button>().interactable) || icons.Select(i=>i.sprite).Distinct().Count()!=icons.Length)
+                    Emit(at+" wrong money symbols");
+                if(fixture!=monday || v.Page!="tDaily" && (v.Page!="preview" || v.Span!=7)) return;
+                bool red=v.Page=="tDaily";
+                var initial=v.Copy();
+                int countBefore=Back.Count;
+                Button Find(string text)=>root.GetComponentsInChildren<Button>(false).FirstOrDefault(b=>
+                    b.GetComponentsInChildren<TextMeshProUGUI>(false).Any(t=>t.text==text));
+                void Click(string text)
+                {
+                    var b=Find(text);
+                    if(!b || !b.interactable) {Emit(at+" unavailable "+text);return;}
+                    b.onClick.Invoke();
+                }
+                if(red)
+                {
+                    if(Find(T("cashOnly")) || Find(T("tExample"))) Emit(at+" redundant quiet controls");
+                    int index=Book.LastClose(28).Next-1;
+                    Click(T("daySlip")+"  "+VoucherId(index)+"  ›");
+                    if(v.Page!="voucher" || v.Selected!=index) Emit(at+" wrong home slip");
+                    if(Back.Count>countBefore) {v=Back.Pop();Render();}
+                    Click(T("howCash")+"  ›");
+                    if(v.Page!="overview" || !v.Explain || v.From!=28 || v.To!=28) Emit(at+" wrong home cash");
+                    if(Back.Count>countBefore) {v=Back.Pop();Render();}
+                    foreach(var part in DayReceipt.Lines(Book,new Report(Book,28,28)))
+                    {
+                        Click(T("a"+part.Accounts[0]));
+                        if(part.Source>=0)
+                        {
+                            if(v.Page!="voucher" || v.Selected!=part.Source) Emit(at+" wrong receipt voucher");
+                        }
+                        else if(v.Page!="journal" || v.From!=28 || v.To!=28 || v.Activity!=ActivityFilter.Activity ||
+                            !v.SealedOnly || v.Focus==null || !v.Focus.SequenceEqual(part.Accounts))
+                            Emit(at+" wrong receipt list");
+                        if(Back.Count>countBefore) {v=Back.Pop();Render();}
+                    }
+                    Click(T("quietShow"));
+                    if(!v.ShowBalances || !Find(T("cashOnly"))) Emit(at+" hidden accounts");
+                    Click(T("quietHide"));
+                }
+                void Date(string key,int start,int stop,int span)
+                {
+                    Click(T(key));
+                    var active=Find(T(key));
+                    if(v.From!=start || v.To!=stop || v.Span!=span || v.Page!=(red?"tDaily":stop==29?"preview":"overview") ||
+                        !active || active.name!="CSA.Active" || v.ShowBalances || v.Explain || v.Dates || v.Offset!=0)
+                        Emit(at+" incorrect shortcut "+key+" "+v.Page+" "+v.From+"/"+v.To);
+                }
+                Date("prevMonth",1,28,28);
+                Date("thisMonth",29,29,28);
+                Date("prevWeek",22,28,7);
+                Date("thisWeek",29,29,7);
+                Date("yesterday",28,28,1);
+                Date("backToday",29,29,1);
+                Click(Range(29,29)+"   +");
+                if(!v.Dates || !Find(T("jumpDate"))) Emit(at+" missing custom dates");
+                if(!red)
+                {
+                    Date("yesterday",28,28,1);
+                    Click(Range(28,28)+"   +");
+                    var input=root.GetComponentsInChildren<TMP_InputField>(false).FirstOrDefault();
+                    if(!input) Emit(at+" custom day input missing");
+                    else
+                    {
+                        input.text="29";
+                        Click(T("jumpDate"));
+                        if(v.Page!="preview" || v.From!=29 || v.To!=29) Emit(at+" typed today moved back");
+                    }
+                }
+                if(Back.Count!=countBefore) Emit(at+" date change pushed history");
+                while(Back.Count>countBefore) Back.Pop();
+                v=initial;Render();
             }
             void CheckTurns(RectTransform page,string at)
             {
@@ -1347,6 +1460,7 @@ namespace ProbablyAccountant
                                 if(left.x<root.rect.xMin+12 || right.x>root.rect.xMax-15)
                                     Emit(at+" out="+key+" x="+(int)left.x+".."+(int)right.x);
                             }
+                            CheckMenu(at);
                             if(v.Page=="statements" || v.Page=="trial") CheckReportRows(scroll.content,at);
                             if(v.Page=="history") CheckArchive(at);
                             if(v.Page=="valuation") CheckQuote(at);
@@ -1386,6 +1500,7 @@ namespace ProbablyAccountant
                             }
                             if(v.Page=="lots" || v.Page=="journal" && v.Selected<0 || v.Page=="memoGroup" || v.Page=="evidence")
                                 CheckListTurns(page,at);
+                            CheckHome(at);
                             count++;
                             Advance();
                         }

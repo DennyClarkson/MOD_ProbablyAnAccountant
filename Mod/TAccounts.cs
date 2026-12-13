@@ -214,6 +214,7 @@ namespace ProbablyAccountant
                 }
                 Row();
                 Button(T("quietAll",t.Memos),()=>journal(Reconciliation.MemoOnly),286,height:38);
+                Button(T("quietShow"),RevealBalances,272,height:38);
                 if(t.Pending>0)
                     Button(T("missingShort")+"  "+t.Pending,()=>journal(Reconciliation.Unresolved),148);
                 if(t.Estimates>0)
@@ -223,15 +224,16 @@ namespace ProbablyAccountant
             else
             {
                 Row(); Shade(true);
-                TLabel(T("quietStart"),TWidth,46,accent:true);
+                TLabel(T("quietStart"),628,50,accent:true);
+                ui.Last.text.fontSizeMax=20;
+                Button(T("quietShow"),RevealBalances,272,height:40);
                 End();
-                Text(T("tExample"),TWidth);
+                if(Book.LastClose(Book.Day-1)==null) Text(T("tExample"),TWidth);
             }
             Rule(TWidth,1);
             RentReminder();
-            if(today) YesterdayRow("tDaily");
-            if(today && Period.Start(Book.Day,Period.Week)!=Book.Day && Sibling(-1)>0)
-                Button(T("weekActivity"),()=>ChangePeriod(Book.Day,Period.Week),215);
+            if(today) YesterdayRow("tDaily",true);
+            void RevealBalances() { v.ShowBalances=true; Refresh(); }
         }
 
         static void DailyT()
@@ -249,6 +251,7 @@ namespace ProbablyAccountant
             bool today=v.Span==1 && v.To==Book.Day;
             bool quiet=t.Count==0 && v.From==v.To && !v.SingleAccount && (today || t.Memos>0);
             MoneyStrip(new ShopSummary(Book,v.From,v.To,r));
+            if(quiet && !v.ShowBalances && t.Observed) { QuietDay(t,JournalFor,today); return; }
             Row();
             Choice(new[]{T("tGeneral")}.Concat(Accounts.Select(a=>T("a"+a))).ToArray(),selected,294,i=>{
                 v.SingleAccount=i!=0; v.Account=Math.Max(0,i-1);
@@ -269,7 +272,6 @@ namespace ProbablyAccountant
             Button(T("navJournal"),()=>JournalFor(),168);
             End();
             if(!t.Observed) {Text(T("tNoRecords"),TWidth,true);return;}
-            if(quiet && !v.ShowBalances) { QuietDay(t,JournalFor,today); return; }
 
             ui.BeginColumn(TGap,TextAnchor.UpperLeft);
             THeader(account);

@@ -121,9 +121,11 @@ namespace ProbablyAccountant
 
         static void ToggleReports()
         {
-            Remember();
+            // Only the index grows. Rebuilding the other leaf here used to
+            // discard unfinished search text, chart hover and scroll state.
+            if(!indexLeaf || !ReferenceEquals(indexOwner,Book)) return;
             v.Advanced=!v.Advanced;
-            Render();
+            Contents(indexDaily);
         }
 
         static void Section(string page)

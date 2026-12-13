@@ -124,6 +124,13 @@ namespace ProbablyAccountant
             Moves=moves;
         }
 
+        internal static bool Touches(Entry entry,A[] accounts)
+        {
+            foreach(var line in entry.Lines)
+                if(Array.IndexOf(accounts,line.Debit)>=0 || Array.IndexOf(accounts,line.Credit)>=0) return true;
+            return false;
+        }
+
         // Both profit and each adjustment from profit to cash use the
         // selected accounts' credit movement less their debit movement.
         // The caller selects matching days with CashMovements.Matches.

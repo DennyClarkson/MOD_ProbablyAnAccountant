@@ -9,7 +9,7 @@ namespace ProbablyAccountant
 {
     // All textures and layout changes are local to the reader. Coordinates
     // in the artwork are half-resolution, with the top left as the origin.
-    internal static class Paper
+    internal static partial class Paper
     {
         internal const int Width=1260, Height=844;
         static readonly Sprite[] Pages=new Sprite[2];
@@ -199,6 +199,8 @@ namespace ProbablyAccountant
                 Object.Destroy(sprite.texture); Object.Destroy(sprite);
             }
             for(int i=0;i<Pages.Length;i++){ Free(Pages[i]); Pages[i]=null; Free(Covers[i]); Covers[i]=null; }
+            for(int i=0;i<Symbols.Length;i++){Free(Symbols[i]);Symbols[i]=null;}
+            Free(leafLine);leafLine=null;Free(leafTab);leafTab=null;
             Free(ticket);ticket=null; Free(chevron);chevron=null;
         }
 
@@ -237,11 +239,11 @@ namespace ProbablyAccountant
             bool index=name=="CSA.Index" || name=="CSA.Chosen";
             bool amount=name=="CSA.Number";
             bool link=name=="CSA.Link" || amount;
-            bg.sprite=link?null:Ticket();
+            bg.sprite=link?null:index?LeafButton(selected):Ticket();
             bg.type=link?Image.Type.Simple:Image.Type.Sliced;
             bg.color=Color.white;
             var cc=btn.colors;
-            cc.normalColor=selected?(red?Rust:Sea):index?new Color32(250,222,164,105):link?
+            cc.normalColor=selected?(red?Rust:Sea):index?new Color32(250,224,168,196):link?
                 new Color32(182,142,82,34):Rgb(0xe2c48b);
             cc.selectedColor=cc.normalColor;
             cc.highlightedColor=selected?(red?Rgb(0xa94c32):Rgb(0x366c68)):Rgb(0xffe9a8);
@@ -266,6 +268,12 @@ namespace ProbablyAccountant
                     rect.offsetMax=new Vector2(amount?-10:-3,-1);
                     txt.alignment=amount?TextAlignmentOptions.MidlineRight:TextAlignmentOptions.MidlineLeft;
                     txt.enableWordWrapping=!amount && !index;
+                    if(index)
+                    {
+                        txt.fontStyle=selected?FontStyles.Bold:FontStyles.Normal;
+                        txt.fontSizeMax=21;
+                        rect.offsetMax=new Vector2(-8,-1);
+                    }
                     txt.margin=Vector4.zero;
                 }
                 txt.overflowMode=TextOverflowModes.Ellipsis;

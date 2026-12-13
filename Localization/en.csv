@@ -1327,3 +1327,5 @@ chartOnly,Showing {0} only. Select it again to restore all
 chartUsePoint,Reading details
 chartSoloHint,Click the plot to keep a reading, or a date for T-accounts. Dots mark estimates, flags show events and crosses mark gaps.
 chartBlankHint,No values to plot. Pick a date and select Reading details to see the records.
+prevMonth,Last month
+slipOther,Remaining profit items

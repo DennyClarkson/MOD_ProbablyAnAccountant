@@ -14,6 +14,14 @@ namespace ProbablyAccountant
                 return;
             }
             if(v.Page=="premises" && span==1) span=Period.Week;
+            // Choosing today from a closed shop summary opens its live view.
+            // Changing scale can retain an explicit "include today" choice.
+            // The date picker and home shortcuts follow the same rules.
+            if(v.Page=="overview" || v.Page=="preview")
+            {
+                if(!scale || span==1) v.Page=day==Book.Day && span==1?"preview":"overview";
+                if(!scale) v.Explain=false;
+            }
             bool sealedOnly=scale && v.SealedOnly;
             (v.From,v.To)=Navigation.PeriodAt(day,span,Book.Day,Live(v.Page) && !sealedOnly,Book.First);
             v.Span=span;
@@ -82,6 +90,7 @@ namespace ProbablyAccountant
                 Range(v.From,cut);
             if(!empty && (unit==Period.Month || unit==Period.Week) && Period.Start(v.From,unit)==v.From)
                 dates=T(unit==Period.Month?"monthly":"weekly",Period.Number(v.From,unit))+"  ·  "+dates;
+            if(QuickDates(dates)) return;
             Row();
             Button("‹",()=>Browse(-1),46,enabled:Sibling(-1)>0);
             Hint(T("prev"));

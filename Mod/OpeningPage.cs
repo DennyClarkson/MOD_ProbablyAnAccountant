@@ -98,9 +98,39 @@ namespace ProbablyAccountant
             Compact(T("openingSleep"),TWidth);
         }
 
-        // On a quiet morning the last trading day makes a more useful example
-        // than a second link to the empty current week.
-        static void YesterdayRow(string target)
+        static void ReceiptSources(Report day)
+        {
+            int stripe=0;
+            foreach(var part in DayReceipt.Lines(Book,day))
+            {
+                string key=part.Accounts.Length>1?"slipOther":"a"+part.Accounts[0];
+                string label=T(key);
+                string detail=T("quietRun",part.Vouchers);
+                if(part.Source>=0)
+                {
+                    var entry=Book.Journal[part.Source];
+                    string name=ItemNames.Details(entry.Item,Book,part.Source);
+                    detail=Summary(entry)+(string.IsNullOrEmpty(name)?"":"   "+name);
+                }
+                void Open()
+                {
+                    if(part.Source>=0) { Navigate("voucher",x=>x.Selected=part.Source); return; }
+                    Navigate("journal",x=>{
+                        x.From=x.To=day.To; x.Span=1; x.SealedOnly=true;
+                        x.Activity=ActivityFilter.Activity; x.Focus=part.Accounts; x.Metric=key;
+                    });
+                }
+                string amount=Signed(part.Amount);
+                var item=OpenRow(TWidth,43,Open,label+"   "+amount+"\n"+detail+"\n"+T("seeItems"),(stripe++&1)!=0);
+                item.Cell(label,230,gap:0,bold:true,size:20);
+                item.Cell(ItemNames.Brief(detail,40)+"  ›",476,ink:Paper.Sea,gap:0,size:20);
+                item.Cell(amount,200,true,gap:0,bold:true,size:21);
+                item.Show();
+            }
+        }
+
+        // Only yesterday's seal can supply this receipt.
+        static void YesterdayRow(string target,bool receipt=false)
         {
             var last=Navigation.PreviousPeriod(Book,1);
             if(last==null) return;
@@ -109,6 +139,29 @@ namespace ProbablyAccountant
                 T("resultPending"):last.Estimated?T("estShort"):"";
             string cash=T("openingCash",Signed(last.Activity[A.Cash]));
             string profit=T("openingResult",Signed(last.Profit));
+            if(receipt)
+            {
+                int seal=Book.LastClose(last.To).Next-1;
+                var summary=new ShopSummary(Book,last.From,last.To,last);
+                string why=MainDifferences(summary);
+                ui.AddSpace(8);
+                Row();
+                TLabel(name,322,44,accent:true);
+                ui.Last.text.fontSizeMax=22;
+                ui.Last.text.fontStyle=TMPro.FontStyles.Bold;
+                TLabel(status,270,44,true);
+                Button(T("daySlip")+"  "+VoucherId(seal)+"  ›",()=>Navigate("voucher",x=>x.Selected=seal),302,height:40);
+                End();
+                var totals=OpenRow(TWidth,50,()=>Navigate("overview",x=>{
+                    x.From=x.To=last.From;x.Span=1;x.Explain=true;
+                }),name+"  "+status+"\n"+cash+"  "+profit+"\n"+why,true);
+                totals.Cell(cash,323,gap:0,bold:true,size:22);
+                totals.Cell(profit,290,ink:last.Profit<0?Paper.Rust:Paper.Sea,gap:0,bold:true,size:22);
+                totals.Cell(T("howCash")+"  ›",293,true,Paper.Sea,gap:0,bold:true);
+                totals.Show();
+                ReceiptSources(last);
+                return;
+            }
             var line=OpenRow(TWidth,42,()=>Jump(last.From,1,target),name+"  "+status+"\n"+cash+"  "+profit,true);
             line.Cell(name,238,gap:0,bold:true);
             line.Cell(cash,239,gap:0);

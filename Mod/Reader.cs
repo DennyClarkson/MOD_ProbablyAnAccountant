@@ -180,7 +180,7 @@ namespace ProbablyAccountant
             if(!enabled) e.SetInteractable(false);
             if(e.text)
             {
-                e.text.enableAutoSizing=true; e.text.fontSizeMin=13; e.text.fontSizeMax=chapter?20:18;
+                e.text.enableAutoSizing=true; e.text.fontSizeMin=13; e.text.fontSizeMax=chapter?21:19;
                 e.text.richText=false;
             }
             Paper.Tab(e,active,chapter);
@@ -598,7 +598,7 @@ namespace ProbablyAccountant
             if(v.Services && !e.Id.StartsWith("service/",StringComparison.Ordinal)) return false;
             if(!CashMovements.Matches(Book,e,v.Activity,v.CashFlow)) return false;
             if(v.Adjustment && ShopSummary.Contribution(e,v.Focus)==0) return false;
-            if(v.Focus!=null && !v.Adjustment && !e.Lines.Any(l=>v.Focus.Contains(l.Debit) || v.Focus.Contains(l.Credit))) return false;
+            if(v.Focus!=null && !v.Adjustment && !ShopSummary.Touches(e,v.Focus)) return false;
             if(v.CashFlow.HasValue && !Report.InFlow(Book,e,v.CashFlow.Value,!v.SealedOnly)) return false;
             if(!Reconciliation.Match(e,v.Quality)) return false;
             if(v.Account>0 && !e.Lines.Any(l=>l.Debit==Accounts[v.Account-1] || l.Credit==Accounts[v.Account-1])) return false;

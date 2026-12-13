@@ -48,6 +48,22 @@ namespace ProbablyAccountant
             {
                 var report=new Report(book,from,to);
                 Check(day.Profit==report.Profit && day.Gross==report.Gross && day.Revenue==report.Revenue,"statement totals");
+                if(from==to && report.Days==1 && book.IsClosed(to))
+                {
+                    var receipt=DayReceipt.Lines(book,report);
+                    Check(receipt.Length<=4 && receipt.Sum(c=>c.Amount)==day.Profit,"daily receipt explains total");
+                    var mapped=receipt.SelectMany(c=>c.Accounts).ToArray();
+                    Check(mapped.Distinct().Count()==mapped.Length && Book.Income.All(a=>
+                        mapped.Contains(a)==(day.Activity[a]!=0)),"no omitted or repeated contributors");
+                    foreach(var component in receipt)
+                    {
+                        var matches=journal.Where(e=>ShopSummary.Touches(e,component.Accounts)).ToArray();
+                        Check(component.Amount==Profit(component.Accounts) && matches.Length==component.Vouchers &&
+                            matches.Length>0,"receipt amount and count match sources");
+                        Check(component.Source==(matches.Length==1?book.Journal.IndexOf(matches[0]):-1),
+                            "direct links require exactly one voucher");
+                    }
+                }
                 if(report.Complete)
                     Check(day.Cash==report.Cash && day.CashChange==report.Cash-report.Opening[A.Cash],"closed cash");
             }
@@ -166,6 +182,26 @@ namespace ProbablyAccountant
                 Navigation.GapDescription(gap,clean)=="compareThisGap" &&
                 Navigation.GapDescription(clean,gap)=="comparePriorGap" &&
                 Navigation.GapDescription(gap,gap)=="compareGap","distinguish one gap from two");
+
+            var multi=new Book("busy-month-end",28);
+            multi.Opening(A.Cash,45);
+            multi.Post("receipt-1",A.Cash,A.Sales,20,Flow.Operating);
+            multi.Post("receipt-2",A.Cash,A.Sales,5,Flow.Operating);
+            multi.Post("overhead",A.Expense,A.Cash,16,Flow.Operating);
+            multi.Post("interest",A.Interest,A.Cash,4,Flow.Operating);
+            multi.Post("other",A.Cash,A.Other,4,Flow.Operating);
+            multi.Post("loss",A.Loss,A.Cash,6,Flow.Operating);
+            multi.Close(28,multi.Cash);
+            Verify(multi,28,28);
+            var busy=DayReceipt.Lines(multi,new Report(multi,28,28));
+            Check(busy.Length==4 && busy[0].Amount==25 && busy[0].Source==-1 && busy[0].Vouchers==2 &&
+                busy[1].Amount==-16 && busy[2].Amount==-6 && busy[3].Amount==0 && busy[3].Vouchers==2 &&
+                busy[3].Accounts.Length==2,"top three, cancelling remainder and month-end transfer");
+            bool rejected=false;
+            try { DayReceipt.Lines(multi,new Report(multi,27,28)); } catch(ArgumentException) {rejected=true;}
+            Check(rejected,"a week cannot appear as a daily receipt");
+            Verify(b,34,34);
+            Verify(b,28,28);
 
             var mixed=new Entry {Day=35,Kind=Kind.Post};
             mixed.Lines.Add(new Line {Debit=A.Cash,Credit=A.Sales,Amount=90,Flow=Flow.Operating});

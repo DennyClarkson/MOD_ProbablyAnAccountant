@@ -20,6 +20,7 @@ namespace ProbablyAccountant
             readonly PageHint tip;
             readonly List<TextMeshProUGUI> cells=new List<TextMeshProUGUI>(7);
             RectTransform spine,metricLine;
+            Image symbol;
             sealed class Hit
             {
                 internal Button Button;
@@ -100,13 +101,14 @@ namespace ProbablyAccountant
                 button.colors=tint;
                 if(spine) spine.gameObject.SetActive(false);
                 if(metricLine) metricLine.gameObject.SetActive(false);
+                if(symbol) symbol.gameObject.SetActive(false);
                 // TMP initialises its default font sizes in Awake. Let that
                 // run on a new cell before applying this row's type scale.
                 rect.gameObject.SetActive(true);
             }
 
             internal void Cell(string value,int width,bool right=false,Color32? ink=null,
-                string name="CSA.Cell",int gap=6,bool wrap=false,bool bold=false)
+                string name="CSA.Cell",int gap=6,bool wrap=false,bool bold=false,int size=18)
             {
                 if(!string.IsNullOrEmpty(value))
                 {
@@ -133,7 +135,7 @@ namespace ProbablyAccountant
                     text.alignment=right?TextAlignmentOptions.MidlineRight:TextAlignmentOptions.MidlineLeft;
                     text.fontSize=18;
                     text.fontSizeMin=13;
-                    text.fontSizeMax=18;
+                    text.fontSizeMax=size;
                     text.enableAutoSizing=true;
                     text.fontStyle=bold?FontStyles.Bold:FontStyles.Normal;
                     text.enableWordWrapping=wrap;
@@ -229,7 +231,7 @@ namespace ProbablyAccountant
             // Two lines at different type sizes on a single piece of paper.
             // A fresh Cell call always resets geometry, font size and colour
             // before the same label can be rebound as a posting.
-            internal void Metric(string caption,string amount,Color32 ink,bool solid)
+            internal void Metric(string caption,string amount,Color32 ink,bool solid,int cue=-1)
             {
                 int width=(int)layout.preferredWidth;
                 var tint=button.colors;
@@ -252,13 +254,29 @@ namespace ProbablyAccountant
                 Cell(caption+"   ›",width,ink:solid?Paper.Cream:Paper.Ink,gap:0,bold:true);
                 var label=cells[0];
                 label.rectTransform.sizeDelta=new Vector2(width,28);
-                label.rectTransform.anchoredPosition=new Vector2(0,15);
+                label.rectTransform.anchoredPosition=new Vector2(0,cue>=0?19:15);
+                if(cue>=0)
+                {
+                    if(!symbol)
+                    {
+                        var glyph=Create(rect,"CSA.MoneyIcon");
+                        glyph.anchorMin=glyph.anchorMax=glyph.pivot=new Vector2(0,.5f);
+                        glyph.anchoredPosition=new Vector2(8,19);
+                        glyph.sizeDelta=new Vector2(30,27);
+                        symbol=glyph.gameObject.AddComponent<Image>();
+                        symbol.raycastTarget=false;
+                    }
+                    symbol.sprite=Paper.CashSymbol(cue);
+                    symbol.gameObject.SetActive(true);
+                    label.margin=new Vector4(44,0,4,0);
+                    label.fontSizeMax=20;
+                }
                 left=0;
                 Cell(amount,width,true,solid?Paper.Cream:ink,gap:0,bold:true);
                 var figure=cells[1];
-                figure.rectTransform.sizeDelta=new Vector2(width,35);
-                figure.rectTransform.anchoredPosition=new Vector2(0,-14);
-                figure.fontSizeMax=26;
+                figure.rectTransform.sizeDelta=new Vector2(width,cue>=0?39:35);
+                figure.rectTransform.anchoredPosition=new Vector2(0,cue>=0?-15:-14);
+                figure.fontSizeMax=cue>=0?30:26;
                 Show();
             }
 

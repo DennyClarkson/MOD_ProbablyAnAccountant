@@ -43,12 +43,13 @@ namespace ProbablyAccountant
                 else Navigate("statements");
             }
             Row();
+            int symbol=0;
             void Slot(string label,decimal? value,string tip,Action open,bool primary=false)
             {
                 string amount=value.HasValue?N(value.Value):"—";
                 string hint=label+"   "+amount+"\n"+T(tip);
-                var line=OpenRow(222,67,open,hint,false);
-                line.Metric(label,amount,value<0?Paper.Rust:Paper.Sea,primary);
+                var line=OpenRow(222,78,open,hint,false);
+                line.Metric(label,amount,value<0?Paper.Rust:Paper.Sea,primary,symbol++);
             }
             // A day slip can be opened from an entire month. Its links
             // always belong to the seal, even when the caller was filtered.
@@ -217,15 +218,20 @@ namespace ProbablyAccountant
             if(!s.Open && prior!=null) CompareProfit(s);
             Rule(TWidth,1);
             string difference=T("shopDifference",Signed(s.CashChange),Signed(s.Profit));
-            var effects=s.Differences().Where(x=>x.Effect!=0).OrderByDescending(x=>Math.Abs(x.Effect)).ToArray();
-            string why=effects.Length==0?T("noDifference"):
-                string.Join("   ·   ",effects.Take(2).Select(x=>T(x.Key+(x.Effect>0?"Up":"Down"))+
-                    " "+N(Math.Abs(x.Effect))));
+            string why=MainDifferences(s);
             var change=OpenRow(TWidth,39,ExplainCash,difference+"\n"+why,false);
             change.Cell(difference,684,ink:Paper.Ink,gap:0,bold:true);
             change.Cell(T("explainChange")+"  ›",222,true,Paper.Sea,gap:0,bold:true);
             change.Show();
             Compact(why,TWidth);
+        }
+
+        static string MainDifferences(ShopSummary summary)
+        {
+            var two=summary.Differences().Where(x=>x.Effect!=0).OrderByDescending(x=>Math.Abs(x.Effect))
+                .Take(2).Select(x=>T(x.Key+(x.Effect>0?"Up":"Down"))+" "+N(Math.Abs(x.Effect)));
+            string why=string.Join("   ·   ",two);
+            return why==""?T("noDifference"):why;
         }
 
         static void JumpPrior()

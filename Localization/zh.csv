@@ -1327,3 +1327,5 @@ chartOnly,只看{0}，再点列名恢复
 chartUsePoint,看这笔数据
 chartSoloHint,点图固定读数，点日期查 T 账。小点表示含估计，旗标提示事件，叉号表示缺档。
 chartBlankHint,没有可画的数值。选定日期后点「看这笔数据」查看依据。
+prevMonth,上月
+slipOther,其余损益合计
