@@ -16,7 +16,7 @@ namespace ProbablyAccountant
         {
             public string Page="journal", Filter="";
             public string ExportPath;
-            public int ExportFiles;
+            public string ExportFormat;
             public int From,To,Span,Offset,Type,Account,Selected=-1;
             public A[] Focus;
             public string Metric;
@@ -366,8 +366,8 @@ namespace ProbablyAccountant
         static IEnumerable<TItem> Paginate<TItem>(List<TItem> items)=>
             PageIndices(items.Count).Select(i=>items[i]);
         static string VoucherId(int i)=>"V"+(i+1).ToString("D5");
-        static string Status(Entry e)=>e.Missing && e.Estimated?T("estimated")+" · "+T("missing"):
-            e.Missing?T("missing"):e.Estimated?T("estimated"):"";
+        static string Status(Entry e)=>e.ReviewMissing && e.Estimated?T("estimated")+" · "+T("missing"):
+            e.ReviewMissing?T("missing"):e.Estimated?T("estimated"):"";
         static readonly char[] EventSeparators={'#','/'};
         static string Summary(Entry e)
         {
@@ -378,6 +378,20 @@ namespace ProbablyAccountant
                     service==StoreService.CURRENT_CONVERTER_SERVICE?"svcConverter":
                     service==StoreService.JANITORIAL_SERVICE?"svcClean":
                     service==StoreService.INSURANCE_SERVICE?"svcCover":"svcOther");
+            }
+            switch(e.Counted)
+            {
+                case CountNote.OldMemo: return T("txnStockMemo");
+                case CountNote.SameItem: return T("txnCountLinked");
+                case CountNote.Stored: return T("txnEnergyBase");
+                case CountNote.Repriced: return T("txnEnergyRemaining");
+                case CountNote.OldEnergy: return T("txnEnergyOld");
+                case CountNote.Removal: return T("txnCountOut");
+                case CountNote.Partial: return T("txnCountShort");
+                case CountNote.Unpriced: return T("txnCountUnpriced");
+                case CountNote.Addition:
+                    if(e.Id.StartsWith("material.basis#",StringComparison.Ordinal)) return T("txnMaterialBase");
+                    return T(e.RelatedVoucher>0?"txnEnergyLinked":"txnCountIn");
             }
             int end=e.Id.IndexOfAny(EventSeparators);
             switch(end<0?e.Id:e.Id.Substring(0,end))
@@ -486,6 +500,18 @@ namespace ProbablyAccountant
                 case "power.charge": return T("txnPowerCharge");
                 case "power.draw": return T("txnPowerUsed");
                 case "converter": return T("txnMeter");
+                case "material.basis": return T("txnMaterialBase");
+                case "inventory.partial": return T("txnCountShort");
+                case "energy.base": return T("txnEnergyBase");
+                case "card.write.start": return T("txnWriteIn");
+                case "card.write.finish": return T("txnWriteOut");
+                case "card.write.review": return T("txnWriteReview");
+                case "module.restore.start": return T("txnModuleIn");
+                case "module.restore.finish": return T("txnModuleOut");
+                case "module.restore.review": return T("txnModuleReview");
+                case "module.strip.start": return T("txnStripModuleIn");
+                case "module.strip.finish": return T("txnStripModuleOut");
+                case "module.strip.review": return T("txnStripModuleReview");
                 case "inventory.in": return T("txnFound");
                 case "inventory.out": return T("txnDiscrepancy");
                 case "inventory.reason": return T("txnStockReason");
@@ -616,7 +642,12 @@ namespace ProbablyAccountant
             Text(VoucherId(i)+"  /  "+T("day",e.Day)+"  /  "+Summary(e)+"  "+Status(e),910,true);
             ui.Last.text.fontSize=23;
             Rule(904,2);
-            if(e.Missing) Text(Reason(e),895,true);
+            if(e.ReviewMissing || StockEvidence.Group(e) || Reconciliation.Pending(e)) Text(Reason(e),895,e.ReviewMissing);
+            if(e.RelatedVoucher>0 && e.RelatedVoucher<=i)
+            {
+                int source=e.RelatedVoucher-1;
+                Button(T("countLink",VoucherId(source)),()=>Navigate("voucher",x=>x.Selected=source),345);
+            }
             string basis=EstimateBasis(e);
             if(basis!=null) Text(basis,895);
             if(e.Id.StartsWith("commissary.",StringComparison.Ordinal))

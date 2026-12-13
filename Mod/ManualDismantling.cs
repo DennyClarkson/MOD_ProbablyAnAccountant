@@ -178,6 +178,10 @@ namespace ProbablyAccountant
             {
                 case "common_electronic": case "turbo_booster": case "turbo_booster_adv":
                 case "energy_credit": case "energy_credit_ext": case "energy_credit_breeder":
+                // RollCacheLoot spawns random_node through PreBuiltItemHelper.RandomNode.
+                case "node_medium": case "system_capped_neural_core":
+                case "module_extractor": case "module_extractor_advanced":
+                case "module_programmer": case "module_bay_expansion_kit":
                     return true;
                 default: return item.identifier?.StartsWith("system_module_", StringComparison.Ordinal) == true;
             }

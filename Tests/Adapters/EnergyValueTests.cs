@@ -47,8 +47,73 @@ namespace ProbablyAccountant
                 $"battery contents transferred without a draw, dismantled power {salvaged.Power}, permit power {delivered.Power}");
         }
 
+        static void EnergyCounts()
+        {
+            foreach(int units in new[]{2,12})
+            {
+                var b=Start();
+                var cell=DisposableCell(units);
+                string shell=Economy.Key(cell), power="power/"+shell;
+                Economy.Audit(b);
+                int count=b.Journal.Count;
+                b=Reload(b);
+                Economy.Audit(b);
+                var entry=b.Journal.Single(e=>e.Counted==CountNote.Stored);
+                Check(count==b.Journal.Count && !entry.ReviewMissing && entry.Estimated &&
+                    b.Lots[power].Qty==units && !b.Lots[power].Missing && b.Lots[power].Net==cell.charge &&
+                    b.Lots[shell].Net==1 && b.Balance(A.Suspense)==-cell.unitValue && b.Cash==100,
+                    "physical charge measured once with a separate shell, units "+units);
+                cell.Destroy();
+                Economy.Audit(b);
+                Check(b.Lots.Count==0 && b.Balance(A.Suspense)==0 &&
+                    b.Journal.Count(e=>e.Counted==CountNote.Removal || e.Counted==CountNote.SameItem)==2 &&
+                    !b.Journal.Any(e=>e.Id.StartsWith("inventory.reason#") || Reconciliation.Pending(e)),
+                    "one removal per component with no redundant warning, units "+units);
+
+                b=Start();
+                cell=DisposableCell(units);
+                var parts=Economy.Components(cell).ToArray();
+                var original=new Part(power,cell.identifier,units+5,1,A.Energy);
+                b.Adjust(b.Id("energy.in"),original,null);
+                b.BaseReceipt(b.Id("inventory.in"),parts[0],1);
+                b.Use(b.Id("power.draw"),new Part(power,cell.identifier,5,1,A.Energy),A.Expense);
+                b.Close(1,b.Cash);
+                b=Reload(b);
+                var oldSeal=b.LastClose(1).Seal;
+                Economy.Audit(b);
+                count=b.Journal.Count;
+                b=Reload(b);
+                Economy.Audit(b);
+                var valued=b.Journal.Single(e=>e.Counted==CountNote.Repriced);
+                Check(count==b.Journal.Count && valued.RelatedVoucher==2 && !valued.ReviewMissing &&
+                    b.Lots[power].Qty==units && !b.Lots[power].Missing && b.Lots[power].Estimated &&
+                    b.TraceCost(count-1,power)==cell.charge && b.Balance(A.Energy)==cell.charge &&
+                    b.LastClose(1).End[A.Energy]==0 && oldSeal.Missing && b.LastClose(1).Seal.Missing &&
+                    Reconciliation.Pending(b.Journal[1]) && b.Cash==100,
+                    "only the measured remainder gains a basis, prior sealed usage unchanged, units "+units);
+            }
+
+            var book=Start();
+            var battery=DisposableCell(11);
+            var key=Economy.Key(battery);
+            var energy=Economy.Components(battery).Last();
+            book.Adjust(book.Id("energy.in"),energy,null);
+            book.Close(1,book.Cash);
+            book.Issue(book.Id("other"),energy.Key);
+            Economy.Audit(book);
+            Check(book.Lots[energy.Key].Missing && !book.Journal.Any(e=>e.Counted==CountNote.Repriced),
+                "unresolved intervening activity prevents carry-forward repricing");
+            book=Start();
+            battery=DisposableCell(8);
+            battery.charge=-1;
+            Economy.Audit(book);
+            Check(book.Lots["power/"+key].Missing && book.Journal.Any(e=>e.Counted==CountNote.OldEnergy),
+                "an unavailable charge value stays unknown");
+        }
+
         static void EnergyValueReplay()
         {
+            EnergyCounts();
             StoredEnergyChart();
             for (int units = 1; units <= 4; units++)
             {

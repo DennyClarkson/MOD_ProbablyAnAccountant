@@ -11,7 +11,10 @@ namespace ProbablyAccountant
         {
             if (string.IsNullOrEmpty(key) || index < 0 || index >= Journal.Count) return null;
             var e = Journal[index];
-            if (e.Missing || !Mentions(e, key)) return null;
+            if (!Mentions(e, key)) return null;
+            if (StockEvidence.Classified(e) && !StockEvidence.Extra(e))
+                return e.Lines.Count == 0 ? 0m : e.Lines[0].Amount;
+            if (e.Missing) return null;
             if(e.Kind==Kind.Opening || e.Kind==Kind.Buy || e.Kind==Kind.Sell)
             {
                 decimal cost=0;

@@ -151,6 +151,7 @@ namespace ProbablyAccountant
         sealed class Melt : Scope
         {
             internal Dictionary<GameItem, Part> Before;
+            internal readonly Dictionary<GameItem, string> Offered = new Dictionary<GameItem, string>();
             internal int Frame;
             internal Entry Power;
             internal Economy.NightCharge Night;
@@ -175,6 +176,25 @@ namespace ProbablyAccountant
             });
         }
 
+        // The furnace tests space for just one product. EmporiumTryAdd may
+        // route later units to a hopper or another shop inventory. Keep the
+        // actual detached objects offered to this furnace, never a storewide
+        // net increase in ingots or scrap.
+        internal static void FurnaceOffer(GraphNodeStorage __0, GameItem __1)
+        {
+            if (!(__0 is GameInventory slot) || __1 == null ||
+                __1.identifier != "metal_ingot" && __1.identifier != "scrap_metal") return;
+            Economy.Observe("furnace.delivery", b =>
+            {
+                var machine = slot.GetParentItem();
+                if (machine != null && melts.TryGetValue(machine, out var s)
+                    && s.Current(b) && s.Frame == UnityEngine.Time.frameCount
+                    && __1.parentInventory == null && !Gone(__1) && !s.Before.ContainsKey(__1)
+                    && Economy.Quantity(__1) == 1)
+                    s.Offered[__1] = __1.identifier;
+            });
+        }
+
         internal static void FurnaceComplete(GameItem machine)
         {
             if (machine == null) return;
@@ -184,6 +204,17 @@ namespace ProbablyAccountant
                 melts.Remove(machine);
                 if (!s.Current(b) || s.Frame != UnityEngine.Time.frameCount || !Owned(machine)) return;
                 var now = new HashSet<GameItem>(machine.FindAllChildItems());
+                HashSet<GameItem> stock = null;
+                foreach (var pair in s.Offered)
+                {
+                    var item = pair.Key;
+                    if (item.identifier != pair.Value || !Owned(item) || Economy.Quantity(item) != 1 ||
+                        item.FindAllChildItems().Count != 0) return;
+                    if (now.Contains(item)) continue;
+                    if (stock == null) stock = new HashSet<GameItem>(Economy.Stock());
+                    if (!stock.Contains(item)) return;
+                    now.Add(item);
+                }
                 var inputs = new List<Part>();
                 var outputs = new List<Part>();
                 decimal junk = 0, metal = 0, flux = 0;
@@ -194,7 +225,7 @@ namespace ProbablyAccountant
                     if (delta == 0) continue;
                     if (delta > 0)
                     {
-                        if (!Owned(item)) return;
+                        if (!Owned(item) || s.Offered.Count != 0 && !s.Offered.ContainsKey(item)) return;
                         var output = Economy.Describe(item);
                         output.Qty = delta;
                         outputs.Add(output);
@@ -205,7 +236,8 @@ namespace ProbablyAccountant
                     {
                         case "junk": junk -= delta; break;
                         case "scrap_metal": case "common_ore": metal -= delta; break;
-                        case "flux_agent": case "advanced_flux_agent": flux -= delta; break;
+                        // Advanced flux provides the bonus without being spent.
+                        case "flux_agent": flux -= delta; break;
                         default: return;
                     }
                     part.Qty = -delta;
@@ -223,17 +255,34 @@ namespace ProbablyAccountant
         sealed class Transfer : Scope
         {
             internal GameItem Input;
+            internal GameInventory Origin;
             internal Part From;
+            internal long Value, Share;
+            internal decimal Missing;
+            internal string Loose;
             internal bool Dismantling;
             internal Func<IEnumerable<GameItem>> Targets;
-            internal Dictionary<GameItem, decimal> Before;
+            internal Dictionary<GameItem, (string Key, decimal Qty, long Value)> Before;
         }
 
         static Transfer Prepare(GameItem input, Func<IEnumerable<GameItem>> targets)
         {
-            if (!Owned(input)) return null;
-            return new Transfer { Input = input, From = Economy.Describe(input), Targets = targets,
-                Before = targets().Distinct().ToDictionary(x => x, Economy.Quantity) };
+            if (!Owned(input) || input.unitCount != 1 || input.FindAllChildItems().Count != 0) return null;
+            var from = Economy.Describe(input);
+            var loose = MaterialCompactorHelper.KindOfCompacted(input)?.materialId;
+            if (from.Account != A.Raw && from.Account != A.Goods || input.unitValue < 0 ||
+                input.IsTag(MaterialCompactorHelper.COMPACTED_TAG) != (loose != null) ||
+                loose != null && input.ReadTagInt(MaterialCompactorHelper.COMPACTED_COUNT_INT) != from.Qty)
+                return null;
+            // Only estimate a shortfall for actual stock. A detached GiveYield
+            // unit or a mod's temporary inventory cannot establish a receipt.
+            Main.Current.Lots.TryGetValue(from.Key, out var lot);
+            if (lot != null && (lot.Type != from.Type || lot.Account != from.Account)) return null;
+            var missing = Math.Max(0, from.Qty - (lot?.Qty ?? 0));
+            if (missing > 0 && !Economy.Stock().Contains(input)) return null;
+            return new Transfer { Input = input, Origin = input.parentInventory, From = from, Targets = targets,
+                Missing = missing, Value = input.unitValue, Share = input.unitValue / (long)from.Qty, Loose = loose,
+                Before = targets().Distinct().ToDictionary(x => x, x => (Economy.Key(x), Economy.Quantity(x), (long)x.unitValue)) };
         }
 
         static void Move(Transfer s)
@@ -241,22 +290,53 @@ namespace ProbablyAccountant
             if (s == null) return;
             Economy.Observe("material.transfer", b =>
             {
-                if (!s.Current(b)) return;
-                if (Gone(s.Input) ? s.From.Qty != 1 : !Owned(s.Input) || Economy.Quantity(s.Input) != s.From.Qty - 1) return;
+                if (!s.Current(b) || Economy.Key(s.Input) != s.From.Key) return;
+                // The game's integer ShareOf is extra evidence for a BASE
+                // estimate. A modded price cannot change an existing cost.
+                if (Gone(s.Input) ? s.From.Qty != 1 || s.Origin.childItems.Contains(s.Input) :
+                    s.Loose == null || !Owned(s.Input) || s.Input.parentInventory != s.Origin ||
+                    MaterialCompactorHelper.KindOfCompacted(s.Input)?.materialId != s.Loose ||
+                    s.Input.ReadTagInt(MaterialCompactorHelper.COMPACTED_COUNT_INT) != s.From.Qty - 1 ||
+                    Economy.Quantity(s.Input) != s.From.Qty - 1 ||
+                    s.Missing > 0 && s.Input.unitValue != s.Value - s.Share) return;
                 var now = new HashSet<GameItem>(s.Targets());
                 if (s.Before.Keys.Any(x => !now.Contains(x))) return;
                 Part to = null;
+                GameItem received = null;
                 foreach (var item in now)
                 {
-                    s.Before.TryGetValue(item, out decimal qty);
-                    var increase = Economy.Quantity(item) - qty;
+                    if (s.Before.TryGetValue(item, out var old) && old.Key != Economy.Key(item)) return;
+                    var increase = Economy.Quantity(item) - old.Qty;
                     if (increase == 0) continue;
                     if (increase != 1 || to != null || !Owned(item)) return;
+                    if (s.Loose == null)
+                    {
+                        if (MaterialCompactorHelper.KindOfCompacted(item)?.materialId != s.From.Type ||
+                            item.ReadTagInt(MaterialCompactorHelper.COMPACTED_COUNT_INT) != old.Qty + 1 ||
+                            s.Missing > 0 && item.unitValue - (decimal)old.Value != s.Share) return;
+                    }
+                    else if (item.identifier != s.Loose || s.Missing > 0 && item.unitValue != s.Share ||
+                        item.IsTag(MaterialCompactorHelper.COMPACTED_TAG)) return;
+                    received = item;
                     to = Economy.Describe(item);
                 }
-                if (to == null) return;
+                if (to == null || to.Key == s.From.Key || to.Account != A.Raw && to.Account != A.Goods ||
+                    b.Lots.TryGetValue(to.Key, out var dest) && (dest.Type != to.Type || dest.Account != to.Account))
+                    return;
+                // A pack can have arrived before its acquisition was booked.
+                // Only the observed source's shortfall is proven here. Keep
+                // the original cost of recorded units and flag the balancing
+                // leg of the estimate, even when a later transfer empties it.
+                if (s.Missing > 0)
+                {
+                    if (!Economy.Stock().Contains(received)) return;
+                    s.From.Qty = s.Missing;
+                    decimal? amount = s.From.UnitBase.HasValue ?
+                        decimal.Round(s.From.UnitBase.Value * s.Missing, 2, MidpointRounding.AwayFromZero) : (decimal?)null;
+                    b.BaseReceipt(b.Id("material.basis"), s.From, amount);
+                }
                 s.From.Qty = to.Qty = 1;
-                if (Tracked(b, new[] { s.From })) b.Move(b.Id("material.transfer"), s.From, to);
+                b.Move(b.Id("material.transfer"), s.From, to);
             });
         }
 
@@ -276,6 +356,7 @@ namespace ProbablyAccountant
             sealed class Repair : Scope
             {
                 internal GameItem Pack, Stash;
+                internal Economy.Conversion Module;
                 internal GameInventory Origin;
                 internal Part Before;
                 internal int Repairs;
@@ -284,6 +365,11 @@ namespace ProbablyAccountant
             static void Prefix(GameItem __0, GameItem __1, out Repair __state) =>
                 __state = Economy.Capture("stash.packed", () =>
                 {
+                    if (__0?.identifier == "common_electronic_tray" && __1?.identifier == "system_module_corrupt")
+                    {
+                        var module = Economy.Conversion.Begin(Economy.Conversion.Restore, __1, __0);
+                        return module == null ? null : new Repair { Module = module };
+                    }
                     if (__1 == null || !HiddenStashHelper.IsStash(__1) || !Owned(__1) || !Owned(__0)
                         || MaterialCompactorHelper.KindOfCompacted(__0)?.materialId != "scrap_metal") return null;
                     return new Repair {
@@ -295,6 +381,7 @@ namespace ProbablyAccountant
             static void Postfix(Repair __state) => Economy.Observe("stash.packed", b =>
             {
                 var s = __state;
+                if (s?.Module != null) { Economy.Conversion.End(s.Module, true); return; }
                 if (s == null || !s.Current(b)) return;
                 // The final unit destroys the pack with its count tag intact.
                 decimal left = Gone(s.Pack) ? 0 : Owned(s.Pack) && s.Pack.parentInventory == s.Origin
@@ -310,6 +397,7 @@ namespace ProbablyAccountant
                 s.Before.Qty = 1;
                 b.Use(b.Id("repair"), s.Before, A.Expense);
             });
+            static void Finalizer(Repair __state) => Economy.Conversion.End(__state?.Module, false);
         }
 
         static Transfer IntoTool(GameItem tool, GameItem input) =>

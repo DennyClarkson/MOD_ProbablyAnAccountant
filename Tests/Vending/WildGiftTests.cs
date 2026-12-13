@@ -5,7 +5,7 @@ namespace ProbablyAccountant
     static partial class AdapterTests
     {
         static void OfferKitItem(GameItem item, GameInventory target = null) =>
-            Call(typeof(VendingLease), "CounterOffer", "Prefix", target ?? Stock, item);
+            Call(typeof(Economy), "StockDelivery", "Prefix", target ?? Stock, item);
 
         static GameItem DeliverKitItem(string id, int uid = 0)
         {

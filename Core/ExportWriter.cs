@@ -5,10 +5,19 @@ using System.Linq;
 
 namespace ProbablyAccountant
 {
-    // A directory without its verified index is not a completed export.
+    // Only announce a new export after its full contents have been read back.
     // The caller supplies the game's per-mod I/O functions.
     internal static class ExportWriter
     {
+        internal static void SaveOne(string path,byte[] data,Action<string,byte[]> write,Func<string,byte[]> read)
+        {
+            if(string.IsNullOrEmpty(path) || data==null || data.Length==0 || read(path)!=null)
+                throw new IOException("Empty data or existing export");
+            write(path,data);
+            var saved=read(path);
+            if(saved==null || !saved.SequenceEqual(data)) throw new IOException("Export readback");
+        }
+
         internal static int Save(string folder,IEnumerable<KeyValuePair<string,byte[]>> files,
             Action<string,byte[]> write,Func<string,byte[]> read)
         {
@@ -18,11 +27,7 @@ namespace ProbablyAccountant
             byte[] contents=null;
             void SaveFile(string file,byte[] bytes)
             {
-                string path=folder+"/"+file;
-                if(bytes==null || bytes.Length==0 || read(path)!=null) throw new IOException(file);
-                write(path,bytes);
-                var check=read(path);
-                if(check==null || !check.SequenceEqual(bytes)) throw new IOException("CSV readback: "+file);
+                SaveOne(folder+"/"+file,bytes,write,read);
             }
             foreach(var pair in files)
             {

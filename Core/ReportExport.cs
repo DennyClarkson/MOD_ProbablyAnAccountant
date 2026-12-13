@@ -7,9 +7,8 @@ using System.Text;
 
 namespace ProbablyAccountant
 {
-    // Enumerate synchronously against the reader's book, one file at a time.
-    // No game services or disk I/O. The index is returned last so it can also
-    // indicate that the rest of the directory was successfully written.
+    // One typed table per section of the current book. Excel is the normal
+    // bundle. Tests also read the same rows through the legacy CSV encoder.
     internal sealed partial class ReportExport
     {
         internal static IEnumerable<KeyValuePair<string,byte[]>> Files(Book book,int from,int to,int span,bool full,
@@ -18,7 +17,7 @@ namespace ProbablyAccountant
         {
             if(book==null || translate==null || summary==null) throw new ArgumentNullException();
             if(from<1 || from>to || to>book.Day) throw new ArgumentOutOfRangeException(nameof(from));
-            return new ReportExport(book,from,to,span,full,translate,summary,lotName,liveTerms,itemAt).Write();
+            return new ReportExport(book,from,to,span,full,translate,summary,lotName,liveTerms,itemAt).CsvFiles();
         }
 
         readonly Book book;
@@ -77,31 +76,46 @@ namespace ProbablyAccountant
         }
         string Side(Report p)=>T(p==current?"current":"prior");
         delegate void Row(params object[] values);
-        KeyValuePair<string,byte[]> Table(string file,string columns,Action<Row> rows)=>
-            Sheet(file,columns,s=>rows(s.Row));
-        KeyValuePair<string,byte[]> Sheet(string file,string columns,Action<LedgerCsv.Sheet> rows,
-            MemoryStream buffer=null)
+        // A typed stream belongs to the book. Each output format chooses how to
+        // encode it. No CSV parsing, guessed numbers or temporary export files.
+        internal sealed class TableData
         {
-            var bytes=buffer??new MemoryStream();
-            try
-            {
-                bytes.SetLength(0);
-                using(var writer=new StreamWriter(bytes,new UTF8Encoding(true),4096,true))
-                {
-                    string[] keys=columns.Split(' ');
-                    string Heading(string key)=>key.IndexOf('/')<0?T(key):string.Join(" / ",key.Split('/').Select(T));
-                    rows(new LedgerCsv.Sheet(writer,Array.ConvertAll(keys,Heading)));
-                }
-                return new KeyValuePair<string,byte[]>(file,bytes.ToArray());
-            }
-            finally { if(buffer==null) bytes.Dispose(); }
+            internal string File;
+            internal string[] Headers;
+            internal Action<LedgerCsv.Sheet> Rows;
+            internal int Number=>int.Parse(File.Substring(0,2),Invariant);
+        }
+        TableData Table(string file,string columns,Action<Row> rows)=>Sheet(file,columns,s=>rows(s.Row));
+        TableData Sheet(string file,string columns,Action<LedgerCsv.Sheet> rows)
+        {
+            string Heading(string key)=>key.IndexOf('/')<0?T(key):string.Join(" / ",key.Split('/').Select(T));
+            return new TableData{File=file,Headers=Array.ConvertAll(columns.Split(' '),Heading),Rows=rows};
         }
 
-        IEnumerable<KeyValuePair<string,byte[]>> Write()
+        IEnumerable<KeyValuePair<string,byte[]>> CsvFiles()
         {
-            // The four largest tables share one growable stream for the
-            // duration of this enumeration. Published arrays are independent.
             using var buffer=new MemoryStream();
+            foreach(var table in Tables())
+            {
+                buffer.SetLength(0);
+                using(var writer=new StreamWriter(buffer,new UTF8Encoding(true),4096,true))
+                    table.Rows(new LedgerCsv.CsvSheet(writer,table.Headers));
+                yield return new KeyValuePair<string,byte[]>(table.File,buffer.ToArray());
+            }
+        }
+
+        internal static byte[] Workbook(Book book,int from,int to,int span,bool full,
+            Func<string,string> translate,Func<Entry,string> summary,Func<string,byte[]> asset,
+            Func<string,string> lotName=null,string liveTerms=null,Func<string,int,string> itemAt=null)
+        {
+            if(book==null || translate==null || summary==null) throw new ArgumentNullException();
+            if(from<1 || from>to || to>book.Day) throw new ArgumentOutOfRangeException(nameof(from));
+            var set=new ReportExport(book,from,to,span,full,translate,summary,lotName,liveTerms,itemAt);
+            return ExcelBook.Build(set.Tables().ToArray(),set.T,from,to,book.Day,set.current.Days>0 || set.PositionOnly?set.cutoff:0,asset);
+        }
+
+        IEnumerable<TableData> Tables()
+        {
             var index=new List<object[]>();
             string Name(string file,string title,string basis,bool compare=false)
             {
@@ -116,12 +130,12 @@ namespace ProbablyAccountant
                     compare?prior?.To:null,compare?CompareStatus():null});
                 return name;
             }
-            yield return new KeyValuePair<string,byte[]>(Name("01-journal","journal","xWorking"),
-                LedgerCsv.Export(book,from,to,T,summary,buffer));
+            yield return Sheet(Name("01-journal","journal","xWorking"),string.Join(" ",LedgerCsv.Columns),
+                s=>LedgerCsv.Journal(s,book,from,to,T,summary));
             yield return Sheet(Name("02-general-t","xGeneral","xWorking"),
-                "date csvOrder voucher csvLine csvDebit csvDr csvCredit csvCr csvItem csvStatus csvSummary csvEstimate csvMissing",General,buffer);
+                "date csvOrder voucher csvLine csvDebit csvDr csvCredit csvCr csvItem csvStatus csvSummary csvEstimate csvMissing",General);
             yield return Sheet(Name("03-accounts","tDaily","xWorking"),
-                "subject xRow date voucher tCounter csvDr csvCr csvItem csvStatus begin/debit begin/credit debit credit end/debit end/credit xIssues xEstimates",AccountsT,buffer);
+                "subject xRow date voucher tCounter csvDr csvCr csvItem csvStatus begin/debit begin/credit debit credit end/debit end/credit xIssues xEstimates",AccountsT);
             yield return Table(Name("04-trial","trial","xSealed",true),
                 "historyPeriod xFrom xTo quality subject begin debit credit end xActivity",Trial);
             yield return Table(Name("05-statements","statements","xSealed",true),
@@ -152,18 +166,18 @@ namespace ProbablyAccountant
             yield return Table(Name("15-stock","lotCard","xSnapshot"),
                 "date csvItem lot xType subject qty cost reserve carrying xUnitCost csvEstimate csvMissing xShellCost xShellReserve xShellNet xInsideCost xInsideReserve xInsideNet",Stock);
             yield return Sheet(Name("16-cost-trace","traceUnit","xWorking"),
-                "date voucher csvStatus csvSummary csvItem traceUnit traceCash csvEstimate csvMissing",CostTrace,buffer);
+                "date voucher csvStatus csvSummary csvItem traceUnit traceCash csvEstimate csvMissing",CostTrace);
             yield return Table(Name("17-checks","review","xSealed",true),
-                "historyPeriod xFrom xTo quality xClosed xExpected xGapStart xGapEnd xUnclear xIssues xEstimates corrections csvEstimate csvMissing positionCheck equityCheck discrepancy bridge aSuspense restartCash restartEquity xUnassigned xStockDifference xRemainingBridge xMissingSales",Checks);
+                "historyPeriod xFrom xTo quality xClosed xExpected xGapStart xGapEnd xUnclear xIssues xEstimates corrections csvEstimate csvMissing positionCheck equityCheck discrepancy bridge aSuspense restartCash restartEquity xUnassigned xStockDifference xRemainingBridge xMissingSales xCountBalance xOtherBalance xPartialSales",Checks);
             yield return Table(Name("18-review","reviewWhy","xWorking"),
-                "date voucher csvStatus csvKind csvSummary missingShort csvEstimate corrections csvSource csvDetail",Review);
+                "date voucher csvStatus csvKind csvSummary missingShort csvEstimate corrections csvSource csvDetail xLinkedVoucher xSourceFlag xCountNature xReviewGroup",Review);
             yield return Table(Name("19-policy","notes","xWorking"),
                 "date voucher csvKind csvStatus policynow rate csvModel csvValue csvEstimate csvMissing",Policy);
             yield return Table(Name("20-notes","apScope","xSnapshot"),"date reports notes",Notes);
             yield return Table(Name("21-overview","overview","xWorking"),
                 "xFrom xTo csvStatus quality csvEstimate xRecorded overview metric amount",Overview);
             yield return Sheet(Name("22-production","batchCard","xWorking"),
-                "date voucher csvStatus csvSummary xBatch batchPhase csvItem xComponent batchUnits batchCost csvEstimate csvMissing",Production,buffer);
+                "date voucher csvStatus csvSummary xBatch batchPhase csvItem xComponent batchUnits batchCost csvEstimate csvMissing",Production);
             yield return Table("00-index.csv","xFile reports apScope xFrom xTo xClosed quality xPriorStart xPriorEnd xComparison",
                 row=>index.ForEach(values=>row(values)));
         }
@@ -211,7 +225,7 @@ namespace ProbablyAccountant
                     row.Text(Account(line.Debit)); row.Amount(line.Amount);
                     row.Text(Account(line.Credit)); row.Amount(line.Amount);
                     row.Text(line.Item); row.Text(Status(day)); row.Text(description);
-                    row.Text(Flag(e.Estimated)); row.Text(Flag(e.Missing)); row.End();
+                    row.Text(Flag(e.Estimated)); row.Text(Flag(e.ReviewMissing)); row.End();
                 }
             }
         }

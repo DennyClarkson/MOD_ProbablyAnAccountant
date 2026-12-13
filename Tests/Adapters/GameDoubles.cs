@@ -155,10 +155,11 @@ namespace ProbablyAccountant
             tag == PowerHelper.POWER_SOURCE_ITEM_ENERGY ? charge : count;
         internal bool ReadTagBool(string tag) => tags.TryGetValue(tag, out int value) && value != 0;
         internal string slipTitle="";
-        internal string ReadTagString(string tag) => tag == MachineProgressHelper.MACHINE_STATE_TAG && IsTag(tag)
+        internal string ReadTagString(string tag) => tag == MachineDesequencer.DESEQUENCER_TARGET_ID_TAG
+            ? conversionTarget : tag == MachineProgressHelper.MACHINE_STATE_TAG && IsTag(tag)
             ? MachineProgressHelper.STATE_WORKING : tag=="SLIP_TITLE" ? slipTitle : "";
         internal GameSlotInventory batterySlot;
-        internal bool IsGameItemType(string type) => type == TypeHelper.MACHINE ? machine :
+        internal bool IsGameItemType(string type) => type == "ACCESS_CARD" ? IsTag("ACCESS_CARD") : type == TypeHelper.MACHINE ? machine :
             type == TypeHelper.DOCUMENT ? IsTag(TypeHelper.DOCUMENT) :
             type == TypeHelper.FOOD ? identifier == "snack" :
             type == TypeHelper.MATERIAL && (identifier == "wood" || IsTag(TypeHelper.MATERIAL));

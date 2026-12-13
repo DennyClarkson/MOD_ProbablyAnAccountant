@@ -71,6 +71,7 @@ namespace ProbablyAccountant
         internal readonly Totals Activity;
         internal readonly CashMovements Moves;
         internal readonly bool Open, Gap, Estimated, Provisional;
+        readonly decimal stock, equipment, correctedOpening;
         internal readonly int Days;
         internal readonly decimal? Cash;
         internal decimal Revenue=>-Activity[A.Sales];
@@ -90,6 +91,8 @@ namespace ProbablyAccountant
             {
                 Activity=Open?closed.Activity.Copy():closed.Activity;
                 Moves=closed.Moves;
+                stock=closed.StockDifference; equipment=closed.CountedEquipment;
+                correctedOpening=closed.CorrectedOpening;
                 Days=closed.Days;
                 Gap=closed.Gap;
                 Estimated=closed.Estimated;
@@ -117,6 +120,12 @@ namespace ProbablyAccountant
                 foreach(var line in e.Lines)
                 {
                     Activity.Apply(line);
+                    if(StockEvidence.CountPair(line))
+                    {
+                        if(line.Debit==A.Equipment || line.Credit==A.Equipment) equipment-=line.Delta(A.Suspense);
+                        else stock-=line.Delta(A.Suspense);
+                    }
+                    else if(StockEvidence.OpeningCorrection(e,line)) correctedOpening+=line.Amount;
                     moves.Add(line.Flow,line.Delta(A.Cash));
                 }
             }
@@ -140,6 +149,7 @@ namespace ProbablyAccountant
             decimal result=0;
             foreach(var line in entry.Lines)
             {
+                if(StockEvidence.CountPair(line) || StockEvidence.OpeningCorrection(entry,line)) continue;
                 if(Array.IndexOf(accounts,line.Credit)>=0) result+=line.Amount;
                 if(Array.IndexOf(accounts,line.Debit)>=0) result-=line.Amount;
             }
@@ -168,6 +178,12 @@ namespace ProbablyAccountant
             {
                 decimal amount=0;
                 foreach(var a in effect.Accounts) amount-=Activity[a];
+                // Net both sides of noncash inventory measurements. Leaving
+                // them gross makes one count look like cash paid and received.
+                if(effect.Key=="whyStock") amount+=stock;
+                if(effect.Key=="whyEquipment") amount+=equipment;
+                if(effect.Key=="whyOwner") amount-=correctedOpening;
+                if(effect.Key=="whyUnknown") amount-=stock+equipment-correctedOpening;
                 yield return (effect.Key,amount,effect.Accounts);
             }
         }

@@ -8,6 +8,9 @@ namespace ProbablyAccountant
 {
     public static class LedgerBench
     {
+#if DOCUMENT_EXPORT
+        public static string DocumentRoot;
+#endif
         static Book Build(int days,int pairs)
         {
             var b=new Book("counter",1);
@@ -100,6 +103,27 @@ namespace ProbablyAccountant
             Time("Reload",()=>Storage.Decode(saved,b.Run,k=>mem[k]));
             IEnumerable<KeyValuePair<string,byte[]>> Export()=>ReportExport.Files(b,1,days,days,false,k=>k,e=>e.Id);
             Time("Export all",()=>{foreach(var item in Export()) GC.KeepAlive(item.Value);});
+#if DOCUMENT_EXPORT
+            var words=new Dictionary<string,Dictionary<string,string>>();
+            foreach(var code in new[]{"zh","en"})
+                words[code]=System.IO.File.ReadLines(System.IO.Path.Combine(DocumentRoot,"Localization",code+".csv"))
+                    .Where(l=>l.Contains(",")).Select(l=>l.Split(new[]{','},2))
+                    .ToDictionary(a=>a[0],a=>a[1].Replace("\\n","\n"));
+            var resources=new Dictionary<string,byte[]>();
+            foreach(var file in new[]{"ShopLedger.ttf","Workbook.xml","Theme.xml"})
+                resources[file]=System.IO.File.ReadAllBytes(System.IO.Path.Combine(DocumentRoot,"Reports",file));
+            string Z(string k)=>words["zh"][k];
+            string E(string k)=>words["en"][k];
+            void Document(string name,Func<byte[]> build)
+            {
+                int size=0;
+                Time(name,()=>size=build().Length);
+                Console.WriteLine(name+" size="+size);
+            }
+            Document("Full Excel",()=>ReportExport.Workbook(b,1,days,days,false,Z,e=>e.Id,k=>resources[k]));
+            Document("Monthly Excel",()=>ReportExport.Workbook(b,days-27,days,28,false,Z,e=>e.Id,k=>resources[k]));
+            Document("Full PDF",()=>FinancialPdf.Create(b,1,days,days,false,Z,E,resources["ShopLedger.ttf"]));
+#endif
             if(saved!=Token()) throw new Exception("Changed token");
             if(!hash) return;
             using var sha=SHA256.Create();

@@ -15,6 +15,10 @@ exports/
 *.pdb
 *.zip
 *.csv
+*.pdf
+*.xlsx
+__pycache__/
+*.pyc
 !Localization/en.csv
 !Localization/zh.csv
 .env

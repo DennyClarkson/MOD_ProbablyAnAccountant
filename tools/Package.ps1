@@ -1,5 +1,5 @@
 #requires -Version 7.0
-# Builds and verifies a local, source-matched, four-file archive. Never installs.
+# Builds and verifies a local, source-matched archive. Never installs.
 [CmdletBinding()]
 param([string]$GamePath = 'F:\SteamLibrary\steamapps\common\Probably Stolen')
 $ErrorActionPreference='Stop'
@@ -18,6 +18,7 @@ try {
     & ./tools/VerifyDesk.ps1
     & ./tools/VerifyDocs.ps1
     $expected='Localization/en.csv','Localization/zh.csv','manifest.xml','ProbablyAccountant.dll'
+    $expected+='Reports/OFL.txt','Reports/ShopLedger.ttf','Reports/Theme.xml','Reports/Workbook.xml'
     $actual=Get-ChildItem -LiteralPath $folder -File -Force -Recurse |
         ForEach-Object { [IO.Path]::GetRelativePath($folder,$_.FullName).Replace('\','/') }
     if(Compare-Object $expected $actual -CaseSensitive){throw 'Unexpected build contents'}
@@ -33,7 +34,7 @@ try {
     } else { Write-Host "Preserving existing $zip and verifying contents" }
     $archive=[IO.Compression.ZipFile]::OpenRead($zip)
     try {
-        if((Compare-Object $keys $archive.Entries.FullName -CaseSensitive) -or $archive.Entries.Count -ne 4){
+        if((Compare-Object $keys $archive.Entries.FullName -CaseSensitive) -or $archive.Entries.Count -ne $expected.Count){
             throw 'Archive has unexpected entries'
         }
         foreach($file in $expected){
@@ -44,7 +45,7 @@ try {
             if($inZip -cne $onDisk){ throw "Archive differs from build ($file). Preserve the old package and use a new version." }
         }
     } finally { $archive.Dispose() }
-    Write-Host 'PASS: package entries and all four SHA-256 hashes verified.'
+    Write-Host 'PASS: package entries and all eight SHA-256 hashes verified.'
     Get-FileHash -LiteralPath $zip,(Join-Path $folder 'ProbablyAccountant.dll') -Algorithm SHA256 |
         ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" }
 } finally { Pop-Location }

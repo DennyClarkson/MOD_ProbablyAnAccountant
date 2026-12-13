@@ -25,6 +25,7 @@ namespace ProbablyAccountant
         [ThreadStatic] static Disposal disposal;
         internal static void Reset()
         {
+            conversion = null;
             wholesale = null;
             nightOwner = null;
             disposal = null;
@@ -32,6 +33,22 @@ namespace ProbablyAccountant
             ResetPower();
             ResetGrowing();
             bottleRun = null;
+        }
+
+        // One patch per game method. Each observer accepts only its own
+        // active operation, exact input/output references and delivery slot.
+        [HarmonyPatch(typeof(GraphUtils), nameof(GraphUtils.EmporiumTryAdd),
+            new[] { typeof(GraphNodeStorage), typeof(GameItem) })]
+        static class StockDelivery
+        {
+            static void Prefix(GraphNodeStorage __0, GameItem __1)
+            {
+                VendingLease.KitOffer(__0, __1);
+                MoreProduction.FurnaceOffer(__0, __1);
+                ConversionOffer(__0, __1);
+                OtherProduction.BeginSpill(__0, __1);
+            }
+            static void Postfix(GraphNodeStorage __0, GameItem __1) => OtherProduction.FinishSpill(__0, __1);
         }
 
         internal static void Observe(string source, Action<Book> record)
@@ -358,10 +375,21 @@ namespace ProbablyAccountant
                     var energy = Energy(pair.Value[0], charge);
                     counts[energy.Key] = charge;
                     decimal carried = b.Lots.TryGetValue(energy.Key, out var stored) ? stored.Qty : 0;
+                    if (charge == carried && stored.Missing && stored.Cost == 0 && pair.Value.Count == 1 &&
+                        pair.Value[0].uniqueId > 0 && StoredValue(pair.Value[0]) is decimal remaining)
+                        b.PriceRemaining(energy, remaining);
                     if (charge > carried)
                     {
                         energy.Qty = charge - carried;
-                        b.Adjust(b.Id("energy.in"), energy, null);
+                        // A count is not evidence of a second power purchase.
+                        // Value the extra charge separately from the shell. A
+                        // measured zero and an unreadable price are distinct.
+                        decimal? value = 0;
+                        foreach (var cell in pair.Value)
+                            if (Charge(cell) > 0) value += StoredValue(cell);
+                        if (value.HasValue)
+                            b.BaseReceipt(b.Id("energy.base"), energy, decimal.Round(value.Value * energy.Qty / charge, 2, MidpointRounding.AwayFromZero));
+                        else b.Adjust(b.Id("energy.in"), energy, null);
                     }
                 }
                 decimal known = b.Lots.TryGetValue(key, out var lot) ? lot.Qty : 0;
@@ -390,8 +418,9 @@ namespace ProbablyAccountant
                 if (lot.Qty > count)
                 {
                     var missing = new Part(pair.Key, lot.Type, lot.Qty - count, 1, lot.Account);
-                    b.Use(b.Id("inventory.out"), missing, A.Suspense);
-                    b.Issue(b.Id("inventory.reason"), pair.Key);
+                    // One voucher carries quantity, basis and the discrepancy.
+                    // Do not add a second empty warning for the same removal.
+                    b.Use(b.Id(lot.Missing ? "inventory.partial" : "inventory.out"), missing, A.Suspense);
                 }
             }
         }

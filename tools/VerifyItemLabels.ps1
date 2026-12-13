@@ -1,6 +1,6 @@
 #requires -Version 7.0
-# Compile the production lot formatter with in-memory item directories and tables.
-# Uses only the mod's own CSV files. No installed game or save data is needed.
+# Compile the production lot formatter and export menu with in-memory game APIs.
+# Uses only this project’s assets. No installed game or save data is needed.
 [CmdletBinding()]
 param()
 $ErrorActionPreference = 'Stop'
@@ -11,7 +11,7 @@ foreach ($lib in 'Microsoft.CodeAnalysis', 'Microsoft.CodeAnalysis.CSharp') {
 $sources = @(
     Get-ChildItem -LiteralPath (Join-Path $root 'Core') -File -Filter '*.cs'
     Get-Item -LiteralPath (Join-Path $root 'Mod/ItemNames.cs'), (Join-Path $root 'Mod/Language.cs')
-    Get-Item -LiteralPath (Join-Path $root 'Mod/LotIndex.cs')
+    Get-Item -LiteralPath (Join-Path $root 'Mod/LotIndex.cs'), (Join-Path $root 'Mod/Export.cs')
     Get-ChildItem -LiteralPath (Join-Path $root 'Tests/ItemLabels') -File -Filter '*.cs'
 )
 $trees = foreach ($file in $sources) {
@@ -33,7 +33,8 @@ try {
     $tests = [Reflection.Assembly]::Load($buffer.ToArray()).GetType('ProbablyAccountant.ItemLabelTests')
     $tests.GetMethod('Run').Invoke($null, @(
         [IO.File]::ReadAllText((Join-Path $root 'Localization/en.csv')),
-        [IO.File]::ReadAllText((Join-Path $root 'Localization/zh.csv'))))
+        [IO.File]::ReadAllText((Join-Path $root 'Localization/zh.csv')),
+        [IO.Path]::Combine($root,'Reports')))
 } catch {
     throw $_.Exception.GetBaseException()
 } finally {

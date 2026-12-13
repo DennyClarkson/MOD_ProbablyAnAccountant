@@ -109,7 +109,7 @@ namespace ProbablyAccountant
                 Compact(T("day",e.Day),104);
                 Link(LotStep(e,key),Open,315);
                 Hint((ItemNames.Details(e.Item,Book,i)+"\n"+e.Id).Replace("<","(").Replace(">",")"));
-                Compact(e.Missing?T(e.Estimated?"estBoth":"missingShort"):e.Estimated?T("estShort"):"",118,e.Missing);
+                Compact(e.ReviewMissing?T(e.Estimated?"estBoth":"missingShort"):e.Estimated?T("estShort"):"",118,e.ReviewMissing);
                 var cost=Book.TraceCost(i,key);
                 if(cost.HasValue) Amount(cost.Value,Open,192);
                 else Figure("—",192);

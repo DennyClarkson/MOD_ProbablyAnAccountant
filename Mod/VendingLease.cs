@@ -114,16 +114,11 @@ namespace ProbablyAccountant
             }
         }
 
-        [HarmonyPatch(typeof(GraphUtils), nameof(GraphUtils.EmporiumTryAdd),
-            new[] { typeof(GraphNodeStorage), typeof(GameItem) })]
-        static class CounterOffer
+        internal static void KitOffer(GraphNodeStorage target, GameItem item)
         {
-            static void Prefix(GraphNodeStorage __0, GameItem __1)
-            {
-                var kit = active?.Kit;
-                if (kit == null || kit.Closed || active.Invalid || active.Owner != Main.Current) return;
-                kit.Offer(__0, __1);
-            }
+            var kit = active?.Kit;
+            if (kit == null || kit.Closed || active.Invalid || active.Owner != Main.Current) return;
+            kit.Offer(target, item);
         }
 
         // Scope the stats callback to the actual purchase. New-game perks and

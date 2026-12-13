@@ -36,7 +36,7 @@ function Build-ManagedAssembly($files,$references,$output,$kind) {
 $core=@(Get-ChildItem ./Core -Filter *.cs -File)
 if($Test -or $OnlyTests){
     $framework=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
-    $refs='mscorlib','System','System.Core','System.IO.Compression' | ForEach-Object {Get-Item "$framework\$_.dll"}
+    $refs='mscorlib','System','System.Core','System.Xml','System.IO.Compression' | ForEach-Object {Get-Item "$framework\$_.dll"}
     $exe=Join-Path $work.FullName 'BookTests.exe'
     Build-ManagedAssembly ($core+@(Get-ChildItem ./Tests -Filter *.cs -File)) $refs $exe ConsoleApplication
     & $exe
@@ -58,6 +58,9 @@ Build-ManagedAssembly $files $refs (Join-Path $target.FullName 'ProbablyAccounta
 Copy-Item manifest.xml $target.FullName -Force
 $locDir=New-Item -ItemType Directory -Force -Path (Join-Path $target.FullName 'Localization')
 Copy-Item -LiteralPath Localization/en.csv,Localization/zh.csv -Destination $locDir.FullName -Force
+$reportFiles='Reports/ShopLedger.ttf','Reports/OFL.txt','Reports/Theme.xml','Reports/Workbook.xml'
+$reports=New-Item -ItemType Directory -Force -Path (Join-Path $target.FullName 'Reports')
+Copy-Item -LiteralPath $reportFiles -Destination $reports.FullName -Force
 if($Install){
     if(Get-Process -Name 'Probably Stolen' -ErrorAction SilentlyContinue){throw 'Close Probably Stolen first.'}
     $dest=Join-Path $GamePath 'Mods\probably_accountant'
@@ -66,5 +69,9 @@ if($Install){
     $locDest=New-Item -ItemType Directory -Force -Path (Join-Path $dest 'Localization')
     Copy-Item -LiteralPath "$target\manifest.xml","$target\ProbablyAccountant.dll" -Destination $dest -Force
     Copy-Item -LiteralPath "$locDir\en.csv","$locDir\zh.csv" -Destination $locDest.FullName -Force
+    $reportDest=New-Item -ItemType Directory -Force -Path (Join-Path $dest 'Reports')
+    foreach($file in $reportFiles){
+        Copy-Item -LiteralPath (Join-Path $target.FullName $file) -Destination $reportDest.FullName -Force
+    }
     Write-Host "Installed into $dest"
 }

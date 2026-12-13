@@ -1,11 +1,53 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using HarmonyLib;
 
 namespace ProbablyAccountant
 {
     internal static partial class OtherProduction
     {
+        // TryPackSpill can grow a pack on a hopper's other end or in the
+        // store. CarryOut uses the same function for a detachable material,
+        // then destroys the loose unit. Match the one observed increment
+        // before treating that destruction as a successful delivery.
+        [HarmonyPatch(typeof(MaterialCompactorHelper), "TryPackUnitInto")]
+        static class PackReceipt
+        {
+            static void Prefix(GameGridInventory __0, out Dictionary<GameItem,(decimal Qty,decimal Value)> __state)
+            {
+                __state=null;
+                var s=active;
+                if(s?.Salvage==null || s.Settled || __0==null ||
+                    __0==s.Output && s.Salvage.Pending==null) return;
+                __state=Economy.Capture("deconstruct.pack",()=>__0.childItems
+                    .Where(i=>i.IsTag(MaterialCompactorHelper.COMPACTED_TAG))
+                    .ToDictionary(i=>i,i=>(Economy.Quantity(i),(decimal)i.unitValue)));
+            }
+
+            static void Postfix(GameGridInventory __0,long __2,bool __result,
+                Dictionary<GameItem,(decimal Qty,decimal Value)> __state)
+            {
+                var s=active;
+                if(__state==null || !__result || s?.Salvage==null || s.Settled) return;
+                Economy.Observe("deconstruct.pack",b=>
+                {
+                    GameItem found=null;
+                    foreach(var item in __0.childItems)
+                    {
+                        if(!item.IsTag(MaterialCompactorHelper.COMPACTED_TAG)) continue;
+                        __state.TryGetValue(item,out var old);
+                        if(old.Qty==Economy.Quantity(item) && old.Value==item.unitValue) continue;
+                        if(found!=null || Economy.Quantity(item)!=old.Qty+1 || item.unitValue!=old.Value+__2 ||
+                            item.parentInventory!=__0) { s.Uncertain=true; return; }
+                        found=item;
+                        s.Salvage.Packed(s,item,old.Qty,old.Value,__2);
+                    }
+                    if(found==null) s.Uncertain=true;
+                });
+            }
+        }
+
         // One night can finish several bodies and stop part way through the
         // next. The engine uses one power draw and one output grid. Keep a
         // single cost pool for that invocation, including any body still in use.
@@ -14,7 +56,9 @@ namespace ProbablyAccountant
             internal readonly HashSet<GameItem> Stripped=new HashSet<GameItem>();
             internal readonly Dictionary<GameItem,Part[]> Carried=new Dictionary<GameItem,Part[]>();
             readonly HashSet<GameItem> delivered=new HashSet<GameItem>();
-            GameItem pending;
+            internal readonly HashSet<GameItem> Repacked=new HashSet<GameItem>();
+            readonly List<(Part From,Part To,GameItem Pack)> transfers=new List<(Part,Part,GameItem)>();
+            internal GameItem Pending { get; private set; }
             readonly Dictionary<GameItem,int> sections=new Dictionary<GameItem,int>();
             readonly Dictionary<GameItem,decimal> packs=new Dictionary<GameItem,decimal>();
             readonly HashSet<GameItem> known;
@@ -35,17 +79,50 @@ namespace ProbablyAccountant
                     if(item.IsTag(MaterialCompactorHelper.COMPACTED_TAG)) packs[item]=item.unitValue;
             }
 
+            internal void Packed(Batch s,GameItem pack,decimal before,decimal value,long unit)
+            {
+                string id=MaterialCompactorHelper.KindOfCompacted(pack)?.materialId;
+                if(id==null || unit<0) { s.Uncertain=true; return; }
+                if(pack.parentInventory!=s.Output && !s.Overflow.ContainsKey(pack) && before>0)
+                    packs[pack]=value;
+                Receive(s,pack,before);
+                if(Pending==null) return;
+                if(Pending.identifier!=id || Pending.unitValue!=unit || Economy.Quantity(Pending)!=1 ||
+                    !Repacked.Add(Pending)) { s.Uncertain=true; return; }
+                Expect(s,id);
+                if(!s.Before.TryGetValue(Pending,out var original)) return;
+                // A known unit keeps its own cost when changing packaging.
+                // Only newly revealed units share in this night's allocation.
+                if(original.Length!=1 || original[0].Qty!=1 || !Same(Pending,original))
+                { s.Uncertain=true; return; }
+                var part=Economy.Describe(pack);
+                transfers.Add((original[0],new Part(part.Key,part.Type,1,unit,part.Account,unit),pack));
+            }
+
+            internal void Transfer(Book book)
+            {
+                foreach(var move in transfers)
+                    book.Move(book.Id("material.transfer"),move.From,move.To);
+            }
+
             internal Part Material(GameItem item,Part part,decimal before,decimal made)
             {
                 if(item.parentInventory==null || before==0 && known?.Contains(item)==true ||
                     item.FindAllChildItems().Count!=0 ||
                     part.Account!=A.Raw && part.Account!=A.Goods) return null;
-                if(!packs.TryGetValue(item,out decimal old))
-                    return before==0 || !item.IsTag(MaterialCompactorHelper.COMPACTED_TAG)?part:null;
+                if(!item.IsTag(MaterialCompactorHelper.COMPACTED_TAG))
+                {
+                    part.Qty=made;
+                    return part;
+                }
+                if(!packs.TryGetValue(item,out decimal old) && before!=0) return null;
                 // unitValue is the total value in an existing pack. Its old
                 // contents must not determine the weight of new loose units.
-                if(!item.IsTag(MaterialCompactorHelper.COMPACTED_TAG) || item.unitValue<old) return null;
-                decimal value=(item.unitValue-old)/made;
+                var moved=transfers.Where(t=>t.Pack==item).ToArray();
+                decimal increase=item.unitValue-old-moved.Sum(t=>t.To.Weight);
+                made-=moved.Length;
+                if(increase<0 || made<0 || made==0 && increase!=0) return null;
+                decimal value=made==0?0:increase/made;
                 return new Part(part.Key,part.Type,made,value,part.Account,value);
             }
 
@@ -69,20 +146,25 @@ namespace ProbablyAccountant
             // transfer of a module the shop already owned.
             internal bool Capture(Batch s,GameItem item)
             {
-                if(item==null || pending!=null || delivered.Contains(item)) return false;
+                if(item==null || Pending!=null || delivered.Contains(item)) return false;
                 if(!s.Before.ContainsKey(item))
                 {
                     if(!Revealed(s,item,out var parts)) return false;
                     Carried.Add(item,parts);
                 }
-                pending=item;
+                Pending=item;
                 return true;
             }
 
             internal bool Delivered(Batch s,GameItem item)
             {
-                if(pending==null || item!=pending || item.parentInventory!=s.Output) return false;
-                pending=null;
+                if(Pending==null || item!=Pending) return false;
+                if(Repacked.Contains(item))
+                {
+                    if(!(item is GameItemElement e) || !e.IsDestroyed() || item.parentInventory!=null) return false;
+                }
+                else if(item.parentInventory!=s.Output && !s.Overflow.ContainsKey(item)) return false;
+                Pending=null;
                 return delivered.Add(item);
             }
 
@@ -95,14 +177,18 @@ namespace ProbablyAccountant
             }
 
             internal bool Reconcile(Batch s,HashSet<GameItem> remaining,HashSet<GameItem> moved,
-                List<Part> inputs,List<Part> outputs)
+                List<Part> inputs,List<Part> outputs,IEnumerable<GameItem> owned)
             {
                 var book=s.Book;
-                if(pending!=null || delivered.Any(i=>i.parentInventory!=s.Output || !moved.Contains(i))) return false;
+                if(Pending!=null || delivered.Any(i=>Repacked.Contains(i)?
+                    i.parentInventory!=null:!moved.Contains(i))) return false;
                 foreach(var pair in Carried)
                 {
+                    if(Repacked.Contains(pair.Key)) continue;
                     if(!Same(pair.Key,pair.Value)) return false;
-                    outputs.AddRange(pair.Value);
+                    // CarryOut can remove the stuck modifier. Weight a new
+                    // reward at delivery, after the change to its BASE.
+                    outputs.AddRange(Economy.Components(pair.Key));
                 }
                 foreach(var pair in s.Before)
                     if((moved.Contains(pair.Key) || remaining.Contains(pair.Key)) && !Same(pair.Key,pair.Value))
@@ -149,16 +235,18 @@ namespace ProbablyAccountant
                 // A successful move alone cannot rule out a second item with
                 // the same ID or a pre-existing, unpriced stack. Check only
                 // affected keys, allowing a body to leave and return once.
-                if(known==null || outputs.Count==0) return true;
-                var keys=new HashSet<string>(outputs.Select(p=>p.Key));
-                var actual=Economy.ComponentCounts(Economy.Stock(),keys);
-                foreach(var group in outputs.GroupBy(p=>p.Key))
+                if(known==null) return transfers.Count==0;
+                var receipts=outputs.Concat(transfers.Select(t=>t.To)).ToArray();
+                var keys=new HashSet<string>(receipts.Select(p=>p.Key));
+                var actual=Economy.ComponentCounts(owned??Economy.Stock(),keys);
+                foreach(var group in receipts.GroupBy(p=>p.Key))
                 {
                     book.Lots.TryGetValue(group.Key,out var old);
-                    decimal used=inputs.Where(p=>p.Key==group.Key).Sum(p=>p.Qty);
+                    decimal used=inputs.Concat(transfers.Select(t=>t.From)).Where(p=>p.Key==group.Key).Sum(p=>p.Qty);
                     decimal expected=Math.Max(0,(old?.Qty??0)-used)+group.Sum(p=>p.Qty);
                     var first=group.First();
-                    if(!actual.TryGetValue(group.Key,out var quantity) || quantity!=expected ||
+                    if(old!=null && (old.Account!=first.Account || old.Type!=first.Type) ||
+                        !actual.TryGetValue(group.Key,out var quantity) || quantity!=expected ||
                         group.Any(p=>p.Account!=first.Account || p.Type!=first.Type)) return false;
                 }
                 return true;

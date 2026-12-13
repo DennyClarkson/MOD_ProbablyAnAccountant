@@ -77,7 +77,7 @@ aDepreciation,折旧费用
 aInterest,财务费用
 aLoss,损失与减值
 aOther,其他损益
-aSuspense,待核差异
+aSuspense,盘点及其他差异
 kOpening,期初导入
 kBuy,购入
 kSell,售出
@@ -88,8 +88,8 @@ kPower,供电
 kMove,成本转移
 kGift,免费取得
 kPost,收付与转账
-kIssue,来源待核
-kAdjust,盘点待核
+kIssue,核算附记
+kAdjust,盘点调整
 kDepreciation,直线折旧
 kImpairment,存货减值或转回
 kTransfer,月末损益结转
@@ -434,7 +434,7 @@ csvRate,日结月折现率 (%)
 csvValue,日结权益估值
 csvModel,估值模型版本
 export,统一导出
-exportScope,导出包含所选日期的全部科目。筛选不影响导出，每次另存，回档不会覆盖。
+exportScope,导出覆盖所选日期的全部科目。编辑文件不影响游戏，回档不覆盖旧文件。
 exported,已导出第 {0} 至 {1} 天的凭证，位置为 {2}
 exportError,导出未完成。请检查模组数据目录和磁盘空间。
 exportNone,所选期间没有可导出的凭证。
@@ -525,13 +525,13 @@ reviewClear,现金和报表相符
 reviewWhy,差额与暂计明细
 reviewBooks,查看三张报表
 reviewGap,首段未日结期间为 {0}。这段时间没有完整的业绩记录。
-reviewSuspense,来源未明的余额在{0}，金额为 {1}。
-reviewCarried,第 {0} 天日结仍有成本或来源缺失，可能由前期结转。
+reviewSuspense,盘点与其他差异余额在{0}，金额为 {1}。
+reviewCarried,第 {0} 天日结有盘点差异或成本缺失，可能从前期带入。
 reviewEarlier,查看前期来源
-reviewIssues,暂计凭证  {0}
+reviewIssues,资料不全  {0}
 reviewEstimates,估计凭证  {0}
 reviewCorrections,冲销与更正  {0}
-reviewFlags,各组按原凭证标记统计，同一笔可同时属于两组。日结快照不重复计数。
+reviewFlags,原始凭证保留。已按盘点金额归类的记录与重复附记不再计入资料不全，估计仍会标明。
 reviewOlderEst,查看期初估计的来源
 reviewLatest,最近的暂计事项
 reviewExact,四项差额均为 0。估计金额仍以凭证上的标记为准。
@@ -599,7 +599,7 @@ memoCost,科目内转移成本
 memoOnly,仅作备查
 memoReceipt,据原始入库凭证核实
 memoHint,同一科目内调拨只改变各批成本，不增加借贷发生额，也不影响现金。
-memoGroupHint,只合并显示同日连续的零成本备查。点凭证号看原单，导出仍保留每一笔。
+memoGroupHint,同日连续的零成本备查或盘点记录可以合并显示。点一组看原单，导出保留每一笔。
 memoGross,本单商品毛利
 memoEstGross,本单商品毛利（估计）
 priorEvidence,相关早期凭证  ·  最近三张
@@ -791,9 +791,9 @@ lotPourOut,转出液体
 lotPourIn,转入液体
 txnWasteGeorgio,乔治奥送回废物
 txnWasteCounter,废物重回前柜
-memoGroup,零成本备查
+memoGroup,合并记录
 memoCount,{0} 笔 · {1} 行
-memoFold,折叠备查
+memoFold,合并同类
 memoExpand,逐笔展开
 memoSize,+ {0} 笔
 legacyPower,旧配方的耗电成本可能包含整块入料电池的余电。
@@ -888,24 +888,24 @@ xEstimates,估算凭证数
 xScopeNote,报表不计未结凭证。新期间可显示最近日结的财务状况。空白表示不可用或不适用。批次库存为当前快照。周月数据按所选期间截取，彼此重叠。
 xSignNote,T 账和试算表的余额及净发生额以借方为正。百分数以 100 表示 100%。金额以游戏货币计。
 exportBook,导出账簿
-exportPrompt,选一个日期范围。全套报表和明细会保存在同一个文件夹里。
+exportPrompt,选择日期和格式。每次只生成一个文件。
 exportRange,本页期间
-exportSelected,导出本期全套
-exportEverything,导出全账套
-exportJournal,仅凭证
-exportOne,导出凭证 CSV
-exportPackage,先打开 00-index.csv。经营简报看 21-overview.csv，三表看 05-statements.csv，制作成本看 22-production.csv。
+exportSelected,本期 Excel
+exportEverything,全账 Excel
+exportJournal,本页凭证
+exportOne,凭证 CSV
+exportPackage,Excel 将简报、三表、T 账和全部明细放进一个工作簿。双语 PDF 含摘要、三表与附注。
 exportBasis,简报和流水包含未结交易。报表只计已结日，库存和合同按第 {0} 天列示。
-exportToday,今天还没结账。要看以往的三大报表，选「导出全账套」。
-exportDone,已导出并校验 {0} 份 CSV。索引文件在 {1}
-xUnassigned,未分配来源净额（贷方为正）
-xStockDifference,来源未明的非现金存货净增
-xRemainingBridge,剔除库存来源差额后的剩余差额
+exportToday,今天尚未日结。今日 Excel 可看流水，财报 PDF 取昨天日结数据。
+exportDone,已保存并校验 {0}   {1}
+xUnassigned,盘点及其他差异净额（贷方为正）
+xStockDifference,本期非现金存货净增
+xRemainingBridge,扣除存货变动后剩余差额
 xMissingSales,缺成本的销售笔数
 autoSummary,收入  {0}      净利  {1}      期末现金  {2}
-autoFigures,现金收支差额  {0}     来源未明净额  {1}（贷方为正）
+autoFigures,现金核对差额 {0}     盘点及其他差异 {1}（贷方为正）
 autoCash,期初现金  {0}     本期变动  {1}     期末现金  {2}
-autoStock,本期有 {0} 的存货净变动未找到对应来源。差额已单列，不计作收入。
+autoStock,本期非现金存货调整净额 {0}，不计作销售或现金收付。
 autoSales,有 {0} 笔销售缺少成本，利润按已入账成本暂计。
 cashAgrees,现金相符 · 暂计
 cashVariance,现金流有差额
@@ -954,8 +954,8 @@ preview,实时简报
 shopReceived,收到现金
 shopPaid,付出现金
 shopCashNow,手头现金
-shopTentative,账面赚亏 · 暂计
-shopProfit,本期赚亏
+shopTentative,账面盈亏 · 暂计
+shopProfit,本期盈亏
 receivedHint,查看收到的款项。建账导入、重建余额和来源不明的差额另列。
 paidHint,查看买货、服务、还款等实际付出的现金。
 cashNowHint,点击查看现金 T 账和逐笔收付。
@@ -964,17 +964,17 @@ resultHint,正数为赚，负数为亏。点击查看计算明细。
 unknownMove,另有来源不明的现金变动   增加 {0}   减少 {1}    查看记录 ›
 lastBalance,第 {0} 天收店时剩余现金 {1}。
 closeGuide,睡觉后会自动出报表。今天的交易可以在日常 T 账里看。
-howProfit,赚亏怎么算
+howProfit,盈亏怎么算
 howCash,为什么现金不同
 previewNote,含今天，夜间费用可能还没扣。
 previewEstimate,部分成本或租金采用估计金额。
-shopUncertain,部分记录缺少成本或来源，赚亏按已有记录暂计。
+shopUncertain,盈亏按已入账金额暂计。成本资料不全或盘点有差异时，实际收付款仍照常列示。
 shopSales,卖货收入
 shopSoldCost,已售商品成本
 shopGross,卖货毛利
 shopServices,日常开销（含水电等服务）
 shopRentCost,本期分摊的房租
-shopDifference,现金净变动 {0}     ·     账面赚亏 {1}
+shopDifference,现金净变动 {0}     ·     账面盈亏 {1}
 noDifference,本期没有需要加减的差额。
 whyGuide,把下列带正负号的金额和净利润相加，就能算出现金变动。点一行看相关交易。
 cashMath,起初有 {0}，这段时间变动 {1}，最后剩 {2}。
@@ -998,8 +998,8 @@ whyPrepaidUp,预付和可用额度减少
 whyPrepaidDown,预付和可用额度增加
 whyOwnerUp,店主净投入增加
 whyOwnerDown,店主净投入减少
-whyUnknownUp,来源待查的差额（增加）
-whyUnknownDown,来源待查的差额（减少）
+whyUnknownUp,其他未分类增加
+whyUnknownDown,其他未分类减少
 opIn,经营收款
 opOut,经营付款
 invIn,投资收款
@@ -1009,9 +1009,9 @@ finOut,筹资付款
 xRecorded,有记录天数（含未结日）
 xUnknownIn,来源不明的现金增加
 xUnknownOut,去向不明的现金减少
-profitSum,赚亏影响合计  {0}
+profitSum,盈亏影响合计  {0}
 cashSum,现金变动合计  {0}
-profitImpact,影响赚亏
+profitImpact,影响盈亏
 prevWeek,上周
 showSource,查看原始记录 +
 hideSource,收起原始记录 −
@@ -1022,7 +1022,7 @@ viewLease,查看租约
 rentReminderHint,按现在的现金和合同报价计算。未扣其他夜间费用。
 effectSum,调整合计  {0}
 effectAmount,调整金额
-effectGuide,这一列说明现金变化与赚亏相差多少。正数加、负数减，实际收付款请看凭证。
+effectGuide,这一列说明现金变化与盈亏相差多少。正数加、负数减，实际收付款请看凭证。
 tExample,例如，花 30 买货，左边记商品 30，右边记现金 30。点上方的金额就能追到每笔交易。
 whyStock,库存占用
 whyRent,未付房租
@@ -1033,7 +1033,7 @@ whyReceivable,应收款
 whyPrepaid,预付和可用额度
 whyPayable,其他应付款
 whyOwner,店主净投入
-whyUnknown,来源待查的差额
+whyUnknown,其他未分类变动
 txnFurnaceIn,熔炉投料
 txnFurnaceOut,熔炼产物入库
 txnStripIn,夜间拆解投入
@@ -1052,7 +1052,7 @@ txnPowerUsed,消耗储能
 txnMeter,转换器电费
 txnFound,盘点发现新增库存
 txnDiscrepancy,盘点发现库存减少
-txnStockReason,库存去向待查
+txnStockReason,出库依据不全
 txnMoreCharge,盘点发现新增储能
 txnRepack,材料打包或拆包
 explainStrip,这次拆解有未确认的去向或成本，已知费用和实物差异分别保留，未将全部成本分给部分产物。
@@ -1065,7 +1065,7 @@ closedPositionAt,仅列资产负债表 · 日结日
 firstPage,首页
 lastPage,末页
 cashListHint,查看这段时间所有现金收付的凭证。
-exportLive,导出今日简报与明细
+exportLive,今日 Excel
 todayExportBalance,只选今天时，资产负债表显示第 {0} 天结账时的余额。
 startsLate,这本账从第 {0} 天开始。更早的日子不计入合计。
 planLeft,剩 {0}
@@ -1120,7 +1120,7 @@ openingToday,第 {0} 天的买卖已计入，夜费还没扣。
 openingMonth,上月回顾
 openingWeek,上周回顾
 openingOther,其他收支（含房租）
-openingReview,上期赚亏明细
+openingReview,上期盈亏明细
 openingHome,回到经营简报
 openingGuide,第一次看账
 openingTrade,买卖成交后自动记账。点金额能查到每笔交易。
@@ -1129,7 +1129,7 @@ openingRent,每晚算一天房租，交租时一次付清。
 openingSleep,睡觉后自动结账，明天就能看到今天的结果。
 openingYesterday,昨日小结 · 第 {0} 天
 openingCash,现金变动 {0}
-openingResult,赚亏 {0}
+openingResult,盈亏 {0}
 openingLook,回看
 priorWeekSummary,上周净利 {0}    ·    {1}
 chartDaily,逐日查看
@@ -1218,7 +1218,7 @@ helpRentHint,看交租日、要交多少和还差多少。
 helpDebit,借贷两边怎么看？
 helpDebitHint,花 30 进货，左边商品加 30，右边现金减 30。
 helpExport,怎么导出报表？
-helpExportHint,一次导出账簿和报表，改 CSV 不影响游戏。
+helpExportHint,一份 Excel 查看全账，双语 PDF 阅读三表，也可只存凭证 CSV。
 helpBack,点「返回」回到刚才的位置。点「书签」可保存常看的页面，读档后清空。
 helpNext,更改会自动保存，从各存档的下次日结开始使用。
 helpImpair,预计卖价低于成本时计提减值
@@ -1243,7 +1243,7 @@ statementOpenTwo,点科目查本期，点上期金额查上期
 statementEffect,明细按对利润的影响列示，费用会显示为负数。
 statementCompact,收起空行  −
 statementExpand,显示全部科目  +
-statementScope,精简表保留有金额的行、发生过收付的科目和主要合计。统一导出始终含完整报表。
+statementScope,精简表保留有金额的行、发生过收付的科目和主要合计。Excel 和双语 PDF 均含完整三表。
 statementIdentity,资产 {0}  =  负债 {1}  +  权益 {2}
 planByLast,今晚按昨晚的 {0} 估算    ·    只算服务费还{1}
 planDueEstimate,今晚按昨晚的 {0} 估算    ·    加上今天房租还{1}
@@ -1269,7 +1269,7 @@ basisCloseHint,点这一行查看当天的日结单。
 daySlip,日结单
 daySlipHelp,点金额查收支或经营简报。下表按当天的账面余额列示。
 slipBalance,当天账目
-slipMonth,今天也是月末。结转只移入留存收益，不再计算一次赚亏。
+slipMonth,今天也是月末。结转只移入留存收益，不再计算一次盈亏。
 slipPlan,店铺估值
 slipNoQuote,当天没有估值，查看原因
 slipPolicy,日结时存货减值 {0}  ·  月折现率 {1}
@@ -1354,3 +1354,173 @@ xBatch,生产批次编号
 xComponent,成本项目
 batchCost,本步成本
 batchLost,本批没有可入库的产出。在制成本已转入损失。
+xlHeading,{0}    第 {1} 至 {2} 天
+xlLink,工作表
+xlBack,返回目录
+xlCredits,金额单位为信用点。点击表名跳转。
+xlDay,第 {0} 天的即时快照
+xlCutoff,截至第 {0} 天日结
+xlNone,本期没有已结数据
+xlBalance,期末现金
+xl0,账簿目录
+xl1,凭证流水
+xl2,总 T 账
+xl3,科目 T 账
+xl4,试算平衡
+xl5,财务报表
+xl6,周报与月报
+xl7,财务比率
+xl8,每日余额
+xl9,店铺估值
+xl10,估值情景
+xl11,现金流预测
+xl12,趋势数据
+xl13,租金与店产
+xl14,租约与购店明细
+xl15,库存成本
+xl16,成本追溯
+xl17,核算结果
+xl18,估计与差异
+xl19,日结政策
+xl20,会计政策
+xl21,经营简报
+xl22,制作成本
+pdfShop,深空当铺
+pdfTitle,店铺财务报告
+pdfBasis,游戏账簿   未经审计   金额单位为信用点
+pdfIndex,财务报表及附注
+pdfKey,主要财务数据
+pdfNotes,财务报表附注
+pdfPrepared,依据已结账的店铺凭证编制
+pdfIncluded,请结合第 5 页附注阅读本表。
+pdfDays,第 {0} 至 {1} 天
+pdfAsOf,截至第 {0} 天
+pdfPeriods,报告期间
+pdfDaysCount,已结 {0} 天
+pdfNoPrior,无可比上期
+pdfQuality,记录状态
+pdfEstimate,含估计
+pdfClear,余额相符
+pdfIncomplete,有缺日
+pdfUncertain,暂计
+pdfBoth,暂计，含估计
+pdfShort,自第 {0} 天建账
+pdfComparable,两期天数不同，金额仅供参照。
+pdfBlanks,横线表示无可用数据，括号表示负数。
+pdfOperations,营业收入及成本
+pdfOpex,营业费用
+pdfResult,本期损益
+pdfAssets,资产
+pdfClaims,负债和业主权益
+pdfFinancing,筹资活动
+pdfRecon,现金余额变动
+pdfNet,净利润（亏损）
+pdfPrior,上期
+pdfCurrent,本期
+pdfCost,销售成本
+pdfRent,店铺租金
+pdfOperating,经营净现金流
+pdfInvesting,投资净现金流
+pdfFinance,筹资净现金流
+pdfOther,其他损益净额
+pdfGapCash,重建期初调整
+pdfExpense,其他经营费用
+pdfOpexSum,营业费用合计
+pdfBalTotal,负债及权益合计
+pdfBalDiff,扣除盘点后余额差额
+pdfOtherStock,累计非现金盘点调整
+pdfChg,现金净增加（减少）
+pdfCashCheck,现金核对差额
+pdfDateTitle,编制基础与期间
+pdfDateZh,日结后确认报表。每周 7 天，每个会计月 28 天。未结交易不计入本期。
+pdfCoverage,本期为第 {0} 至 {1} 天，已结 {2} 天。建账日为第 {3} 天。
+pdfInventory,存货与制作
+pdfInventoryText,同批存货按加权平均成本结转。制作耗料与可追踪用电先记入在制品。
+pdfBase,多项产出按基础价值比例分摊成本。耗料成本未知时，按可读的产出基础价值估计。
+pdfLease,店铺租赁与设备
+pdfLeaseText,租金按天计提，付款时冲减应付租金。买断店铺时，产权成本与借款分别入账。
+pdfPower,设备按成本列示，不新增折旧。未分配的固定电费计入当期经营费用。
+pdfStatusTitle,估计与核算
+pdfStatusText,本期有 {0} 笔估计，{1} 笔资料不全。两类凭证可能重叠。
+pdfStatusGap,缺日不补零。余额取最近的有效日结，期间损益和现金流仅汇总有记录的天数。
+pdfSource,核算单列非现金盘点调整。其余差额不推定为销售、付款或业主投入。
+pdfTests,期末核算
+pdfBridge,扣除盘点后现金流差额
+pdfEquityCheck,权益衔接差额
+pdfCashGap,现金核对差额
+pdfBalanceDate,第 {0} 天日结
+pdfPosition,资产负债表
+pdfFlow,现金流量表
+pdfIncome,利润表
+txnWriteIn,卡片改写投料
+txnWriteOut,卡片改写完成
+txnWriteReview,改写交付不全
+txnModuleIn,模块修复投料
+txnModuleOut,模块修复完成
+txnModuleReview,修复交付不全
+txnStripModuleIn,报废模块拆料
+txnStripModuleOut,模块拆解产出
+txnStripModuleReview,模块拆料记录不全
+lotCardWrite,改写卡片批次 {0}
+lotModuleRepair,修复模块批次 {0}
+lotModuleStrip,模块拆料批次 {0}
+txnMaterialBase,材料按 BASE 补估
+txnStockMemo,出库附记
+txnEnergyBase,储能按 BASE 计价
+txnEnergyLinked,电池本体入库
+txnEnergyOld,电量单独登记
+txnCountLinked,同件等额转出
+txnCountIn,盘盈按 BASE 估计
+txnCountOut,盘亏按账面转出
+txnCountShort,出库成本不全
+txnCountUnpriced,盘盈仅记数量
+txnCountGroup,日终库存调整
+countLabel,非现金
+explainCountMemo,同一件商品的出库附记，数量和金额已计入对应凭证。
+explainMatchBasis,同一物品编号、数量及金额与先前入库相符。两笔库存差异相抵，未推定用途。
+explainCountBasis,库存增加按基础价值估计。只调整库存，不推定出售、付款或赠送。
+explainCountDisposal,实物减少按账面净额转出。原交易未说明具体用途，未计作现金支出。
+explainCountEnergy,电量实测增加，按可读取的储能基础价值估计，电池本体另计。
+explainPriorEnergy,旧记录只保存了电量，未保存这部分电量的价格。
+countLink,查看关联凭证 {0}
+countHint,本组按当天盘点合并展示，盘盈、盘亏和电量变化不产生现金收付。点击凭证查看依据。
+xCountBalance,累计非现金盘点差异
+xOtherBalance,其余未分类差额
+xLinkedVoucher,关联凭证
+xSourceFlag,原凭证有缺失标记
+xCountNature,核算依据
+reviewDetail,其中非现金盘点 {0}，其余差异 {1}。
+pdfBack,返回目录
+pdfOtherBalance,其他未分类差异
+exportPdf,双语财报 PDF
+exportPriorPdf,昨天财报 PDF
+exportNoPdf,尚无已结日。日结后即可导出双语财报。
+exportPdfMissing,所选日期没有日结，暂无可导出的财报。
+exportBig,内容超过 Excel 的单表或单元格限制，请缩短期间再试。
+exportFee,全账财报最近一次日结为第 {0} 天。
+xPartialSales,已计部分成本的销售笔数
+autoPartial,有 {0} 笔销售已结转成本，部分成本依据不全，收入照实列示。
+statementCounts,非现金盘点差异  {0}      剩余差额  {1}
+remainingPosition,扣除非现金盘点后的余额差额
+explainSalePartial,已记销售收入和成本，部分成本依据不全，毛利暂计。
+explainSaleNoCost,已记销售收入。没有可核实的成本分录，本笔毛利留空。
+explainNoCountPrice,盘点数量增加，缺少可用单价。保留数量，金额留空。
+explainCountPartial,库存减少，原批次成本不全。只结转有依据的金额。
+explainPowerPartial,已记录用电，部分电量的成本缺失。未重复扣减现金。
+explainTransferPartial,已记录材料转移，原批次的成本资料不全。
+explainProcessPartial,已记录制作步骤，部分投入或产出缺少完整成本。
+pdfSalesQuality,成本依据不全的销售中，{0} 笔已结转部分成本，{1} 笔无成本分录。
+pdfOneDay,第 {0} 天
+explainPriceRemaining,本次实测余电与旧档数量一致，按当前 BASE 补计剩余成本。已消耗的电量不补记。
+txnEnergyRemaining,余电补计成本
+exportFullPdf,全账双语 PDF
+exportNoYesterday,昨日缺少日结。全账财报最近一次日结为第 {0} 天。
+pdfReconciled,含差异核对合计
+qSale,销售成本
+qMake,制作调拨
+qEnergy,能源
+qCount,库存盘点
+qCash,现金差异
+qOther,其他事项
+xReviewGroup,资料不全类别
+reviewCounts,以上按资料不全的凭证分类。一次耗料可能影响制作和销售多张凭证，实际收付款只记一次。

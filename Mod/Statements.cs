@@ -228,6 +228,8 @@ namespace ProbablyAccountant
 
         static string StatementCaption(int sheet)
         {
+            if(sheet==1 && r.CountedBalance!=0)
+                return T("statementCounts",N(r.CountedBalance),N(r.RemainingPosition));
             if(sheet==1)
                 return r.PositionCheck==0?T("statementIdentity",N(r.Assets),N(r.Liabilities),N(r.Equity)):
                     T("positionCheck")+"  "+N(r.PositionCheck);

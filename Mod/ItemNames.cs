@@ -189,6 +189,9 @@ namespace ProbablyAccountant
             {
                 if(key.StartsWith("deconstruct/batch/",StringComparison.Ordinal)) return T("lotMachineStrip",batch);
                 if(key.StartsWith("recycle/batch/",StringComparison.Ordinal)) return T("lotMachineRecycle",batch);
+                if(key.StartsWith("card.write/batch#",StringComparison.Ordinal)) return T("lotCardWrite",batch);
+                if(key.StartsWith("module.restore/batch#",StringComparison.Ordinal)) return T("lotModuleRepair",batch);
+                if(key.StartsWith("module.strip/batch#",StringComparison.Ordinal)) return T("lotModuleStrip",batch);
                 if(key.StartsWith("furnace/batch#",StringComparison.Ordinal)) return T("lotFurnace",batch);
                 if(key.StartsWith("recipe#",StringComparison.Ordinal)) return T("lotRecipe",batch);
             }

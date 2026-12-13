@@ -8,7 +8,7 @@ namespace ProbablyAccountant
     {
         static string EstimateBasis(Entry e)
         {
-            if (!e.Estimated || e.Kind==Kind.Seal || e.Kind==Kind.Gap) return null;
+            if (!e.Estimated || e.Kind==Kind.Seal || e.Kind==Kind.Gap || StockEvidence.Group(e)) return null;
             if (e.Id.StartsWith("commissary.open#",StringComparison.Ordinal)) return T("stampBasis");
             if (e.Kind==Kind.Rent || e.Id.StartsWith("opening.rent#",StringComparison.Ordinal)) return T("basisRent");
             if (e.Id.StartsWith("power.batch/service/",StringComparison.Ordinal)) return T("basisPower");
@@ -41,7 +41,7 @@ namespace ProbablyAccountant
         static void QuantityLinks(Entry e,int index)
         {
             if(e.Kind!=Kind.Gift && e.Kind!=Kind.Move && e.Kind!=Kind.Use && e.Kind!=Kind.Sell &&
-                e.Kind!=Kind.Buy && e.Kind!=Kind.Opening) return;
+                e.Kind!=Kind.Buy && e.Kind!=Kind.Opening && !StockEvidence.Group(e)) return;
             var keys=ProbablyAccountant.Book.DetailKeys(e).Where(key=>
                 (key.StartsWith("item/",StringComparison.Ordinal) || key.StartsWith("pool/",StringComparison.Ordinal)
                 || key.StartsWith("power/",StringComparison.Ordinal)) && !e.Lines.Any(l=>l.Item==key))
@@ -74,7 +74,8 @@ namespace ProbablyAccountant
             if(e.Kind==Kind.Gap || e.Kind==Kind.Opening || e.Kind==Kind.Seal ||
                 e.Kind==Kind.Transfer || e.Kind==Kind.Policy || e.Kind==Kind.Gift ||
                 e.Id.StartsWith("stock.correction/",StringComparison.Ordinal)) return;
-            var previous=Book.RelatedBefore(index,3).ToList();
+            var previous=Book.RelatedBefore(index,e.RelatedVoucher>0?4:3)
+                .Where(n=>n!=e.RelatedVoucher-1).Take(3).ToList();
             if(previous.Count==0) return;
             ui.AddSpace(6);
             Rule(904,1);
@@ -84,7 +85,7 @@ namespace ProbablyAccountant
                 var source=Book.Journal[n];
                 void Open()=>Navigate("voucher",x=>x.Selected=n);
                 string label=Summary(source),names=ItemNames.Details(source.Item,Book,n);
-                string status=source.Missing?T("missingShort"):source.Estimated?T("estShort"):
+                string status=source.ReviewMissing?T("missingShort"):source.Estimated?T("estShort"):
                     source.FreeReceipt || source.ZeroExit?T("freeShort"):"";
                 var row=OpenRow(TWidth,44,Open,VoucherId(n)+"  "+label+"\n"+
                     names.Replace("<","(").Replace(">",")"),(n&1)!=0);
@@ -92,7 +93,7 @@ namespace ProbablyAccountant
                 row.Cell(T("day",source.Day),96,gap:0);
                 row.Cell(label+"  ›",212,ink:Paper.Sea,gap:0,bold:true,wrap:true);
                 row.Cell(ItemNames.Brief(names,40),361,gap:0,wrap:true);
-                row.Cell(status,126,true,source.Missing?Paper.Rust:Paper.Ink,gap:0);
+                row.Cell(status,126,true,source.ReviewMissing?Paper.Rust:Paper.Ink,gap:0);
                 row.Show();
             }
         }

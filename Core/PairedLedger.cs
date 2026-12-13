@@ -48,7 +48,7 @@ namespace ProbablyAccountant
         }
 
         internal static bool Memo(Entry e) =>
-            e.Lines.Count==0 && e.Kind!=Kind.Seal && e.Kind!=Kind.Policy;
+            e.Lines.Count==0 && e.Kind!=Kind.Seal && e.Kind!=Kind.Policy && !StockEvidence.Extra(e);
 
         internal readonly List<Posting> Rows=new List<Posting>();
         internal readonly Balance Opening, Closing;

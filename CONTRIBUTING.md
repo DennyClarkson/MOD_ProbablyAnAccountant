@@ -19,7 +19,7 @@ pwsh -NoProfile -File .\tools\VerifyDocs.ps1
 
 | 操作 | 作用与边界 |
 | --- | --- |
-| `.\build.ps1 -OnlyTests` | 运行[核心](Tests/)、[生命周期回放](Tests/Replay/)、[适配器回放](Tests/Adapters/)和[物品名检查](Tests/ItemLabels/)，不需要游戏程序集。 |
+| `.\build.ps1 -OnlyTests` | 运行[核心](Tests/)、[生命周期回放](Tests/Replay/)、[适配器回放](Tests/Adapters/)和[物品名和导出菜单检查](Tests/ItemLabels/)，不需要游戏程序集。 |
 | `.\build.ps1 -GamePath $game -Test` | 先测核心、生命周期和适配器，再编译完整模组，产物写到 `dist\probably_accountant`。不加 `-Test` 只构建。 |
 | `.\build.ps1 -GamePath $game -Test -Install` | 在游戏关闭时，将完整构建复制到游戏的 `Mods\probably_accountant`。会覆盖同名文件。启停仍由游戏管理。 |
 | `.\build.ps1 -GamePath $game -Probe` | 仅编译[入口与时序探针](tools/Probe.cs)，写入 `.scratch\probe\probably_accountant`。探针只使用 `probe` 键。配合 `-Install` 会替换本机安装的 DLL，测试后需装回正式版本。 |
@@ -29,7 +29,7 @@ pwsh -NoProfile -File .\tools\VerifyDocs.ps1
 | [VerifyHooks](tools/VerifyHooks.ps1) | 用游戏随附的 `DseCecil.dll` 读取程序集，检查目标唯一性、参数、状态传递与源码声明数。显式传入 `-DllPath` 时跳过与工作区的部分比对。 |
 | [VerifyLocales](tools/VerifyLocales.ps1) | 静态核对中英键、格式占位符和可识别的代码引用。文字截断、字体和运行时回退需实测。 |
 | [VerifyDesk](tools/VerifyDesk.ps1) | 离线核对透视、边界与两本书的碰撞轮廓。加 `-Preview` 输出 `dist\DeskBooks.png`，只含模组精灵。 |
-| [MeasureLedger](tools/MeasureLedger.ps1) | 以合成交易分别测页查询、存取和全套 CSV 的内存生成。使用 `-Days 448 -Pairs 32 -Samples 7 -Hashes`，指定 `-Source` 可对照另一份兼容源码。加 `-Charts` 可对照全范围汇总与可见页读取，限含 `ChartWindow.cs` 的源码。使用相同环境和参数，另开 PowerShell 进程，不操作游戏和存档。 |
+| [MeasureLedger](tools/MeasureLedger.ps1) | 以合成交易分别测页查询、存取和兼容 CSV 的内存生成。加 `-Documents` 单测 Excel 全账、单月与双语 PDF（0.32.0 起）。使用 `-Days 448 -Pairs 32 -Samples 7 -Hashes`，指定 `-Source` 可对照另一份兼容源码。加 `-Charts` 可对照全范围汇总与可见页读取，限含 `ChartWindow.cs` 的源码。使用相同环境和参数，另开 PowerShell 进程，不操作游戏和存档。 |
 | [VerifyDocs](tools/VerifyDocs.ps1) | 检查项目内 Markdown 链接、版本、需求与覆盖表编号、导出表头。仅改文档可单独运行。 |
 
 ## 代码与数据边界
@@ -43,6 +43,12 @@ pwsh -NoProfile -File .\tools\VerifyDocs.ps1
 | 序列化 | 修改存档字段、枚举顺序、分块或版本前缀前，检查 [v1 合约](docs/data.md)。保留旧档读取和回滚路径，不能用最新文件替代存档引用。 |
 
 `build.ps1` 的正式构建仅包含 `Core` 和 `Mod` 顶层的 `*.cs`。`Tests` 顶层、`Tests/Replay`、`Tests/Adapters`、`Tests/ItemLabels` 分别对应四套独立入口，替身类不进入游戏。新增子目录时同时调整构建与分析工具。格式遵循 [.editorconfig](.editorconfig)，避免顺手重排无关源码。游戏导出 CSV 的 BOM 和 CRLF 由导出器控制。
+
+### 财报资源与导出
+
+- [报表数据](Core/ReportExport.cs)和[凭证数据](Core/Csv.cs)按列输出类型。Excel 与兼容 CSV 共用取数。改表头或移动字段后核对 [ExcelRows](Core/ExcelRows.cs) 的格式、列宽和简报公式，更新[字段说明](docs/data.md)。[导出回放](Tests/DocumentExportTests.cs)涵盖字面文本、数字精度、截止日、书签、字体、文件写入和读回。表格资源在 [Workbook.xml](Reports/Workbook.xml) 和 [Theme.xml](Reports/Theme.xml)，顺序与样式编号保持一致。
+- PDF 使用 [Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) 的静态子集 Shop Ledger，保留[许可证](Reports/OFL.txt)。更新中英报表用字时，在装有 fonttools 和 reportlab 的开发环境运行 `python tools/BuildReportFace.py <原始字体文件路径>`。脚本记录上游来源和版本摘要，生成 `Reports/ShopLedger.ttf`。编译、安装和运行时无需 Python，无需系统字体或在线服务。报表正文仅使用固定词表和数字。
+- 四个报表资源跟随 DLL、清单和两份翻译一起安装。使用真实游戏检查模组加载日志、两种语言和导出。测试文件和玩家数据不得放入仓库。单元测试不代表已在游戏内启用。
 
 ### 新增经济事件
 
@@ -82,7 +88,7 @@ pwsh -NoProfile -File .\tools\VerifyDocs.ps1
 pwsh -NoProfile -File .\tools\Package.ps1 -GamePath $game
 ```
 
-检查 ZIP 顶级只有 `probably_accountant/`，四个文件与本次输出一致。把实际构建日期、包名、摘要、数据格式变化、实测路径和未测增量写入版本记录。重新打包应保留旧产物的身份信息。`dist` 与 `.scratch` 均为本地产物目录。
+检查 ZIP 顶级只有 `probably_accountant/`，八个文件与本次输出一致。把实际构建日期、包名、摘要、数据格式变化、实测路径和未测增量写入版本记录。重新打包应保留旧产物的身份信息。`dist` 与 `.scratch` 均为本地产物目录。
 
 ## 游戏内排版复测
 

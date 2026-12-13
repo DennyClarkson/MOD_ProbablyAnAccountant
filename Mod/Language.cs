@@ -12,7 +12,17 @@ namespace ProbablyAccountant
         public static string T(string key, params object[] args)
         {
             if (Language == "Auto") return ModHelper.GetLocalized(Id, key, args);
-            string code = Language == "简体中文" ? "zh" : "en";
+            string value = Lookup(Language == "简体中文" ? "zh" : "en",key);
+            if (value==null) return ModHelper.GetLocalized(Id,key,args);
+            // Match ModHelper for an unbound format template (e.g. Excel headings).
+            if (args.Length==0) return value;
+            return string.Format(CultureInfo.InvariantCulture, value, args);
+        }
+
+        // A bilingual document needs the untranslated format strings from both
+        // tables at once. Never switch the game or reader's language to export.
+        internal static string Lookup(string code,string key)
+        {
             if (!Cache.TryGetValue(code, out var table))
             {
                 table = new Dictionary<string,string>();
@@ -23,9 +33,7 @@ namespace ProbablyAccountant
                 }
                 Cache[code] = table;
             }
-            if (!table.TryGetValue(key, out string value)) return ModHelper.GetLocalized(Id, key, args);
-            if (args.Length==0 && value.IndexOf('{')<0 && value.IndexOf('}')<0) return value;
-            return string.Format(CultureInfo.InvariantCulture, value, args);
+            return table.TryGetValue(key,out string value)?value:null;
         }
     }
 }

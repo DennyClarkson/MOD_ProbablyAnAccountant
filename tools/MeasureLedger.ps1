@@ -5,6 +5,7 @@ Compare the CPU time and managed allocation of common operations on a synthetic 
 No game process, game assemblies, save files or writes to the mod directory.
 Use the same PowerShell version and parameters for both checkouts. The timings
 exclude game callbacks, the canvas, disk and Steam. Use -Hashes for CSV comparisons.
+Add -Documents for XLSX and PDF generation on v0.32.0 or newer.
 Add -Charts to compare full-range and page-only reads on v0.29.0 or newer.
 #>
 [CmdletBinding()]
@@ -14,6 +15,7 @@ param(
     [ValidateRange(1,2147483647)][int] $Samples=7,
     [switch] $Hashes,
     [switch] $Charts,
+    [switch] $Documents,
     [string] $Source=(Split-Path -Parent $PSScriptRoot)
 )
 $ErrorActionPreference='Stop'
@@ -26,5 +28,12 @@ if($Charts) {
     }
     $options+='/define:CHART_WINDOW'
 }
+if($Documents) {
+    if(-not (Test-Path -LiteralPath (Join-Path $Source 'Reports/ShopLedger.ttf'))) {
+        throw 'Document timings require the 0.32.0 sources and assets.'
+    }
+    $options+='/define:DOCUMENT_EXPORT'
+}
 Add-Type -Path $files -IgnoreWarnings -WarningAction SilentlyContinue -CompilerOptions $options
+if($Documents){[ProbablyAccountant.LedgerBench]::DocumentRoot=(Resolve-Path -LiteralPath $Source).Path}
 [ProbablyAccountant.LedgerBench]::Run($Days,$Pairs,$Samples,$Hashes.IsPresent)

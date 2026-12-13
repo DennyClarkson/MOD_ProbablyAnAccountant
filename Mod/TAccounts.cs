@@ -199,10 +199,11 @@ namespace ProbablyAccountant
                     var group=rows.Newest(n);
                     var entry=Book.Journal[group.First];
                     bool grouped=group.Count>1;
-                    string label=Summary(entry), ids=VoucherId(group.First);
+                    bool count=grouped && StockEvidence.Group(entry);
+                    string label=count?T("txnCountGroup"):Summary(entry), ids=VoucherId(group.First);
                     if(grouped) ids+=" – "+VoucherId(group.Last);
-                    string detail=grouped?T("quietRun",group.Count):ItemNames.Details(entry.Item,Book,group.First);
-                    string status=Reconciliation.Pending(entry)?T("missingShort"):entry.Estimated?T("estShort"):
+                    string detail=count?T("memoSize",group.Count):grouped?T("quietRun",group.Count):ItemNames.Details(entry.Item,Book,group.First);
+                    string status=count?T("countLabel"):Reconciliation.Pending(entry)?T("missingShort"):entry.Estimated?T("estShort"):
                         grouped || entry.FreeReceipt || entry.ZeroExit?T("freeShort"):"";
                     var line=OpenRow(TWidth,44,()=>OpenMemo(group),label+"   "+ids+"\n"+detail,(n&1)==0);
                     line.Cell(label,242,gap:0,bold:true,wrap:true);

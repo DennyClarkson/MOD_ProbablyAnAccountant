@@ -143,6 +143,14 @@ foreach ($file in $files) {
                     foreach ($suffix in '','Up','Down') { Test-LocaleReference ($node.Token.ValueText + $suffix) $file.Name 0 }
                 }
                 $key = $node.Token.ValueText
+                if ($file.Name -in 'Reconciliation.cs','StockEvidence.cs' -and
+                    $key -cmatch '^(explain[A-Z]\w+|[a-z]+Review|q[A-Z]\w+)$') {
+                    Test-LocaleReference $key $file.Name 0
+                }
+                if (($file.Name -eq 'FinancialPdf.cs' -and $key -cmatch '^pdf[A-Z]\w+$') -or
+                    ($file.Name -in 'ExcelBook.cs','ExcelRows.cs' -and $key -cmatch '^xl[A-Z0-9]\w*$')) {
+                    Test-LocaleReference $key $file.Name
+                }
                 if (($file.Name -eq 'Csv.cs' -and $key -cmatch '^(csv[A-Z]\w+|date|voucher)$') -or
                     ($file.Name -eq 'Charts.cs' -and $key -cmatch '^chart[A-Z]\w+$') -or
                     ($file.Name -eq 'Analytics.cs' -and $key -cmatch '^dcf[A-Z]\w+$')) {
@@ -167,6 +175,7 @@ foreach ($file in $files) {
         }
     }
 }
+foreach ($index in 0..22) { Test-LocaleReference ("xl" + $index) 'ExcelBook' 0 }
 foreach ($key in 'apWhynoDays','apWhyunverified','apWhymissingCost','apScenario0','apScenario1','apScenario2','description') {
     Test-LocaleReference $key 'AnalysisPages' 0
 }

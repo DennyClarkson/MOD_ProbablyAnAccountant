@@ -5,6 +5,83 @@ namespace ProbablyAccountant
 {
     static partial class AdapterTests
     {
+        static void RecyclerOverflow()
+        {
+            {
+                var b=Start();
+                var machine=Stock.Add("recycler",uniqueId:11);
+                var cell=machine.children.Add("battery",1,14,21);
+                cell.charge=4;
+                b.Buy("cell",14,Economy.Components(cell).ToArray());
+                Store.playerCash-=14;
+                var output=EmporiumEntry.Instance.afterhourInventory;
+                object[] args={machine,machine.children,output,null};
+                Machine("Recycle","Prefix",args);
+                machine.count=1;
+                cell.Destroy();
+                Machine("RecyclerYield","Prefix",output,"metal");
+                output.Add("metal",1,14);
+                Machine("Completed","Prefix",machine);
+                Machine("Recycle","Finalizer",args[3]);
+                Check(b.Lots["pool/metal"].Net==14 && b.Lots.Count==1 && b.Balance(A.Suspense)==0,
+                    "recycler counts a charged input once and includes both shell and energy basis");
+            }
+            foreach(string route in new[]{"store","merge","unrelated","lost","miscount"})
+            {
+                var b=Start();
+                var machine=Stock.Add("recycler",uniqueId:11);
+                var input=machine.children;
+                var output=EmporiumEntry.Instance.afterhourInventory;
+                var junk=input.Add("compacted_junk",value:100);
+                junk.tags["pack"]=1;
+                junk.tags["packed"]=12;
+                Buy(junk,48);
+                var prior=Stock.Add("glass_cullet",2,2);
+                Buy(prior,8);
+                var metal=output.Add("scrap_metal",2,4);
+                Buy(metal,6);
+                object[] args={machine,input,output,null};
+                Machine("Recycle","Prefix",args);
+                Machine("ProgressChange","Prefix",machine,"glass");
+                machine.progress=5000;
+                machine.count=route=="miscount"?8:9;
+                junk.tags["packed"]=3;
+                junk.unitValue=25;
+                for(int i=0;i<3;i++) Machine("RecyclerYield","Prefix",output,"scrap_metal");
+                metal.unitCount+=3;
+                for(int i=0;i<2;i++) Machine("RecyclerYield","Prefix",output,"printer_plastic");
+                output.Add("printer_plastic",2,5);
+                Machine("RecyclerYield","Prefix",output,"glass_cullet");
+                var last=new GameInventory().Add("glass_cullet",1,2);
+                last.MoveTo(null);
+                Call(typeof(Economy),"StockDelivery","Prefix",output,last);
+                if(route=="merge")
+                {
+                    CraftHook("StackReceipt","Prefix",last,prior,1,null);
+                    prior.unitCount++;
+                    last.unitCount=0;
+                    last.Destroy();
+                }
+                else if(route=="unrelated") { last.Destroy(); prior.unitCount++; }
+                else last.MoveTo(Stock);
+                Call(typeof(Economy),"StockDelivery","Postfix",output,last);
+                if(route=="lost") last.Destroy();
+                Machine("Completed","Prefix",machine);
+                Machine("Recycle","Finalizer",args[3]);
+                if(route=="store" || route=="merge")
+                {
+                    var key=Book.RecyclingPrefix+Economy.Key(machine);
+                    Check(b.Lots[Economy.Key(junk)].Net==12 && b.Lots[Economy.Key(metal)].Net==22.62m &&
+                        b.Lots["pool/printer_plastic"].Net==13.84m && b.Lots[Economy.Key(prior)].Qty==3 &&
+                        b.Lots[Economy.Key(prior)].Net==10.77m && b.Lots[key].Net==2.77m &&
+                        b.Balance(A.Suspense)==0 && !b.Journal.Last().Missing,
+                        "recycler full grid sends sixth product through "+route);
+                }
+                else Check(b.Journal.Last().Kind==Kind.Issue && b.Lots[Economy.Key(junk)].Net==48,
+                    "recycler spill rejects "+route);
+            }
+        }
+
         static GameItem RunningRecycler(int cost = 12, int id = 35)
         {
             var machine = Stock.Add("recycler", 1, 40, id);
@@ -249,6 +326,7 @@ namespace ProbablyAccountant
 
         static void RecyclerDisposals()
         {
+            RecyclerOverflow();
             RecyclerSale();
             RecyclerUse();
             RecyclerReview();

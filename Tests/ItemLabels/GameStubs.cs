@@ -53,13 +53,18 @@ namespace UnityEngine.Localization.Settings
     }
 }
 
-static class ModHelper
+static partial class ModHelper
 {
     public static Locale Selected;
     public static string English,Chinese;
     public static Locale GetCurrentLocale() => Selected;
     public static string ReadModFileText(string id,string path) => path.EndsWith("/zh.csv")?Chinese:English;
-    public static string GetLocalized(string id,string key,params object[] args) => key;
+    public static string GetLocalized(string id,string key,params object[] args)
+    {
+        if(!Localize) return key;
+        string value=ProbablyAccountant.L.Lookup(Selected.Code,key)??key;
+        return args.Length==0?value:string.Format(System.Globalization.CultureInfo.InvariantCulture,value,args);
+    }
 }
 
 sealed class GameItem { }
@@ -108,6 +113,8 @@ namespace ProbablyAccountant
     static class Main
     {
         public static int Warnings;
+        public const bool Impair=false;
+        public const decimal Rate=0;
         public static void Warn(string message) => Warnings++;
     }
 }

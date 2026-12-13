@@ -68,7 +68,7 @@ namespace ProbablyAccountant
                     }
                     row.Integer(e.Day); row.Text(Voucher(i)); row.Text(Status(e.Day)); row.Text(label); row.Text(key);
                     row.Amount(book.TraceCost(i,key)); row.Amount(cash);
-                    row.Text(Flag(e.Estimated)); row.Text(Flag(e.Missing)); row.End();
+                    row.Text(Flag(e.Estimated)); row.Text(Flag(e.ReviewMissing)); row.End();
                 }
             }
         }
@@ -89,7 +89,7 @@ namespace ProbablyAccountant
                     row.Integer(e.Day); row.Text(id); row.Text(status); row.Text(label);
                     row.Text(stage.Job); row.Text(T(stage.Phase)); row.Text(p.Key); row.Text(name);
                     row.Text(p.Units); row.Amount(p.Amount);
-                    row.Text(Flag(e.Estimated)); row.Text(Flag(e.Missing)); row.End();
+                    row.Text(Flag(e.Estimated)); row.Text(Flag(e.ReviewMissing)); row.End();
                 }
             }
         }
@@ -105,7 +105,8 @@ namespace ProbablyAccountant
                     r.FirstUnclearSeal,r.Issues.Count,r.Estimates.Count,r.Corrections.Count,
                     p.Days==0?null:Flag(p.Estimated),p.Days==0?null:Flag(p.Missing),Read(p.PositionCheck),Read(p.EquityCheck),Read(p.CashCheck),Read(p.BridgeCheck),
                     Read(p.End[A.Suspense]),Read(p.GapCash),Read(p.GapEquity),Read(-p.End[A.Suspense]),
-                    Read(p.StockDifference),Read(p.BridgeCheck-p.StockDifference),p.Days>0?(int?)p.UncostedSales:null);
+                    Read(p.StockDifference),Read(p.RemainingBridge),p.Days>0?(int?)p.UncostedSales:null,
+                    Read(p.CountedBalance),Read(p.OtherDifference),p.Days>0?(int?)p.PartiallyCostedSales:null);
             }
         }
         void Review(Row row)
@@ -114,8 +115,11 @@ namespace ProbablyAccountant
             {
                 var e=book.Journal[i];
                 bool pending=Reconciliation.Pending(e),estimated=Reconciliation.Estimate(e),corrected=Reconciliation.Correction(e);
-                if(pending || estimated || corrected)
-                    row(e.Day,Voucher(i),Status(e.Day),T("k"+e.Kind),summary(e),Flag(pending),Flag(estimated),Flag(corrected),e.Id,e.Item);
+                if(pending || estimated || corrected || StockEvidence.Group(e))
+                    row(e.Day,Voucher(i),Status(e.Day),T("k"+e.Kind),summary(e),Flag(pending),Flag(estimated),Flag(corrected),
+                        e.Id,e.Item,e.RelatedVoucher>0?Voucher(e.RelatedVoucher-1):null,Flag(e.Missing),
+                        pending || StockEvidence.Group(e)?T(Reconciliation.Reason(e)):null,
+                        pending?T(Reconciliation.Filters[Reconciliation.Category(e)]):null);
             }
         }
 

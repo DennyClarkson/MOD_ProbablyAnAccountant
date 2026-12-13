@@ -26,7 +26,7 @@ namespace ProbablyAccountant
                 "pool/mixed","power/item/40/a","power/item/399/a",Book.CommissaryKey,
                 "print/item/3/z","print/item/42/z","recycle/progress/item/4/x","unknown#4","unknown#12"
             };
-            var source=keys.Reverse().ToDictionary(k=>k,k=>new Lot{Qty=1,Cost=1});
+            var source=Enumerable.Reverse(keys).ToDictionary(k=>k,k=>new Lot{Qty=1,Cost=1});
             var original=source.Keys.ToArray();
             string NoName(string k)=>throw new Exception("Unexpected name lookup on "+k);
             string[] Order(LotOrder order)=>LotIndex.Sort(source,order,NoName).Select(p=>p.Key).ToArray();

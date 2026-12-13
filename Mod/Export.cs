@@ -26,38 +26,43 @@ namespace ProbablyAccountant
             Navigate("exportBook",x=>{x.From=from;x.To=to;x.Span=span;});
         }
 
+        enum ExportType { Journal, Workbook, Statements }
+
         static void ExportPage()
         {
             bool valid=v.From>0 && v.From<=v.To && v.To<=Book.Day;
             bool same=valid && v.From==Book.First && v.To==Book.Day;
             bool todayOnly=valid && v.From==Book.Day;
-            bool recommendAll=todayOnly && !same;
+            int last=Book.LastClose(Book.Day-1)?.Seal.Day??0;
             Text(T("exportPrompt"),900,true);
-            if(recommendAll) Text(T("exportToday"),892,true);
-            if(!same)
+            void Options(bool all)
             {
-                Row(); if(!recommendAll) Shade(true);
-                Compact(T("exportRange"),215,true);
-                Compact(valid?Range(v.From,v.To):T("noClose"),330);
-                Button(T(todayOnly?"exportLive":"exportSelected"),()=>Export(false,true),335,!recommendAll,height:42,enabled:valid);
+                bool today=!all && todayOnly;
+                int from=all?Book.First:v.From,to=all?Book.Day:v.To;
+                bool available=all || valid;
+                bool canPrint=available && (today?Book.IsClosed(Book.Day-1):
+                    (Book.LastClose(Math.Min(to,Book.Day-1))?.Seal.Day??0)>=from);
+                bool selected=all?(same || todayOnly || !valid):!today;
+                Row(); if(selected) Shade(true);
+                Compact(T(all?"everyDate":"exportRange"),149,true);
+                Compact(available?Range(from,to):T("noClose"),241);
+                Button(T(all?"exportEverything":today?"exportLive":"exportSelected"),
+                    ()=>Export(all,ExportType.Workbook),228,selected,height:42,enabled:available);
+                Button(T(today?"exportPriorPdf":all?"exportFullPdf":"exportPdf"),
+                    ()=>Export(all,ExportType.Statements),252,height:42,enabled:canPrint);
                 End();
             }
-            Row(); if(recommendAll || same) Shade(true);
-            Compact(T("everyDate"),215,true);
-            Compact(Range(Book.First,Book.Day),330);
-            Button(T("exportEverything"),()=>Export(true,true),335,!valid || same || recommendAll,height:42);
-            End();
+            if(!same) Options(false);
+            Options(true);
             Row();
-            Compact(T("exportJournal"),215,true);
-            Compact(valid?Range(v.From,v.To):T("noClose"),330);
-            Button(T("exportOne"),()=>Export(false,false),335,height:38,enabled:valid);
+            Compact(T("exportJournal"),149,true);
+            Compact(valid?Range(v.From,v.To):T("noClose"),241);
+            Button(T("exportOne"),()=>Export(false,ExportType.Journal),228,height:38,enabled:valid);
             End();
             Rule(892,1);
-            // Do not move the actions when a long path wraps after writing.
             if(v.ExportPath!=null)
             {
-                Text(v.ExportFiles>1?T("exportDone",v.ExportFiles,v.ExportPath):
-                    T("exported",v.From,v.To,v.ExportPath),892,true);
+                Text(T("exportDone",v.ExportFormat,v.ExportPath),892,true);
                 Row();
                 Button(T("copyFolder"),CopyFolder,280);
                 Compact(T("pasteFolder"),596);
@@ -65,10 +70,15 @@ namespace ProbablyAccountant
                 Rule(892,1);
             }
             if(notice!=null) {Text(notice,892,true);notice=null;}
-            if(v.ExportPath==null || v.ExportFiles>1) Text(T("exportPackage"),892);
+            if(last==0) Text(T("exportNoPdf"),892,true);
+            else if(todayOnly && last==Book.Day-1) Text(T("exportToday"),892,true);
+            else if(todayOnly) Text(T("exportNoYesterday",last),892,true);
+            else if(valid && (Book.LastClose(v.To)?.Seal.Day??0)<v.From)
+                Text(T("exportPdfMissing"),892,true);
+            else Text(T("exportFee",last),892);
+            Text(T("exportPackage"),892);
             Text(T("exportBasis",Book.Day),892);
             Text(T("exportScope"),892);
-            if(todayOnly && Book.IsClosed(Book.Day-1)) Text(T("todayExportBalance",Book.Day-1),892);
         }
 
         static void CopyFolder()
@@ -95,36 +105,45 @@ namespace ProbablyAccountant
             return lease+"  "+T("apNext",T(Main.Impair?"apEnabled":"apDisabled"),Main.Rate);
         }
 
-        static void Export(bool all,bool bundle)
+        static void Export(bool all,ExportType kind)
         {
             v.ExportPath=null;
             int from=all?Book.First:v.From,to=all?Book.Day:v.To;
             int span=all?to-from+1:v.Span;
             try
             {
-                string stem="exports/D"+from+"-"+to+"-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff",CultureInfo.InvariantCulture);
-                string root=ModHelper.GetModDataFolder(Id).Replace('\\','/')+"/";
-                if(bundle)
+                byte[] Asset(string file)=>ModHelper.ReadModFileBytes(Id,"Reports/"+file);
+                byte[] data;
+                string suffix;
+                switch(kind)
                 {
-                    int count=ExportWriter.Save(stem,ReportExport.Files(Book,from,to,span,!all && v.Full,
-                        key=>T(key),Summary,key=>ItemNames.At(Book,key),TodayTerms(),(key,i)=>ItemNames.At(Book,key,i)),
-                        (path,bytes)=>ModHelper.WriteModDataFileBytes(Id,path,bytes),
-                        path=>ModHelper.ReadModDataFileBytes(Id,path));
-                    v.ExportFiles=count;
-                    v.ExportPath=root+stem+"/00-index.csv";
+                    case ExportType.Statements:
+                        if(from==Book.Day) { from=Book.Day-1; span=1; }
+                        to=Math.Min(to,Book.Day-1);
+                        if(from<1 || (Book.LastClose(to)?.Seal.Day??0)<from)
+                        { notice=T("exportPdfMissing"); Refresh(); return; }
+                        data=FinancialPdf.Create(Book,from,to,span,!all && v.Full,key=>Lookup("zh",key),
+                            key=>Lookup("en",key),Asset("ShopLedger.ttf"));
+                        suffix=".pdf"; v.ExportFormat="PDF";
+                        break;
+                    case ExportType.Workbook:
+                        data=ReportExport.Workbook(Book,from,to,span,!all && v.Full,key=>T(key),Summary,Asset,
+                            key=>ItemNames.At(Book,key),TodayTerms(),
+                            (key,i)=>ItemNames.At(Book,key,i));
+                        suffix=".xlsx"; v.ExportFormat="Excel";
+                        break;
+                    default:
+                        if(!Book.Entries(from,to).Any()) { notice=T("exportNone"); Refresh(); return; }
+                        data=LedgerCsv.Export(Book,from,to,key=>T(key),Summary);
+                        suffix=".csv"; v.ExportFormat="CSV";
+                        break;
                 }
-                else if(!Book.Entries(from,to).Any()) notice=T("exportNone");
-                else
-                {
-                    var data=LedgerCsv.Export(Book,from,to,key=>T(key),Summary);
-                    string name=stem+".csv";
-                    ModHelper.WriteModDataFileBytes(Id,name,data);
-                    byte[] check=ModHelper.ReadModDataFileBytes(Id,name);
-                    if(check==null || !check.SequenceEqual(data)) throw new InvalidOperationException("CSV readback");
-                    v.ExportFiles=1;
-                    v.ExportPath=root+name;
-                }
+                string file="exports/D"+from+"-"+to+"-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff",CultureInfo.InvariantCulture)+suffix;
+                ExportWriter.SaveOne(file,data,(path,bytes)=>ModHelper.WriteModDataFileBytes(Id,path,bytes),
+                    path=>ModHelper.ReadModDataFileBytes(Id,path));
+                v.ExportPath=ModHelper.GetModDataFolder(Id).Replace('\\','/')+"/"+file;
             }
+            catch(ExcelBook.LimitException) { notice=T("exportBig"); }
             catch(Exception ex) { notice=T("exportError"); Main.Warn(ex.Message); }
             Refresh();
         }

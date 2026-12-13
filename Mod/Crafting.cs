@@ -237,6 +237,7 @@ namespace ProbablyAccountant
             static void Prefix(GameItem __0, GameItem __1, int __2, out Merge __state)
             {
                 __state = null;
+                OtherProduction.StackSpill(__0, __1);
                 var batch = delivery?.Recipe?.Products?.For(__0)
                     ?? printing?.Products?.For(__0) ?? DismantleMerges(__0)
                     ?? Barter.For(__0) ?? Scavenging.For(__0);

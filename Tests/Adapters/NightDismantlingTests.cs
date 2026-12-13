@@ -55,10 +55,103 @@ namespace ProbablyAccountant
                 if(success) module.MoveTo(Output);
                 Machine("Carried","Postfix",module,Output,success);
             }
+
+            internal void Pack(GameItem item,GameItem tray,bool consumed=true,int growth=1)
+            {
+                Machine("Carried","Prefix",item,Output);
+                object[] args={tray.parentInventory,null};
+                Machine("PackReceipt","Prefix",args);
+                tray.tags["packed"]+=growth;
+                tray.unitValue+=item.unitValue;
+                Machine("PackReceipt","Postfix",tray.parentInventory,(long)item.unitValue,true,args[1]);
+                if(consumed) item.Destroy();
+                Machine("Carried","Postfix",item,Output,true);
+            }
+        }
+
+        static void NightRoutes()
+        {
+            // TryPackSpill creates the first pack in a different inventory
+            // and reuses that same object for the next material.
+            {
+                var n=new NightRun(50);
+                var b=n.Ledger;
+                var grid=new GameGridInventory();
+                GameItem pack=null;
+                n.Begin();
+                for(int i=1;i<=2;i++)
+                {
+                    Machine("MaterialYield","Prefix",n.Output,"scrap_metal");
+                    object[] args={grid,null};
+                    Machine("PackReceipt","Prefix",args);
+                    if(i==1)
+                    {
+                        pack=grid.Add("compacted_scrap_metal",value:0);
+                        pack.tags["pack"]=1;
+                        EmporiumEntry.Instance.aliases.Add(pack);
+                    }
+                    pack.tags["packed"]=i;
+                    pack.unitValue+=5;
+                    Machine("PackReceipt","Postfix",grid,5L,true,args[1]);
+                }
+                n.End();
+                Check(b.Lots[Economy.Key(pack)].Net==10 && b.Lots[Economy.Key(pack)].Qty==2 &&
+                    b.Lots[Economy.Key(n.Body)].Net==40 && b.Balance(A.Suspense)==0,
+                    "night salvage follows two units to one new overflow pack");
+            }
+            foreach(string id in new[]{"node_medium","module_extractor","module_extractor_advanced",
+                "module_bay_expansion_kit","module_programmer","system_capped_neural_core"})
+            {
+                var n=new NightRun(60);
+                n.Begin();
+                var reward=n.Reveal(id);
+                Machine("Carried","Prefix",reward,n.Output);
+                Call(typeof(Economy),"StockDelivery","Prefix",n.Output,reward);
+                reward.MoveTo(Stock);
+                Call(typeof(Economy),"StockDelivery","Postfix",n.Output,reward);
+                Machine("Carried","Postfix",reward,n.Output,true);
+                var cell=n.Reveal("energy_credit",24);
+                cell.tags[PowerHelper.POWER_SOURCE_ITEM_TAG]=1;
+                cell.tags[PowerHelper.POWER_SOURCE_ITEM_ENERGY]=cell.charge=4;
+                n.End();
+                var b=n.Ledger;
+                Check(b.Lots[Economy.Key(n.Body)].Net==40 && b.Lots[Economy.Key(reward)].Net==10 &&
+                    b.Lots[Economy.Key(cell)].Net==6 && b.Lots["power/"+Economy.Key(cell)].Net==4 &&
+                    b.Balance(A.Suspense)==0,"night salvage overflow and a cell still inside, "+id);
+            }
+            foreach(string route in new[]{"output","overflow","alive","extra","lost"})
+            {
+                var n=new NightRun(60);
+                var b=n.Ledger;
+                var old=n.Body.children.Add("common_electronic",1,30);
+                Buy(old,7);
+                var grid=route=="output"?n.Output:new GameGridInventory();
+                var tray=grid.Add("common_electronic_tray",1,100);
+                if(grid!=n.Output) EmporiumEntry.Instance.aliases.Add(tray);
+                tray.tags["pack"]=1;
+                tray.tags["packed"]=2;
+                Buy(tray,9);
+                n.Begin();
+                n.Pack(old,tray);
+                var fresh=n.Reveal("common_electronic",0,5);
+                n.Pack(fresh,tray,route!="alive",route=="extra"?2:1);
+                var wire=n.Produce("wire",15);
+                if(route=="lost") tray.Destroy();
+                n.End();
+                if(route=="output" || route=="overflow")
+                    Check(!b.Lots.ContainsKey(Economy.Key(old)) && b.Lots[Economy.Key(tray)].Net==21 &&
+                        b.Lots[Economy.Key(tray)].Qty==4 && b.Lots[Economy.Key(n.Body)].Net==40 &&
+                        b.Lots[Economy.Key(wire)].Net==15 && b.Balance(A.Suspense)==0 &&
+                        b.Journal.Count(e=>e.Kind==Kind.Move)==1,
+                        "night salvage separates known cost and new material in "+route+" tray");
+                else Check(b.Journal.Last().Kind==Kind.Issue && b.Lots[Economy.Key(old)].Net==7 &&
+                    b.Lots[Economy.Key(tray)].Net==9,"night salvage rejects unmatched pack "+route);
+            }
         }
 
         static void NightSalvageReplay()
         {
+            NightRoutes();
             var n=new NightRun();
             var b=n.Ledger;
             var panel=n.Body.children.Add("rm_access_panel",1,0,77);

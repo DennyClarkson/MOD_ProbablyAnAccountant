@@ -105,7 +105,7 @@ namespace ProbablyAccountant
             }
         }
 
-        public static void Run(string enCsv,string zhCsv)
+        public static void Run(string enCsv,string zhCsv,string reports)
         {
             const string id="topical_bandage_item", lot="item/42/"+id;
             var zh=new Locale("zh");
@@ -113,6 +113,14 @@ namespace ProbablyAccountant
             var ja=new Locale("ja");
             ModHelper.English=enCsv;
             ModHelper.Chinese=zhCsv;
+            L.Language="English";
+            Equal("{0}    Days {1} to {2}",L.T("xlHeading"));
+            Equal("{0}    第 {1} 至 {2} 天",L.Lookup("zh","xlHeading"));
+            Equal("Daily    Days 3 to 9",L.T("xlHeading","Daily",3,9));
+            L.Language="简体中文";
+            Equal("{0}    第 {1} 至 {2} 天",L.T("xlHeading"));
+            Equal("{0}    Days {1} to {2}",L.Lookup("en","xlHeading"));
+            Equal("简体中文",L.Language);
             var locales=LocalizationSettings.AvailableLocales.Locales;
             locales.AddRange(new[]{en,zh,ja});
             zh.Table.Add("item_wine_bloomberry_name","测试莓果酿");
@@ -252,6 +260,7 @@ namespace ProbablyAccountant
             BottleTrail();
             LotIndexTests.Run();
             Console.WriteLine("PASS: {0} offline item label checks.",checks);
+            Reader.TestExports(reports,zh,en);
         }
     }
 }

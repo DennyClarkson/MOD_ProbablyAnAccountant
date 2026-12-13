@@ -9,7 +9,65 @@ namespace ProbablyAccountant
     internal sealed class Reconciliation
     {
         internal const int All = 0, Unresolved = 1, Estimated = 2, Corrected = 3, MemoOnly = 4;
-        internal static bool Pending(Entry e) => e.Kind != Kind.Seal &&
+        internal const int SaleCost=5, Making=6, PowerCost=7, CountCost=8, CashDifference=9, Other=10;
+        internal static readonly string[] Filters={"anyQuality","missingShort","estShort","corrections","tMemoFilter",
+            "qSale","qMake","qEnergy","qCount","qCash","qOther"};
+
+        // Only a cash line with no known purpose belongs in the cash bucket.
+        // An incomplete cost can flow through many steps without another payment.
+        internal static int Category(Entry e)
+        {
+            if(!Pending(e)) return All;
+            if(e.Lines.Any(l=>l.Flow==Flow.Unclassified && (l.Debit==A.Cash || l.Credit==A.Cash)))
+                return CashDifference;
+            if(e.ProvisionalSale) return SaleCost;
+            if(e.Counted==CountNote.OldEnergy || e.Kind==Kind.Power ||
+                e.Id.StartsWith("power.",StringComparison.Ordinal)) return PowerCost;
+            if(StockEvidence.Group(e)) return CountCost;
+            if(e.Kind==Kind.Start || e.Kind==Kind.Finish ||
+                e.Id.StartsWith("material.",StringComparison.Ordinal) ||
+                e.Id.StartsWith("dismantle.",StringComparison.Ordinal) ||
+                e.Id.StartsWith("deconstruct.",StringComparison.Ordinal) ||
+                e.Id.StartsWith("recycle.",StringComparison.Ordinal) ||
+                e.Id.StartsWith("card.write.",StringComparison.Ordinal) ||
+                e.Id.StartsWith("module.restore.",StringComparison.Ordinal) ||
+                e.Id.StartsWith("module.strip.",StringComparison.Ordinal)) return Making;
+            return Other;
+        }
+        internal static string Reason(Entry e)
+        {
+            string basis=StockEvidence.Explanation(e);
+            if(basis!=null) return basis;
+            if(e.Kind==Kind.Gap) return "explainGap";
+            if(e.Kind==Kind.Seal) return "explainSeal";
+            if(e.Id.StartsWith("commissary.",StringComparison.Ordinal)) return "explainStamp";
+            if(e.Id.StartsWith("liquid.check",StringComparison.Ordinal)) return "liquidReview";
+            if(e.Id.StartsWith("water.",StringComparison.Ordinal) && e.Missing) return "waterReview";
+            if(e.Id.StartsWith("upgrade",StringComparison.Ordinal) && e.Missing) return "improveReview";
+            if(e.Id.StartsWith("repair.",StringComparison.Ordinal) && e.Missing) return "repairReview";
+            if(e.Id.StartsWith("theft.mismatch",StringComparison.Ordinal) ||
+                e.Id.StartsWith("seizure.mismatch",StringComparison.Ordinal) ||
+                e.Id.StartsWith("repo.mismatch",StringComparison.Ordinal) ||
+                e.Id.StartsWith("trash.mismatch",StringComparison.Ordinal)) return "removalReview";
+            if(e.Id.StartsWith("front.clear.",StringComparison.Ordinal)) return "explainFront";
+            if(e.Id.StartsWith("afterhours.",StringComparison.Ordinal)) return "explainOuting";
+            if(e.Id.StartsWith("dismantle.",StringComparison.Ordinal)) return "explainDismantle";
+            if(e.Id.StartsWith("deconstruct.review#",StringComparison.Ordinal) ||
+                e.Id.StartsWith("deconstruct.pending#",StringComparison.Ordinal)) return "explainStrip";
+            if(e.Id.StartsWith("recycle.orphan",StringComparison.Ordinal) ||
+                e.Id.StartsWith("recycle.review#",StringComparison.Ordinal) ||
+                e.Id.StartsWith("recycle.pending#",StringComparison.Ordinal)) return "explainRecycle";
+            if(e.Id.StartsWith("mortgage.",StringComparison.Ordinal)) return "explainMortgage";
+            if(e.Id.StartsWith("power.unmatched",StringComparison.Ordinal)) return "explainPower";
+            if(e.Kind==Kind.Adjust && e.Lines.Any(l=>l.Flow==Flow.Unclassified)) return "explainCash";
+            if(e.Kind==Kind.Base) return "explainBase";
+            if(e.Id.StartsWith("inventory.",StringComparison.Ordinal)) return "explainStock";
+            if(e.Id.StartsWith("print.",StringComparison.Ordinal) || e.Id.StartsWith("recipe.",StringComparison.Ordinal)
+                || e.Id.StartsWith("wine.",StringComparison.Ordinal)) return "explainInput";
+            if(e.Kind==Kind.Opening) return "explainOpening";
+            return "explainOther";
+        }
+        internal static bool Pending(Entry e) => e.Kind != Kind.Seal && !StockEvidence.Classified(e) &&
             (e.Missing || e.Kind == Kind.Gap || e.Kind == Kind.Adjust || e.Kind == Kind.Issue);
         internal static bool Estimate(Entry e) => e.Kind != Kind.Seal && e.Estimated;
         internal static bool Correction(Entry e) => e.Kind == Kind.Reversal ||
@@ -22,7 +80,8 @@ namespace ProbablyAccountant
                 case Estimated: return Estimate(e);
                 case Corrected: return Correction(e);
                 case MemoOnly: return PairedLedger.Memo(e);
-                default: return true;
+                case All: return true;
+                default: return filter>=SaleCost && filter<=Other && Category(e)==filter;
             }
         }
 

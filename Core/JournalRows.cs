@@ -20,10 +20,10 @@ namespace ProbablyAccountant
         internal readonly int Vouchers, Rows;
         int Index(int position) => matches == null ? start + position : matches[position];
 
-        // Deliberately limit folding to known quantity-only sources. An
-        // empty posting on a transfer, a sale, or an error is not a free item.
+        // Counts form their own noncash group, never a free-item row.
         static int Source(Entry entry)
         {
+            if (StockEvidence.Group(entry)) return 4;
             if (entry.Estimated || entry.Missing || entry.Lines.Count != 0 || entry.InternalCost.HasValue ||
                 string.IsNullOrEmpty(entry.Item)) return 0;
             if (entry.Kind == Kind.Gift && entry.Id.StartsWith("scavenge#", StringComparison.Ordinal)) return 1;

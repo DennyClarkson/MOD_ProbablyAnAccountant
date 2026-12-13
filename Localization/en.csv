@@ -77,7 +77,7 @@ aDepreciation,Depreciation expense
 aInterest,Finance costs
 aLoss,Losses and write-downs
 aOther,Other gains and losses
-aSuspense,Unresolved differences
+aSuspense,Stock and other differences
 kOpening,Opening position
 kBuy,Purchase
 kSell,Sale
@@ -88,7 +88,7 @@ kPower,Power service
 kMove,Cost transfer
 kGift,Free acquisition
 kPost,Settlement
-kIssue,Unverified event
+kIssue,Accounting note
 kAdjust,Reconciliation
 kDepreciation,Straight-line depreciation
 kImpairment,Write-down or reversal
@@ -434,7 +434,7 @@ csvRate,Monthly discount rate at close (%)
 csvValue,Saved equity valuation
 csvModel,Valuation model version
 export,Export
-exportScope,All accounts are included regardless of filters. Each export is saved separately and survives a rollback.
+exportScope,Exports include all accounts for the dates shown. They cannot change the game or overwrite earlier exports.
 exported,Saved vouchers for days {0} to {1} in {2}
 exportError,Export failed. Check the mod data directory and free space.
 exportNone,No vouchers to export for this period.
@@ -525,13 +525,13 @@ reviewClear,Cash and statements agree
 reviewWhy,Differences and estimates
 reviewBooks,See statements
 reviewGap,The first gap is {0}. Results for those days are incomplete.
-reviewSuspense,Unassigned balance on the {0} side  {1}
-reviewCarried,Day {0} closed with a missing cost or source, possibly carried forward.
+reviewSuspense,Stock and other differences have a {0} balance of {1}.
+reviewCarried,Day {0} closed with stock differences or incomplete costs, possibly carried forward.
 reviewEarlier,See earlier records
-reviewIssues,Provisional  {0}
+reviewIssues,Incomplete  {0}
 reviewEstimates,Estimates  {0}
 reviewCorrections,Corrections  {0}
-reviewFlags,Counts use original voucher flags. Groups may overlap. Day closes are excluded.
+reviewFlags,The ledger keeps the original entries. Priced count adjustments and duplicate notes are counted separately from incomplete records.
 reviewOlderEst,Trace prior estimates
 reviewLatest,Recent provisional entries
 reviewExact,All four checks balance. Estimated amounts retain their voucher flags.
@@ -599,7 +599,7 @@ memoCost,Cost transferred within account
 memoOnly,Memo only
 memoReceipt,From the original receipt
 memoHint,This shifts cost between lots in one account. It adds no debit, credit or cash movement.
-memoGroupHint,Only consecutive zero-cost records of one kind on one day are grouped. Select an ID to inspect it. Exports keep every entry.
+memoGroupHint,Group consecutive free items or stock counts on one day. Select a group for its vouchers. Exports keep every entry.
 memoGross,Gross profit on goods sold
 memoEstGross,Estimated gross profit on goods sold
 priorEvidence,Earlier related vouchers  ·  Up to three
@@ -791,9 +791,9 @@ lotPourOut,Liquid out
 lotPourIn,Liquid in
 txnWasteGeorgio,Waste returned by Georgio
 txnWasteCounter,Waste back on counter
-memoGroup,Zero-cost records
+memoGroup,Grouped entries
 memoCount,{0} entries · {1} rows
-memoFold,Group memos
+memoFold,Group rows
 memoExpand,Show all
 memoSize,+ {0}
 legacyPower,Older recipe power costs may include charge left in batteries used as ingredients.
@@ -888,24 +888,24 @@ xEstimates,Estimated vouchers
 xScopeNote,Statements exclude open entries. A new period can show the last closed position. Blank cells mean unavailable or inapplicable. Stock is a live snapshot. Weeks and months are clipped to the selected range and overlap.
 xSignNote,Balances and net activity in T-accounts and the trial balance are debit-positive. Percentages use 100 for 100%. Money is in game credits.
 exportBook,Export books
-exportPrompt,Choose which dates to save. Each set of reports and entries gets its own folder.
+exportPrompt,Choose dates and a format. Each button saves one file.
 exportRange,Page dates
-exportSelected,Export this period
-exportEverything,Export all dates
-exportJournal,Vouchers only
-exportOne,Save journal CSV
-exportPackage,Start with 00-index.csv. Use 21-overview.csv for results, 05-statements.csv for statements and 22-production.csv for costs.
+exportSelected,Period Excel
+exportEverything,Full Excel
+exportJournal,Page journal
+exportOne,Journal CSV
+exportPackage,Excel includes results, statements, T-accounts and details in one workbook. The bilingual PDF includes highlights, statements and notes.
 exportBasis,Results include open entries. Statements use closed days. Stock and terms are from day {0}.
-exportToday,Today is still open. Choose Export all dates for prior statements.
-exportDone,Saved and verified {0} CSV files. Index at {1}
-xUnassigned,Unassigned balance (credit positive)
-xStockDifference,Unclassified noncash increase in stock
-xRemainingBridge,Residual after unclassified stock changes
+exportToday,Today is open. Today’s Excel has live entries. The PDF uses yesterday’s close.
+exportDone,Saved and verified {0}   {1}
+xUnassigned,Stock and other differences (credit positive)
+xStockDifference,Noncash inventory change
+xRemainingBridge,Difference after stock adjustments
 xMissingSales,Sales with no cost recorded
 autoSummary,Sales  {0}     Net profit  {1}     Cash  {2}
-autoFigures,Cash flow difference  {0}     Unassigned balance  {1} (credit positive)
+autoFigures,Cash difference {0}     Stock and other differences {1} (credit positive)
 autoCash,Opening cash  {0}     Net change  {1}     Closing cash  {2}
-autoStock,Unclassified stock movement of {0} is shown separately and excluded from income.
+autoStock,Noncash inventory change of {0}. This is excluded from sales and cash flows.
 autoSales,{0} sales lack cost entries. Profit uses recorded costs only.
 cashAgrees,Cash agrees · provisional
 cashVariance,Cash flow difference
@@ -968,7 +968,7 @@ howProfit,Profit breakdown
 howCash,Why cash differs
 previewNote,Includes today, before overnight bills.
 previewEstimate,Some costs or rent are estimates.
-shopUncertain,Some costs or sources are unknown. Profit is provisional.
+shopUncertain,Profit is provisional. Actual receipts and payments are shown even if cost or stock records are incomplete.
 shopSales,Sales
 shopSoldCost,Cost of goods sold
 shopGross,Gross profit on sales
@@ -998,8 +998,8 @@ whyPrepaidUp,Prepayments and credits decreased
 whyPrepaidDown,Prepayments and credits increased
 whyOwnerUp,Net owner funding increased
 whyOwnerDown,Net owner funding decreased
-whyUnknownUp,Unexplained difference added
-whyUnknownDown,Unexplained difference deducted
+whyUnknownUp,Other unclassified increase
+whyUnknownDown,Other unclassified decrease
 opIn,Operating receipts
 opOut,Operating payments
 invIn,Investing receipts
@@ -1033,7 +1033,7 @@ whyReceivable,Receivables
 whyPrepaid,Prepayments and credits
 whyPayable,Other payables
 whyOwner,Owner investment
-whyUnknown,Unidentified movements
+whyUnknown,Other unclassified changes
 txnFurnaceIn,Furnace inputs
 txnFurnaceOut,Furnace output
 txnStripIn,Night dismantling inputs
@@ -1052,7 +1052,7 @@ txnPowerUsed,Stored power used
 txnMeter,Converter charge
 txnFound,Additional stock found
 txnDiscrepancy,Stock missing at count
-txnStockReason,Unknown stock destination
+txnStockReason,Removal details missing
 txnMoreCharge,Additional charge found
 txnRepack,Pack or unpack materials
 explainStrip,Some inputs or outputs could not be confirmed. Costs remain separate from inventory differences.
@@ -1065,7 +1065,7 @@ closedPositionAt,Balance sheet only · Close of day
 firstPage,First
 lastPage,Last
 cashListHint,Show the vouchers behind this account.
-exportLive,Export today’s results
+exportLive,Today Excel
 todayExportBalance,For today alone, the balance sheet shows balances at the close of day {0}.
 startsLate,This book starts on day {0}. Totals exclude earlier days.
 planLeft,{0} left
@@ -1218,7 +1218,7 @@ helpRentHint,Check the due date and cash shortfall.
 helpDebit,How do I read a T?
 helpDebitHint,Buy for 30. Debit goods 30 and credit cash 30.
 helpExport,Can I export reports?
-helpExportHint,Save the books and reports as CSV.
+helpExportHint,Save one Excel workbook, a bilingual financial PDF or a journal CSV.
 helpBack,Back returns here. Bookmarks remember a page until you reload.
 helpNext,Saved automatically. Each save slot uses these settings at its next close.
 helpImpair,Write down unsold stock
@@ -1243,7 +1243,7 @@ statementOpenTwo,Row for current · Prior amount for prior
 statementEffect,Details show the effect on profit. Expenses appear as negative amounts.
 statementCompact,Hide empty rows  −
 statementExpand,Show all rows  +
-statementScope,Compact reports keep key totals and accounts with activity in either period. The CSV always includes the full report.
+statementScope,Compact reports keep key totals and accounts with activity in either period. Excel and PDF include all three statements.
 statementIdentity,Assets {0}  =  Liabilities {1}  +  Equity {2}
 planByLast,Tonight at last night's price of {0}    ·    {1} after services alone
 planDueEstimate,Tonight at last night's price of {0}    ·    {1} including rent
@@ -1354,3 +1354,173 @@ xBatch,Production batch ID
 xComponent,Cost component
 batchCost,Step cost
 batchLost,This batch produced no stock. Its work in progress was charged to loss.
+xlHeading,{0}    Days {1} to {2}
+xlLink,Worksheet
+xlBack,Contents
+xlCredits,Amounts in credits. Select a sheet name to open it.
+xlDay,Snapshot on day {0}
+xlCutoff,Through close of day {0}
+xlNone,No closed days in this period
+xlBalance,Ending cash
+xl0,Contents
+xl1,Journal
+xl2,General ledger
+xl3,T-accounts
+xl4,Trial balance
+xl5,Statements
+xl6,Weeks and months
+xl7,Ratios
+xl8,Daily balances
+xl9,Valuation
+xl10,Scenarios
+xl11,FCFF forecast
+xl12,Trends
+xl13,Rent and property
+xl14,Property events
+xl15,Inventory
+xl16,Cost history
+xl17,Reconciliation
+xl18,Estimates and differences
+xl19,Closing policies
+xl20,Accounting policies
+xl21,Shop results
+xl22,Production costs
+pdfShop,PROBABLY STOLEN
+pdfTitle,Shop Financial Report
+pdfBasis,Unaudited game accounts in credits
+pdfIndex,Financial statements and notes
+pdfKey,Financial highlights
+pdfNotes,Notes to the Financial Statements
+pdfPrepared,Prepared from the shop's closed books
+pdfIncluded,Read this statement with the notes on page 5.
+pdfDays,Days {0} to {1}
+pdfAsOf,As of day {0}
+pdfPeriods,Reporting period
+pdfDaysCount,{0} days closed
+pdfNoPrior,No prior period
+pdfQuality,Record status
+pdfEstimate,Estimates
+pdfClear,Balanced
+pdfIncomplete,Gaps
+pdfUncertain,Provisional
+pdfBoth,Provisional, estimates
+pdfShort,Books start on day {0}
+pdfComparable,The two periods cover different numbers of days.
+pdfBlanks,Dashes indicate unavailable data. Parentheses indicate negative amounts.
+pdfOperations,Revenue and cost of sales
+pdfOpex,Operating expenses
+pdfResult,Profit or loss
+pdfAssets,Assets
+pdfClaims,Liabilities and owner's equity
+pdfFinancing,Financing activities
+pdfRecon,Reconciliation of cash
+pdfNet,Net income (loss)
+pdfPrior,Prior
+pdfCurrent,Current
+pdfCost,Cost of sales
+pdfRent,Rent expense
+pdfOperating,Net cash from operations
+pdfInvesting,Net cash from investing
+pdfFinance,Net cash from financing
+pdfOther,Other gains and losses, net
+pdfGapCash,Opening balance reset
+pdfExpense,Other operating expenses
+pdfOpexSum,Total operating expenses
+pdfBalTotal,Total liabilities and equity
+pdfBalDiff,Balance gap after stock counts
+pdfOtherStock,Cumulative noncash counts
+pdfChg,Net increase (decrease) in cash
+pdfCashCheck,Unclassified cash difference
+pdfDateTitle,Basis of presentation
+pdfDateZh,Statements cover closed days only. A week has 7 days and an accounting month has 28 days.
+pdfCoverage,Period  {0} to {1}     Closed days  {2}     First day of bookkeeping  {3}
+pdfInventory,Inventories and production
+pdfInventoryText,Inventory uses weighted average cost. Materials and traceable power enter work in progress.
+pdfBase,Outputs share costs by relative base value. If input costs are unknown, output base values are estimates.
+pdfLease,Leases and equipment
+pdfLeaseText,Rent accrues daily. Payments reduce rent payable. Shop purchases and loans are recorded separately.
+pdfPower,Equipment stays at cost without new depreciation. Fixed power fees are expensed as incurred.
+pdfStatusTitle,Estimates and reconciliation
+pdfStatusText,Estimated vouchers  {0}     Incomplete vouchers  {1}     A voucher may be counted in both groups.
+pdfStatusGap,Gaps are omitted. Balances use the last recorded close. Period totals include recorded days only.
+pdfSource,Noncash stock counts are isolated. Other differences do not imply sales, payments or owner funding.
+pdfTests,Closing checks
+pdfBridge,Cash flow gap after stock counts
+pdfEquityCheck,Equity roll-forward difference
+pdfCashGap,Cash difference
+pdfBalanceDate,Day {0} close
+pdfPosition,Balance Sheets
+pdfFlow,Statements of Cash Flows
+pdfIncome,Statements of Operations
+txnWriteIn,Card rewrite input
+txnWriteOut,Rewritten card
+txnWriteReview,Card delivery gap
+txnModuleIn,Module repair inputs
+txnModuleOut,Restored module
+txnModuleReview,Module delivery gap
+txnStripModuleIn,Module salvage input
+txnStripModuleOut,Salvaged materials
+txnStripModuleReview,Module salvage gap
+lotCardWrite,Card rewrite {0}
+lotModuleRepair,Module repair {0}
+lotModuleStrip,Module salvage {0}
+txnMaterialBase,Material at BASE
+txnStockMemo,Removal note
+txnEnergyBase,Energy at BASE
+txnEnergyLinked,Battery received
+txnEnergyOld,Charge recorded
+txnCountLinked,Matched stock out
+txnCountIn,Stock in at BASE
+txnCountOut,Stock out at cost
+txnCountShort,Incomplete exit cost
+txnCountUnpriced,Unpriced addition
+txnCountGroup,Closing stock counts
+countLabel,Noncash
+explainCountMemo,This note belongs to the preceding removal. Its quantity and amount are counted once.
+explainMatchBasis,The ID, quantity and value match the earlier receipt. The two adjustments cancel. The item's use is unknown.
+explainCountBasis,The stock increase uses base value. No sale, payment or gift is inferred.
+explainCountDisposal,This reduction uses the carrying amount. Its purpose is unknown and no cash payment is recorded.
+explainCountEnergy,The extra charge is measured at its base value. The battery body is recorded separately.
+explainPriorEnergy,The earlier record includes the amount of energy but no price.
+countLink,Related voucher {0}
+countHint,These are noncash stock counts for one day. Select a voucher for its basis.
+xCountBalance,Cumulative noncash stock differences
+xOtherBalance,Other unclassified balance
+xLinkedVoucher,Related voucher
+xSourceFlag,Original voucher flagged
+xCountNature,Accounting evidence
+reviewDetail,Noncash stock changes account for {0}. Other differences total {1}.
+pdfBack,Contents
+pdfOtherBalance,Other unclassified differences
+exportPdf,Bilingual PDF
+exportPriorPdf,Prior day PDF
+exportNoPdf,No closed days yet. The PDF is available after the first close.
+exportPdfMissing,No closed days in this selection.
+exportBig,The selection exceeds an Excel row or cell limit. Choose a shorter period.
+exportFee,The last close in the full PDF is day {0}.
+xPartialSales,Sales with provisional costs
+autoPartial,Sales with costs recorded but incomplete evidence  {0}. Receipts are recorded in full.
+statementCounts,Noncash inventory adjustments  {0}      Remaining difference  {1}
+remainingPosition,Balance difference after noncash counts
+explainSalePartial,Revenue and cost are recorded. Incomplete cost evidence makes the margin provisional.
+explainSaleNoCost,Revenue was recorded. With no supported cost entry, gross profit is left blank.
+explainNoCountPrice,The count increased without a usable price. Quantity is retained and the amount is blank.
+explainCountPartial,Stock declined. Only supported amounts from the partially priced lot were released.
+explainPowerPartial,Power use is recorded. Some energy costs are missing. No extra cash payment was recorded.
+explainTransferPartial,Material movement is recorded. The source lot has incomplete cost data.
+explainProcessPartial,The production step was recorded. Some input or output costs are incomplete.
+pdfSalesQuality,Sales with provisional costs  {0}     Sales without a cost entry  {1}
+pdfOneDay,Day {0}
+explainPriceRemaining,The measured charge matches the earlier count less usage. Only remaining units receive a BASE estimate.
+txnEnergyRemaining,Value remaining power
+exportFullPdf,Full bilingual PDF
+exportNoYesterday,No close yesterday. The latest close for the full PDF is day {0}.
+pdfReconciled,Total including differences
+qSale,Sale costs
+qMake,Processing
+qEnergy,Energy
+qCount,Counts
+qCash,Cash gap
+qOther,Other
+xReviewGroup,Incomplete record group
+reviewCounts,One missing cost can affect several steps. The counts above refer to vouchers. Each payment is recorded once.

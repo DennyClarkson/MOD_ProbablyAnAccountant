@@ -186,6 +186,9 @@ namespace ProbablyAccountant
                 && b.Balance(A.Capital) == -240 && correction.Lines.Count == 4 && correction.Estimated
                 && !correction.Missing && correction.Day == 3 && saved.Missing,
                 "v2 starter set correction changes equity alone and preserves previous seal");
+            Check(new ShopSummary(b,3,3).Differences().All(x=>x.Effect==0 &&
+                ShopSummary.Contribution(correction,x.Accounts)==0),
+                "a noncash opening correction is not an owner payment or unknown receipt");
             b = Reload(b);
             Economy.Resume(b);
             Economy.Audit(b);
@@ -194,6 +197,10 @@ namespace ProbablyAccountant
             Check(!new Report(b, 2, 2).Verified && today.Verified && today.Estimated && today.Profit == 0
                 && today.BridgeCheck == 0 && b.Journal.Count(e => e.Id.StartsWith("stock.correction/")) == 1,
                 "correction stable across reload, no profit or cash flow");
+            Check(today.CountedBalance==0 && today.CorrectedOpening==140 &&
+                new ShopSummary(b,2,3).Differences().All(x=>x.Effect==0) &&
+                new ShopSummary(b,3,3).Differences().All(x=>x.Effect==0),
+                "corrected opening stays off the cash bridge after closing and restoring");
             b = Main.Current = Storage.Decode(old, b.Run, null);
             tapes[0].tags["BOUGHT_PRICE_TAG"] = 1;
             Economy.Resume(b);

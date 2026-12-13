@@ -57,6 +57,7 @@ namespace ProbablyAccountant
                 Text(T("autoCash",N(r.Opening[A.Cash]),N(r.Cash-r.Opening[A.Cash]),N(r.Cash)),895,true);
                 Text(T("autoFigures",N(r.CashCheck),N(-r.End[A.Suspense])),895);
                 if(r.StockDifference!=0) Text(T("autoStock",N(r.StockDifference)),895);
+                if(r.PartiallyCostedSales>0) Text(T("autoPartial",r.PartiallyCostedSales),895);
                 if(r.UncostedSales>0) Text(T("autoSales",r.UncostedSales),895,true);
             }
             if(index.FirstMissing!=0)
@@ -69,6 +70,7 @@ namespace ProbablyAccountant
                     x.SealedOnly=true; x.Type=Array.IndexOf(Kinds,Kind.Gap)+1;
                 }),285);
             }
+            if(r.CountedBalance!=0) Text(T("reviewDetail",N(r.CountedBalance),N(r.OtherDifference)),895);
             if(r.End[A.Suspense]!=0)
             {
                 Row();
@@ -92,6 +94,20 @@ namespace ProbablyAccountant
             Show("reviewEstimates",index.Estimates.Count,Reconciliation.Estimated);
             Show("reviewCorrections",index.Corrections.Count,Reconciliation.Corrected);
             End();
+            if(index.Issues.Count>0)
+            {
+                var groups=index.Issues.GroupBy(i=>Reconciliation.Category(Book.Journal[i]))
+                    .OrderBy(g=>g.Key).ToArray();
+                int width=Math.Min(212,(888-6*(groups.Length-1))/groups.Length);
+                Row();
+                foreach(var group in groups)
+                {
+                    int type=group.Key;
+                    Button(T(Reconciliation.Filters[type])+"  "+group.Count(),()=>OpenSources(type,r.From),width);
+                }
+                End();
+                Text(T("reviewCounts"),895);
+            }
             Text(T("reviewFlags"),895);
             if(r.Estimated && index.Estimates.Count==0 && r.From>Book.First)
                 Button(T("reviewOlderEst"),()=>OpenSources(Reconciliation.Estimated,Book.First),365);
@@ -108,15 +124,12 @@ namespace ProbablyAccountant
                 },225);
                 End();
             }
-            Check("positionCheck",r.PositionCheck,Accounts);
+            if(r.CountedBalance!=0) Check("remainingPosition",r.RemainingPosition,Accounts);
+            else Check("positionCheck",r.PositionCheck,Accounts);
             Check("equityCheck",r.EquityCheck,Rights);
             Check("discrepancy",r.CashCheck,new[]{A.Cash},r.Unknown==0?(Flow?)null:Flow.Unclassified);
-            Check("bridge",r.BridgeCheck,Accounts);
-            if(r.StockDifference!=0)
-            {
-                Check("xStockDifference",r.StockDifference,new[]{A.Suspense});
-                Check("xRemainingBridge",r.BridgeCheck-r.StockDifference,Accounts);
-            }
+            if(r.StockDifference!=0) Check("xRemainingBridge",r.RemainingBridge,Accounts);
+            else Check("bridge",r.BridgeCheck,Accounts);
             Rule(889,1);
             if(index.Issues.Count!=0)
             {
@@ -134,36 +147,6 @@ namespace ProbablyAccountant
             else if(ok) Text(T("reviewExact"),896);
         }
 
-        static string Reason(Entry e)
-        {
-            if(e.Kind==Kind.Gap) return T("explainGap");
-            if(e.Kind==Kind.Seal) return T("explainSeal");
-            if(e.Id.StartsWith("commissary.",StringComparison.Ordinal)) return T("explainStamp");
-            if(e.Id.StartsWith("liquid.check",StringComparison.Ordinal)) return T("liquidReview");
-            if(e.Id.StartsWith("water.",StringComparison.Ordinal) && e.Missing) return T("waterReview");
-            if(e.Id.StartsWith("upgrade",StringComparison.Ordinal) && e.Missing) return T("improveReview");
-            if(e.Id.StartsWith("repair.",StringComparison.Ordinal) && e.Missing) return T("repairReview");
-            if(e.Id.StartsWith("theft.mismatch",StringComparison.Ordinal) ||
-                e.Id.StartsWith("seizure.mismatch",StringComparison.Ordinal) ||
-                e.Id.StartsWith("repo.mismatch",StringComparison.Ordinal) ||
-                e.Id.StartsWith("trash.mismatch",StringComparison.Ordinal)) return T("removalReview");
-            if(e.Id.StartsWith("front.clear.",StringComparison.Ordinal)) return T("explainFront");
-            if(e.Id.StartsWith("afterhours.",StringComparison.Ordinal)) return T("explainOuting");
-            if(e.Id.StartsWith("dismantle.",StringComparison.Ordinal)) return T("explainDismantle");
-            if(e.Id.StartsWith("deconstruct.review#",StringComparison.Ordinal) ||
-                e.Id.StartsWith("deconstruct.pending#",StringComparison.Ordinal)) return T("explainStrip");
-            if(e.Id.StartsWith("recycle.orphan",StringComparison.Ordinal) ||
-                e.Id.StartsWith("recycle.review#",StringComparison.Ordinal) ||
-                e.Id.StartsWith("recycle.pending#",StringComparison.Ordinal)) return T("explainRecycle");
-            if(e.Id.StartsWith("mortgage.",StringComparison.Ordinal)) return T("explainMortgage");
-            if(e.Id.StartsWith("power.unmatched",StringComparison.Ordinal)) return T("explainPower");
-            if(e.Kind==Kind.Adjust && e.Lines.Any(l=>l.Flow==Flow.Unclassified)) return T("explainCash");
-            if(e.Kind==Kind.Base) return T("explainBase");
-            if(e.Id.StartsWith("inventory.",StringComparison.Ordinal)) return T("explainStock");
-            if(e.Id.StartsWith("print.",StringComparison.Ordinal) || e.Id.StartsWith("recipe.",StringComparison.Ordinal)
-                || e.Id.StartsWith("wine.",StringComparison.Ordinal)) return T("explainInput");
-            if(e.Kind==Kind.Opening) return T("explainOpening");
-            return T("explainOther");
-        }
+        static string Reason(Entry e)=>T(Reconciliation.Reason(e));
     }
 }

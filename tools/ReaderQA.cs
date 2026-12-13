@@ -201,6 +201,36 @@ namespace ProbablyAccountant
             var junk=new Part("pool/junk","junk");
             for(int i=0;i<6;i++) outing.Gift(outing.Id("scavenge"),junk);
             for(int i=0;i<5;i++) outing.Use(outing.Id("afterhours.abandon"),junk,A.Loss);
+            var counts=new Book("stock-counts",4);
+            counts.Opening(A.Cash,140);
+            var counted=new Part("item/321/wine_berry","wine_berry");
+            counts.BaseReceipt(counts.Id("inventory.in"),counted,9);
+            counts.Use(counts.Id("inventory.out"),counted,A.Suspense);
+            counts.Issue(counts.Id("inventory.reason"),counted.Key);
+            counts.BaseReceipt(counts.Id("inventory.in"),new Part("pool/junk","junk",12),24);
+            counts.Sell(counts.Id("sale"),15);
+            counts.Issue(counts.Id("dismantle.review"));
+            counts.Adjust(counts.Id("energy.in"),new Part("power/item/23/test","test",2,1,A.Energy),null);
+            counts.BaseReceipt(counts.Id("inventory.in"),new Part("item/19/test","test"),null);
+            counts.Issue(counts.Id("other"));
+            counts.Close(4,counts.Cash-1);
+            // Exercise Unity's bundled ZIP writer and both translation paths
+            // without writing synthetic documents to the player's exports.
+            try
+            {
+                byte[] Asset(string file)=>ModHelper.ReadModFileBytes(Id,"Reports/"+file);
+                foreach(string locale in new[]{"Auto","简体中文","English"})
+                {
+                    Language=locale;
+                    var bytes=ReportExport.Workbook(counts,4,5,2,false,k=>T(k),Summary,Asset);
+                    if(bytes.Length<1000 || bytes[0]!='P' || bytes[1]!='K') Emit("workbook "+locale);
+                }
+                var document=FinancialPdf.Create(counts,4,4,1,false,k=>Lookup("zh",k),k=>Lookup("en",k),Asset("ShopLedger.ttf"));
+                if(document.Length<50000 || document[0]!='%') Emit("PDF document");
+                Main.Warn("QA documents auto/zh/en and bilingual PDF, in memory");
+            }
+            catch(Exception ex) { Emit("documents "+ex); }
+            finally { Language=language; }
             foreach(string lang in new[]{"English","简体中文"})
             {
                 void Start(Book opening,string section,int span,bool quote=false,bool balances=false)
@@ -217,6 +247,16 @@ namespace ProbablyAccountant
                     special.Add(page,factory);
                     pages.Add((lang,page));
                 }
+                void Example(Book sample,View page)
+                {
+                    special.Add(page,sample);
+                    pages.Add((lang,page));
+                }
+                Example(firstSession,new View{Page="exportBook",From=25,To=25,Span=1});
+                foreach(string section in new[]{"journal","review","statements","voucher","memoGroup"})
+                    Example(counts,new View { Page=section,From=4,To=4,Span=1,Sheet=1,
+                        Selected=section=="voucher"?2:section=="memoGroup"?1:-1,Until=section=="memoGroup"?5:0 });
+                Example(counts,new View{Page="journal",From=4,To=4,Span=1,Quality=Reconciliation.CashDifference,Filters=true});
                 Recipe(feed);Recipe(feed,1);Recipe(feed,plain:true);
                 Recipe(charge);Recipe(released);Recipe(released,1);Recipe(released,plain:true);
                 Recipe(fallback);
@@ -374,8 +414,8 @@ namespace ProbablyAccountant
                 Add("exportBook",62,62);
                 Add("exportBook",29,56);
                 Add("exportBook",29,56,x=>{
-                    x.ExportFiles=23;
-                    x.ExportPath=new string('W',90)+"/exports/D29-56-20261212-080000-1234567/00-index.csv";
+                    x.ExportFormat="Excel";
+                    x.ExportPath=new string('W',90)+"/exports/D29-56-20261212-080000-1234567.xlsx";
                 });
                 Add("premises",8,14);
                 Add("premises",15,21);
@@ -1412,7 +1452,15 @@ namespace ProbablyAccountant
                         }
                         else if(track) Emit(at+" live quote in historical period");
                     }
-                    if(fixture==monday && v.To<fixture.Day)
+                    if(fixture==counts || fixture==firstSession && v.Page=="exportBook")
+                    {
+                        var copy=page.GetComponentsInChildren<TextMeshProUGUI>(false).Select(label=>label.text).ToArray();
+                        string expected=v.Page=="exportBook"?T("exportNoPdf"):v.Page=="journal"?T("txnCountGroup"):
+                            v.Page=="review"?T("reviewDetail",N(24),N(0)):v.Page=="statements"?T("statementCounts",N(24),N(0)):
+                            v.Page=="voucher"?T("countLink",VoucherId(1)):T("countHint");
+                        if(!copy.Any(t=>t.Contains(expected))) Emit(at+" missing "+expected);
+                    }
+                    else if(fixture==monday && v.To<fixture.Day)
                     {
                         var copy=page.GetComponentsInChildren<TextMeshProUGUI>(false).Select(label=>label.text).ToArray();
                         if(copy.Any(t=>t.Contains(T("coverageGap")) || t.Contains(T("partialWarning")) || t.Contains(T("chartMissing"))))
@@ -1460,7 +1508,7 @@ namespace ProbablyAccountant
                                 !copy.Contains(Signed(period.Activity[A.Cash]))) Emit(at+" incorrect prior period");
                         }
                     }
-                    if(v.Page=="memoGroup" || v.Page=="voucher" && (v.Selected==tap || v.Selected==pour))
+                    if(fixture!=counts && (v.Page=="memoGroup" || v.Page=="voucher" && (v.Selected==tap || v.Selected==pour)))
                     {
                         var copy=page.GetComponentsInChildren<TextMeshProUGUI>(false).Select(label=>label.text).ToArray();
                         bool grouped=v.Page=="memoGroup";

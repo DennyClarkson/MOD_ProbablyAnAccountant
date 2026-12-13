@@ -68,6 +68,11 @@ namespace ProbablyAccountant
         public string Id="", Item="";
         public Kind Kind;
         public bool Estimated, Missing;
+        internal CountNote Counted;
+        internal int RelatedVoucher;
+        internal bool ReviewMissing=>Missing && !StockEvidence.Classified(this);
+        internal bool ProvisionalSale=>Kind==Kind.Sell && Missing && Lines.Any(l=>l.Credit==A.Sales);
+        internal bool HasSaleCost=>Lines.Any(l=>l.Debit==A.Cost);
         public List<Line> Lines=new List<Line>();
         // Nonposting amounts for changes of lot within one account.
         public decimal? InternalCost;
@@ -153,6 +158,7 @@ namespace ProbablyAccountant
             internal Entry Seal;
             internal Totals End;
             internal bool OpeningEstimate;
+            internal decimal CountedBalance;
         }
         readonly List<Closing> closes=new List<Closing>();
         bool openingEstimate;
@@ -160,6 +166,7 @@ namespace ProbablyAccountant
         void IndexEntry(Entry e,int next)
         {
             IndexGeorgio(e);
+            IndexCount(e,next);
             // Preserve old accounts even after disposal or a month close.
             // This flag follows the journal, never the currently open window.
             if(!HasLegacyDepreciation)
@@ -171,7 +178,7 @@ namespace ProbablyAccountant
             // include estimates. Rebuild this from history, never today's stock.
             if(e.Kind==Kind.Seal && e.Model>=3) openingEstimate=e.Estimated;
             if(e.Kind==Kind.Seal) closes.Add(new Closing {
-                Next=next, Seal=e, End=new Totals(balances), OpeningEstimate=openingEstimate
+                Next=next, Seal=e, End=new Totals(balances), OpeningEstimate=openingEstimate, CountedBalance=countedBalance
             });
         }
         internal Closing CloseAt(int index)=>closes[index];
@@ -235,6 +242,7 @@ namespace ProbablyAccountant
             ids.Clear();
             closes.Clear();
             georgioEntries.Clear();
+            countedItems=null; countedBalance=0;
             openingEstimate=HasLegacyDepreciation=false;
             Array.Clear(balances,0,balances.Length);
             int last=First,next=0,sealedDay=0;

@@ -21,6 +21,9 @@ namespace ProbablyAccountant
             internal string Source, Job;
             internal Dictionary<GameItem, Part[]> Before;
             internal Dictionary<GameItem, decimal> Existing;
+            internal readonly Dictionary<GameItem, GameInventory> Overflow = new Dictionary<GameItem, GameInventory>();
+            internal GameItem Spilling, Stack;
+            internal int StackCount;
             internal Dictionary<string, int> Progress = new Dictionary<string, int>();
             internal Dictionary<string, int> Expected = new Dictionary<string, int>();
             internal NightSalvage Salvage;
@@ -92,15 +95,80 @@ namespace ProbablyAccountant
             s.Expected[id] = n + 1;
         }
 
+        // Both helpers fall back to EmporiumTryAdd on a full output grid.
+        // Follow this one object through the synchronous placement, including
+        // a hopper or a merge. A same-kind increase elsewhere isn't a receipt.
+        static void Receive(Batch s, GameItem item, decimal before)
+        {
+            if (item.parentInventory == null || item.parentInventory == s.Input ||
+                !GeneralHelper.IsItemEffectivelyOwned(item)) { s.Uncertain = true; return; }
+            if (item.parentInventory == s.Output) return;
+            if (s.Overflow.TryGetValue(item, out var grid))
+            {
+                if (grid != item.parentInventory) s.Uncertain = true;
+                return;
+            }
+            s.Overflow.Add(item, item.parentInventory);
+            if (s.Existing.ContainsKey(item)) s.Uncertain = true;
+            else if (before > 0) s.Existing.Add(item, before);
+        }
+
+        internal static void BeginSpill(GraphNodeStorage __0, GameItem __1)
+        {
+            var s = active;
+            if (s == null || s.Settled || s.Output != __0 || __1 == null) return;
+            if (s.Spilling != null || __1.unitCount != 1 || string.IsNullOrEmpty(__1.identifier) ||
+                (s.Salvage?.Pending != __1 && (__1.parentInventory != null ||
+                 s.Before.ContainsKey(__1) || !s.Expected.ContainsKey(__1.identifier))))
+            { s.Uncertain = true; return; }
+            s.Spilling = __1;
+        }
+
+        internal static void FinishSpill(GraphNodeStorage __0, GameItem __1)
+        {
+            var s = active;
+            if (s == null || s.Settled || s.Output != __0 || s.Spilling != __1 || __1 == null) return;
+            Economy.Observe(s.Source + ".spill", b =>
+            {
+                if (s.Stack == null) Receive(s, __1, 0);
+                else if (__1.unitCount == 0 && __1.parentInventory == null &&
+                    s.Stack.unitCount == s.StackCount + 1 && Economy.Key(__1) == Economy.Key(s.Stack))
+                    Receive(s, s.Stack, s.StackCount);
+                else s.Uncertain = true;
+                s.Spilling = s.Stack = null;
+            });
+        }
+
+        internal static void StackSpill(GameItem __0, GameItem __1)
+        {
+            var s = active;
+            if (s == null || s.Spilling != __0 || __0 == null || s.Settled) return;
+            if (s.Stack != null || __1 == null || __0 == __1 || __1.unitCount <= 0 ||
+                __0.identifier != __1.identifier) { s.Uncertain = true; return; }
+            s.Stack = __1;
+            s.StackCount = __1.unitCount;
+        }
+
         static void Settle(Book b, Batch s)
         {
             var remaining = new HashSet<GameItem>(Contents(s.Input));
             var moved = new HashSet<GameItem>(Contents(s.Output));
+            if (s.Spilling != null) s.Uncertain = true;
+            HashSet<GameItem> owned = null;
+            if (s.Overflow.Count != 0)
+            {
+                owned = new HashSet<GameItem>(Economy.Stock());
+                foreach (var pair in s.Overflow)
+                    if (pair.Key.parentInventory != pair.Value || !owned.Contains(pair.Key) ||
+                        remaining.Contains(pair.Key) || !moved.Add(pair.Key)) s.Uncertain = true;
+            }
             var inputs = new List<Part>();
             var outputs = new List<Part>();
+            decimal recycled = 0;
             foreach (var pair in s.Before)
             {
                 if (moved.Contains(pair.Key)) continue; // an intact, reparented component
+                if (s.Salvage?.Repacked.Contains(pair.Key) == true) continue;
                 var part = pair.Value[0];
                 if (!remaining.Contains(pair.Key))
                 {
@@ -108,7 +176,13 @@ namespace ProbablyAccountant
                     // Disappearance from this grid alone does not prove use.
                     if (!(pair.Key is GameItemElement e) || !e.IsDestroyed() || pair.Key.parentInventory != null)
                         s.Uncertain = true;
-                    else inputs.AddRange(pair.Value);
+                    else
+                    {
+                        inputs.AddRange(pair.Value);
+                        // LAST_NIGHT_COUNT counts physical units, not the
+                        // separately recorded energy in a consumed cell.
+                        recycled += part.Qty;
+                    }
                 }
                 else if (s.Recycler)
                 {
@@ -117,12 +191,13 @@ namespace ProbablyAccountant
                     if (pair.Value.Length != 1) s.Uncertain = true;
                     part.Qty = used;
                     inputs.Add(part);
+                    recycled += used;
                 }
             }
 
             // Count only observed output increases. A pre-existing stack can grow
             // without creating a new object, including compacted material packs.
-            foreach (var item in s.Output.childItems)
+            foreach (var item in s.Output.childItems.Concat(s.Overflow.Keys))
             {
                 if (s.Before.ContainsKey(item) || s.Salvage?.Carried.ContainsKey(item)==true) continue;
                 s.Existing.TryGetValue(item, out decimal before);
@@ -135,19 +210,19 @@ namespace ProbablyAccountant
                 s.Expected[id] = expected - (int)made;
                 var part = Economy.Describe(item);
                 if (s.Salvage != null) part = s.Salvage.Material(item,part,before,made);
+                else part.Qty = made;
                 if (part == null) { s.Uncertain=true; continue; }
-                part.Qty = made;
-                outputs.Add(part);
+                if (part.Qty > 0) outputs.Add(part);
             }
             if (s.Expected.Values.Any(v => v != 0) || s.Existing.Keys.Any(x => !moved.Contains(x)))
                 s.Uncertain = true;
             if (s.Recycler)
             {
-                if (inputs.Sum(x => x.Qty) != s.Machine.ReadTagInt(RecyclerHelper.LAST_NIGHT_COUNT_INT))
+                if (recycled != s.Machine.ReadTagInt(RecyclerHelper.LAST_NIGHT_COUNT_INT))
                     s.Uncertain = true;
                 if (!s.Uncertain) Progress(b, s, inputs, outputs);
             }
-            else if (s.Uncertain || !s.Salvage.Reconcile(s,remaining,moved,inputs,outputs))
+            else if (s.Uncertain || !s.Salvage.Reconcile(s,remaining,moved,inputs,outputs,owned))
                 s.Uncertain = true;
 
             if (s.Uncertain)
@@ -155,6 +230,7 @@ namespace ProbablyAccountant
                 Unresolved(b, s); // physical differences are left to the common inventory audit
                 return;
             }
+            s.Salvage?.Transfer(b);
             // Stripping an empty stage or moving an already-owned part may
             // leave just the same body without a charge or any new output.
             if (!s.Recycler && inputs.Count == 1 && outputs.Count == 1 &&

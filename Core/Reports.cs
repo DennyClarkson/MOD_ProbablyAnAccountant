@@ -74,10 +74,14 @@ namespace ProbablyAccountant
         // or the recorded cost total. Never turn a completely missing cost
         // into a reported 100% margin. Valuation still needs verified weeks.
         internal bool Provisional=>Observed && (!Balanced || BridgeCheck!=0);
-        internal int UncostedSales;
+        internal int UncostedSales, PartiallyCostedSales;
         // Unclassified noncash changes to working stock explain a difference
         // between profit and cash. Do not book them again as revenue or cost.
         internal decimal StockDifference;
+        internal decimal CountedBalance, CountedEquipment, CorrectedOpening;
+        internal decimal OtherDifference=>-End[A.Suspense]-CountedBalance;
+        internal decimal RemainingPosition=>PositionCheck-CountedBalance;
+        internal decimal RemainingBridge=>BridgeCheck-StockDifference;
         bool NoCost=>UncostedSales>0 && Cost==0;
         internal bool MarginsAvailable=>Observed && Revenue>0 && !NoCost;
         public decimal? Turnover=>Observed && MeanInventory>0 && Cost>0?Cost/MeanInventory:(decimal?)null;
@@ -157,6 +161,7 @@ namespace ProbablyAccountant
                 i=first;
                 start=current;
             }
+            CountedBalance=b.LastClose(to)?.CountedBalance??0;
             Opening=prior?.End.Copy()??new Totals();
             Impairment=prior?.Seal.Impairment??false;
             MonthlyRate=prior?.Seal.Rate??0;
@@ -200,8 +205,11 @@ namespace ProbablyAccountant
                 {
                     Missing|=e.Missing || e.Kind==Kind.Issue || e.Kind==Kind.Adjust;
                     Estimated|=e.Estimated;
-                    if(e.Kind==Kind.Sell && e.Missing && e.Lines.Any(l=>l.Credit==A.Sales) &&
-                        !e.Lines.Any(l=>l.Debit==A.Cost)) UncostedSales++;
+                    if(e.ProvisionalSale)
+                    {
+                        if(e.HasSaleCost) PartiallyCostedSales++;
+                        else UncostedSales++;
+                    }
                 }
                 if(closed && e.Kind==Kind.Gap)
                 {
@@ -234,8 +242,9 @@ namespace ProbablyAccountant
                     if(l.Flow==Flow.None && (l.Credit==A.Suspense || l.Debit==A.Suspense))
                     {
                         var other=l.Credit==A.Suspense?l.Debit:l.Credit;
-                        if(other==A.Goods || other==A.Raw || other==A.Wip || other==A.Energy)
-                            StockDifference-=l.Delta(A.Suspense);
+                        if(StockEvidence.IsStock(other)) StockDifference-=l.Delta(A.Suspense);
+                        if(other==A.Equipment) CountedEquipment-=l.Delta(A.Suspense);
+                        if(StockEvidence.OpeningCorrection(e,l)) CorrectedOpening+=l.Amount;
                     }
                     decimal cash=l.Delta(A.Cash);
                     Moves.Add(l.Flow,cash);

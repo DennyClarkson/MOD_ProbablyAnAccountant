@@ -142,7 +142,7 @@ namespace ProbablyAccountant
                 if(v.Focus!=null) names.Add(T(v.Metric));
                 if(v.Account>0) names.Add(T("a"+Accounts[v.Account-1]));
                 if(v.Type>0) names.Add(T("k"+Kinds[v.Type-1]));
-                if(v.Quality>0) names.Add(T(new[]{"anyQuality","missingShort","estShort","corrections","tMemoFilter"}[v.Quality]));
+                if(v.Quality>0) names.Add(T(Reconciliation.Filters[v.Quality]));
                 if(v.CashFlow.HasValue) names.Add(T("f"+v.CashFlow.Value));
                 if(names.Count!=0)
                 {
@@ -165,7 +165,7 @@ namespace ProbablyAccountant
                     i=>{v.Account=i;ApplyQuery();});
                 Choice(new[]{T("anyKind")}.Concat(Kinds.Select(k=>T("k"+k))).ToArray(),v.Type,221,
                     i=>{v.Type=i;ApplyQuery();});
-                Choice(new[]{T("anyQuality"),T("missingShort"),T("estShort"),T("corrections"),T("tMemoFilter")},v.Quality,172,
+                Choice(Reconciliation.Filters.Select(k=>T(k)).ToArray(),v.Quality,172,
                     i=>{v.Quality=i;ApplyQuery();});
                 var flows=new[]{Flow.Operating,Flow.Investing,Flow.Financing,Flow.Unclassified,Flow.None};
                 Choice(new[]{T("anyFlow")}.Concat(flows.Select(f=>T("f"+f))).ToArray(),
@@ -197,11 +197,12 @@ namespace ProbablyAccountant
             var head=Book.Journal[first];
             Row(); Shade(true);
             Compact(T("day",head.Day),131,true);
-            Compact(Summary(head),299,true);
+            bool count=StockEvidence.Group(head);
+            Compact(count?T("txnCountGroup"):Summary(head),299,true);
             Compact(VoucherId(first)+" – "+VoucherId(last),290);
-            Compact(T("freeShort"),136,true);
+            Compact(T(count?"countLabel":"freeShort"),136,true);
             End();
-            Text(T("memoGroupHint"),890);
+            Text(T(count?"countHint":"memoGroupHint"),890);
             var rows=new JournalRows(Book.Journal,first,last+1,group:false);
             JournalTable(rows);
         }
@@ -218,15 +219,16 @@ namespace ProbablyAccountant
         static void MemoRow(JournalRows.Range batch,ref RecordRow slot)
         {
             var head=Book.Journal[batch.First];
-            string label=Summary(head), ids=VoucherId(batch.First)+" – "+VoucherId(batch.Last);
-            string tip=label+"  ·  "+ids+"\n"+T("memoGroupHint");
+            bool count=StockEvidence.Group(head);
+            string label=count?T("txnCountGroup"):Summary(head), ids=VoucherId(batch.First)+" – "+VoucherId(batch.Last);
+            string tip=label+"  ·  "+ids+"\n"+T(count?"countHint":"memoGroupHint");
             var line=ListRow(ref slot,JournalWidth,()=>OpenMemo(batch),tip,false,true);
             line.Cell(T("memoSize",batch.Count),104,ink:Paper.Rust,bold:true);
             line.Cell(T("day",head.Day),77);
             line.Cell(label,SummaryWidth,name:"CSA.Summary",wrap:true);
             line.Cell(ids,DetailWidth);
             line.Cell("—",128,true);
-            line.Cell(T("freeShort"),118);
+            line.Cell(T(count?"countLabel":"freeShort"),118);
             line.Show();
         }
 
@@ -299,9 +301,9 @@ namespace ProbablyAccountant
                 if(v.Exact) line.Cell(cost.HasValue?N(cost.Value):"—",96,true);
                 decimal amount=DetailAmount(e);
                 line.Cell(ComponentDetail?Signed(amount):amount!=0 || e.Kind==Kind.Sell || e.Kind==Kind.Buy?N(amount):"—",money,true);
-                string state=e.Missing?T(e.Estimated?"estBoth":"missingShort"):e.Estimated?T("estShort"):
+                string state=e.ReviewMissing?T(e.Estimated?"estBoth":"missingShort"):e.Estimated?T("estShort"):
                     e.FreeReceipt || e.ZeroExit?T("freeShort"):e.Kind==Kind.Seal?T("closedShort"):"";
-                line.Cell(state,quality,ink:e.Missing?Paper.Rust:Paper.Ink);
+                line.Cell(state,quality,ink:e.ReviewMissing?Paper.Rust:Paper.Ink);
                 line.Show();
             }
             ListPage(rows.Rows,Heading,Show,folded);

@@ -4,8 +4,8 @@ using System.Linq;
 
 namespace ProbablyAccountant
 {
-    // Both the book and 05-statements.csv read the same definitions. Folding
-    // applies only to the book. The CSV order and legacy columns stay fixed.
+    // The reader, spreadsheet and PDF use the same amounts. The PDF moves
+    // checks to its notes and keeps the noncash count outside equity.
     internal sealed class StatementLine
     {
         internal readonly string Key;
@@ -70,6 +70,9 @@ namespace ProbablyAccountant
                 case "aDepreciation": case "aAccum": case "fixed":
                     if(!legacy) return false;
                     break;
+                case "xCountBalance": case "xOtherBalance":
+                    if(current.CountedBalance==0 && (prior?.CountedBalance??0)==0) return false;
+                    return true;
                 case "xRemainingBridge":
                     if(current.StockDifference==0 && (prior?.StockDifference??0)==0) return false;
                     break;
@@ -131,6 +134,8 @@ namespace ProbablyAccountant
             Value("owners",p=>p.Equity,Rights);
             Value("xUnassigned",p=>-p.End[A.Suspense],new[]{A.Suspense});
             Value("positionCheck",p=>p.PositionCheck,all);
+            Value("xCountBalance",p=>p.CountedBalance,new[]{A.Suspense});
+            Value("xOtherBalance",p=>p.OtherDifference,new[]{A.Suspense});
             var position=Sheet();
 
             Value("cashOpen",p=>p.Opening[A.Cash],cash);
@@ -163,7 +168,7 @@ namespace ProbablyAccountant
             Value("capex",p=>-p.Capex,new[]{A.Equipment,A.Shop});
             Value("fcff",p=>p.Free,all);
             Value("bridge",p=>p.BridgeCheck,all);
-            Value("xRemainingBridge",p=>p.BridgeCheck-p.StockDifference,all);
+            Value("xRemainingBridge",p=>p.RemainingBridge,all);
             return new[]{profit,position,flow,Sheet()};
         }
     }

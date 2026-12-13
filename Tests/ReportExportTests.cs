@@ -188,7 +188,9 @@ namespace ProbablyAccountant
             Check(lot["lot"]=="'\u200b@name" && lot["xType"]=="'＠type" && lot["xInsideNet"]=="7.5" &&
                 lot["date"]=="15" && Rows("16-cost-trace").Single(x=>x["csvItem"]==key)["traceUnit"]=="12.5",
                 "lot snapshot, split, escaped identifiers and historical cost");
-            Check(Rows("17-checks").First()["xIssues"]=="0" && Rows("18-review").Single()["missingShort"]=="csvYes",
+            Check(Rows("17-checks").First()["xIssues"]=="0" && Rows("18-review").Single()["missingShort"]=="csvYes" &&
+                Rows("18-review").Single()["xReviewGroup"]=="qOther" &&
+                Rows("18-review").Single()["xCountNature"]=="explainOther",
                 "open issues do not contaminate sealed checks");
             Check(Rows("19-policy").Count==7 && Rows("20-notes").Last()["notes"]=="'=live, \"term\"\r\nnext",
                 "original policy and guarded live terms");
@@ -301,6 +303,22 @@ namespace ProbablyAccountant
             files=Files(review,3,3,1);
             Check(Rows("17-checks").First()["xMissingSales"]=="1" && Rows("12-charts").First()["chartGrossPct"]=="" &&
                 Rows("07-ratios").First()["xReason"]=="apWhymissingCost","missing cost cannot imply a 100% margin");
+            var uncosted=Rows("18-review").Single();
+            Check(uncosted["xReviewGroup"]=="qSale" && uncosted["xCountNature"]=="explainSaleNoCost",
+                "exported reason uses the same evidence as the voucher");
+            var disk=new Book("review-flags",1);
+            var scrap=new Part("item/17/unit","unit");
+            disk.BaseReceipt(disk.Id("inventory.in"),scrap,4);
+            disk.Use(disk.Id("inventory.out"),scrap,A.Suspense);
+            disk.Issue(disk.Id("inventory.reason"),scrap.Key);
+            disk.Close(1,0);
+            files=Files(disk,1,1,1);
+            var reviewed=Rows("18-review");
+            Check(reviewed.Count==3 && reviewed.All(x=>x["xSourceFlag"]=="csvYes" &&
+                x["missingShort"]=="csvNo" && x["xReviewGroup"]=="") &&
+                reviewed[1]["xLinkedVoucher"]==reviewed[0]["voucher"] && reviewed[2]["xLinkedVoucher"]==reviewed[1]["voucher"] &&
+                reviewed[1]["xCountNature"]=="explainMatchBasis" && reviewed[2]["xCountNature"]=="explainCountMemo" &&
+                Rows("17-checks").First()["xIssues"]=="0","original flags and explanatory links remain visible");
             Readback();
             Console.WriteLine("Report export: 23 files, periods, live data, historical valuation, gaps, readback and CSV safety passed.");
         }
