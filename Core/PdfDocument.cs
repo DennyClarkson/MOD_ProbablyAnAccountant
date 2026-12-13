@@ -67,7 +67,15 @@ namespace ProbablyAccountant
         readonly StringBuilder canvas=new StringBuilder();
         readonly StringBuilder annotations=new StringBuilder();
         internal void Line(double x,double top,double right,double width,string color)=>
-            canvas.Append("q "+color+" RG "+N(width)+" w "+N(x)+" "+N(Height-top)+" m "+N(right)+" "+N(Height-top)+" l S Q\n");
+            Segment(x,top,right,top,width,color);
+        internal void Segment(double x,double y,double endX,double endY,double width,string color)=>
+            canvas.Append("q "+color+" RG "+N(width)+" w "+N(x)+" "+N(Height-y)+" m "+N(endX)+" "+N(Height-endY)+" l S Q\n");
+        // A zero-length path with a round cap is a filled vector circle.
+        internal void Dot(double x,double y,double diameter,string color)
+        {
+            string pos=N(x)+" "+N(Height-y);
+            canvas.Append("q "+color+" RG "+N(diameter)+" w 1 J "+pos+" m "+pos+" l S Q\n");
+        }
         internal void Box(double x,double top,double width,double height,string color)=>
             canvas.Append("q "+color+" rg "+N(x)+" "+N(Height-top-height)+" "+N(width)+" "+N(height)+" re f Q\n");
         internal double Width(string value,double size)

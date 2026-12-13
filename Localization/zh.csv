@@ -894,7 +894,7 @@ exportSelected,本期 Excel
 exportEverything,全账 Excel
 exportJournal,本页凭证
 exportOne,凭证 CSV
-exportPackage,Excel 将简报、三表、T 账和全部明细放进一个工作簿。双语 PDF 含摘要、三表与附注。
+exportPackage,Excel 含简报、三表、T 账和明细。双语 PDF 含摘要、三表、财务比率、折线图和附注。
 exportBasis,简报和流水包含未结交易。报表只计已结日，库存和合同按第 {0} 天列示。
 exportToday,今天尚未日结。今日 Excel 可看流水，财报 PDF 取昨天日结数据。
 exportDone,已保存并校验 {0}   {1}
@@ -911,6 +911,7 @@ cashAgrees,现金相符 · 暂计
 cashVariance,现金流有差额
 provisional,含暂计金额
 apWhymissingCost,销售成本缺失
+apWhyrange,超出数值范围
 apProvisional,暂计比率采用已入账金额。来源未明的差额不会自动算成收入或成本。
 txnStageStart,分步拆解投入
 txnStageFinish,拆出零件入库
@@ -1388,12 +1389,14 @@ xl22,制作成本
 pdfShop,深空当铺
 pdfTitle,店铺财务报告
 pdfBasis,游戏账簿   未经审计   金额单位为信用点
-pdfIndex,财务报表及附注
+pdfIndex,财务报告目录
 pdfKey,主要财务数据
 pdfNotes,财务报表附注
 pdfPrepared,依据已结账的店铺凭证编制
-pdfIncluded,请结合第 5 页附注阅读本表。
+pdfIncluded,请结合第 7 页附注阅读本表。
 pdfDays,第 {0} 至 {1} 天
+pdfFrom,起
+pdfTo,止
 pdfAsOf,截至第 {0} 天
 pdfPeriods,报告期间
 pdfDaysCount,已结 {0} 天
@@ -1524,3 +1527,21 @@ qCash,现金差异
 qOther,其他事项
 xReviewGroup,资料不全类别
 reviewCounts,以上按资料不全的凭证分类。一次耗料可能影响制作和销售多张凭证，实际收付款只记一次。
+pdfRatios,财务比率
+pdfTrends,关键指标走势
+pdfMetric,指标与计算方法
+pdfProfitability,盈利能力
+pdfEfficiency,营运效率
+pdfLiquidity,偿债能力与现金流
+pdfDuration,天
+pdfRatioBasis,比率未经年化。周转率以次数表示，流动比率、速动比率与经营现金利润比以倍数表示。
+pdfDaily,折线上的每个点代表一次日结。
+pdfBuckets,按 {0} 天分组，横轴为各组末日。
+pdfShortBucket,空心点仅计末组的 {0} 天。
+pdfShortDay,空心点仅计最后一天。
+pdfTrendBasis,收入、净利润和经营净现金流按组求和，现金取组末余额。
+pdfGaps,缺日或重建的灰色区间不绘点，合计仍含已结日。
+pdfNoPoints,没有完整的区间可供绘图
+pdfBaseAxis,纵轴基准
+pdfTotal,本期合计
+pdfEndValue,期末余额

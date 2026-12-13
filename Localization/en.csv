@@ -894,7 +894,7 @@ exportSelected,Period Excel
 exportEverything,Full Excel
 exportJournal,Page journal
 exportOne,Journal CSV
-exportPackage,Excel includes results, statements, T-accounts and details in one workbook. The bilingual PDF includes highlights, statements and notes.
+exportPackage,Excel includes results, statements, T-accounts and details. The bilingual PDF includes statements, ratios, charts and notes.
 exportBasis,Results include open entries. Statements use closed days. Stock and terms are from day {0}.
 exportToday,Today is open. Today’s Excel has live entries. The PDF uses yesterday’s close.
 exportDone,Saved and verified {0}   {1}
@@ -911,6 +911,7 @@ cashAgrees,Cash agrees · provisional
 cashVariance,Cash flow difference
 provisional,Provisional
 apWhymissingCost,sales cost unavailable
+apWhyrange,Out of numeric range
 apProvisional,Provisional ratios use recorded amounts. Unclassified differences are excluded from income and expenses.
 txnStageStart,Strip machine
 txnStageFinish,Recovered parts
@@ -1388,12 +1389,14 @@ xl22,Production costs
 pdfShop,PROBABLY STOLEN
 pdfTitle,Shop Financial Report
 pdfBasis,Unaudited game accounts in credits
-pdfIndex,Financial statements and notes
+pdfIndex,Contents
 pdfKey,Financial highlights
 pdfNotes,Notes to the Financial Statements
 pdfPrepared,Prepared from the shop's closed books
-pdfIncluded,Read this statement with the notes on page 5.
+pdfIncluded,Read this statement with the notes on page 7.
 pdfDays,Days {0} to {1}
+pdfFrom,From
+pdfTo,To
 pdfAsOf,As of day {0}
 pdfPeriods,Reporting period
 pdfDaysCount,{0} days closed
@@ -1524,3 +1527,21 @@ qCash,Cash gap
 qOther,Other
 xReviewGroup,Incomplete record group
 reviewCounts,One missing cost can affect several steps. The counts above refer to vouchers. Each payment is recorded once.
+pdfRatios,Financial Ratios
+pdfTrends,Key Operating Trends
+pdfMetric,Measure and calculation
+pdfProfitability,Profitability
+pdfEfficiency,Operating efficiency
+pdfLiquidity,Liquidity, leverage and cash flow
+pdfDuration,days
+pdfRatioBasis,Ratios are not annualized. Turnover is in turns. Liquidity and cash flow ratios are multiples.
+pdfDaily,Each point represents one closed day.
+pdfBuckets,{0}-day groups, labeled by end day.
+pdfShortBucket,Open circles show the final {0} days only.
+pdfShortDay,Open circles show the final day only.
+pdfTrendBasis,Revenue, net income and operating cash flow are totals. Cash is the closing balance.
+pdfGaps,Shaded gaps omit points. Totals still include recorded days.
+pdfNoPoints,No complete intervals to plot
+pdfBaseAxis,Axis base
+pdfTotal,Period total
+pdfEndValue,Closing balance

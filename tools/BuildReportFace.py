@@ -30,7 +30,7 @@ def repertoire():
         lines = (ROOT / f"Localization/{lang}.csv").read_text(encoding="utf-8-sig")
         for line in lines.splitlines():
             key, _, label = line.partition(",")
-            if key.startswith("pdf") or key in keys or re.match("a[A-Z]", key):
+            if key.startswith(("pdf", "apName", "apFormula", "apWhy", "apUnit")) or key in keys or re.match("a[A-Z]", key):
                 chars.update(label)
     return sorted(map(ord, chars))
 

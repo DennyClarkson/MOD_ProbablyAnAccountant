@@ -147,7 +147,7 @@ foreach ($file in $files) {
                     $key -cmatch '^(explain[A-Z]\w+|[a-z]+Review|q[A-Z]\w+)$') {
                     Test-LocaleReference $key $file.Name 0
                 }
-                if (($file.Name -eq 'FinancialPdf.cs' -and $key -cmatch '^pdf[A-Z]\w+$') -or
+                if (($file.Name -in 'FinancialPdf.cs','FinancialPdfAnalysis.cs' -and $key -cmatch '^pdf[A-Z]\w+$') -or
                     ($file.Name -in 'ExcelBook.cs','ExcelRows.cs' -and $key -cmatch '^xl[A-Z0-9]\w*$')) {
                     Test-LocaleReference $key $file.Name
                 }
@@ -176,7 +176,7 @@ foreach ($file in $files) {
     }
 }
 foreach ($index in 0..22) { Test-LocaleReference ("xl" + $index) 'ExcelBook' 0 }
-foreach ($key in 'apWhynoDays','apWhyunverified','apWhymissingCost','apScenario0','apScenario1','apScenario2','description') {
+foreach ($key in 'apWhynoDays','apWhyunverified','apWhymissingCost','apWhyrange','apScenario0','apScenario1','apScenario2','description') {
     Test-LocaleReference $key 'AnalysisPages' 0
 }
 if ($problems.Count) {

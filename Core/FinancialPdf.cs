@@ -7,7 +7,7 @@ namespace ProbablyAccountant
 {
     // The same sealed windows and line definitions as the in-game reader.
     // A fresh day never becomes a synthetic zero-income statement.
-    internal sealed class FinancialPdf
+    internal sealed partial class FinancialPdf
     {
         const string Ink=".10 .18 .24", Teal=".055 .32 .33", Muted=".29 .36 .41",
             Rule=".72 .78 .80", Tint=".92 .96 .955", Gold=".61 .39 .16", White="1 1 1";
@@ -16,7 +16,7 @@ namespace ProbablyAccountant
         readonly Book book;
         readonly Report now,prior;
         readonly Func<string,string> zh,en;
-        static readonly string[] Titles={"pdfIncome","pdfPosition","pdfFlow","pdfNotes"};
+        static readonly string[] Titles={"pdfIncome","pdfPosition","pdfFlow","pdfRatios","pdfTrends","pdfNotes"};
         static readonly CultureInfo Inv=CultureInfo.InvariantCulture;
 
         internal static byte[] Create(Book book,int from,int to,int span,bool full,
@@ -62,13 +62,15 @@ namespace ProbablyAccountant
             Line(790,.7,Teal);
             Put(L,808,Z("pdfBasis"),8.5,Muted);
             Put(250,808,E("pdfBasis"),8.5,Muted);
-            Right(R,808,"0"+page+"  /  05",9,Teal,true);
+            Right(R,808,page.ToString("D2",Inv)+"  /  "+(Titles.Length+1).ToString("D2",Inv),9,Teal,true);
         }
         void Finish(string key)=>pdf.Page(Both(key));
         byte[] Write()
         {
             Cover();
             for(int i=0;i<3;i++) Statement(i);
+            Ratios();
+            Trends();
             Notes();
             return pdf.Finish(Both("pdfTitle"));
         }
@@ -120,12 +122,12 @@ namespace ProbablyAccountant
             Line(526,1,Teal);
             for(int i=0;i<Titles.Length;i++)
             {
-                int y=558+i*43;
+                int y=550+i*33;
                 Put(L+6,y,Z(Titles[i]),12,Ink,true);
                 Put(184,y,E(Titles[i]),11,Muted);
                 Right(R-6,y,"0"+(i+2),11,Teal,true);
-                Line(y+14);
-                pdf.Link(i+2,y-26,y+14);
+                Line(y+10);
+                pdf.Link(i+2,y-22,y+10);
             }
             Put(L,750,Z("pdfBlanks"),9,Muted);
             Put(L,766,E("pdfBlanks"),9,Muted);
@@ -137,7 +139,7 @@ namespace ProbablyAccountant
             Frame(page);
             Put(L,99,Z(key),22,Ink,true);
             Put(L,123,E(key),14,Teal,true);
-            Right(R,98,"0"+(page-1),25,Gold,true);
+            Right(R,98,page.ToString("D2",Inv),25,Gold,true);
             Right(R,122,Both("pdfBack"),8.5,Teal);
             pdf.Link(1,70,128);
         }
@@ -150,8 +152,15 @@ namespace ProbablyAccountant
                 return;
             }
             int end=AsOf(p);
-            Right(x,160,balance?Z("pdfAsOf",end):Dates(p,false),9.5,Ink,true,96);
-            Right(x,174,balance?E("pdfAsOf",end):Dates(p,true),8.5,Muted,false,96);
+            string top=balance?Z("pdfAsOf",end):Dates(p,false);
+            string bottom=balance?E("pdfAsOf",end):Dates(p,true);
+            if(!balance && Math.Max(pdf.Width(top,8.5),pdf.Width(bottom,8.5))>96)
+            {
+                top=Both("pdfFrom")+"  D"+p.From.ToString(Inv);
+                bottom=Both("pdfTo")+"  D"+p.To.ToString(Inv);
+            }
+            Right(x,160,top,9.5,Ink,true,96);
+            Right(x,174,bottom,8.5,Muted,false,96);
         }
 
         void Statement(int sheet)
@@ -218,9 +227,14 @@ namespace ProbablyAccountant
             if(y-step>728) throw new InvalidDataException("Report exceeds page");
             Line(737,.6);
             Put(L,753,Both("pdfIncluded"),8.7,Muted);
+            Quality();
+            Finish(Titles[sheet]);
+        }
+
+        void Quality()
+        {
             Put(L,771,Both("pdfQuality")+"    "+Both(Status(now)),8.7,Gold,true);
             if(prior!=null) Right(R,771,Both("pdfPrior")+"    "+Both(Status(prior)),8.7,Muted,false,238);
-            Finish(Titles[sheet]);
         }
 
         static string Caption(string key)
@@ -244,7 +258,7 @@ namespace ProbablyAccountant
 
         void Notes()
         {
-            Heading(5,"pdfNotes");
+            Heading(7,"pdfNotes");
             var checks=new Reconciliation(book,now.From,now.To);
             void Note(int y,string id,string key)
             {

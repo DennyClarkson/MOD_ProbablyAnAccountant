@@ -84,7 +84,7 @@ namespace ProbablyAccountant
         internal decimal RemainingBridge=>BridgeCheck-StockDifference;
         bool NoCost=>UncostedSales>0 && Cost==0;
         internal bool MarginsAvailable=>Observed && Revenue>0 && !NoCost;
-        public decimal? Turnover=>Observed && MeanInventory>0 && Cost>0?Cost/MeanInventory:(decimal?)null;
+        public decimal? Turnover=>Observed && MeanInventory>0 && Cost>0?Ratio.Divide(Cost,MeanInventory):null;
         public decimal CashCheck=>Cash-Opening[A.Cash]-GapCash-Operating-Investing-Financing;
         public decimal PositionCheck=>Assets-Equity-Liabilities;
         public decimal EquityCheck=>Equity-Opening.Equity-GapEquity-Profit+Activity[A.Capital]+Activity[A.Draw];
@@ -305,8 +305,8 @@ namespace ProbablyAccountant
         public IEnumerable<Ratio> Ratios()
         {
             Ratio Metric(string name,decimal num,decimal den,string reason="zero",string unit="pct",bool available=true,bool earnings=false) =>
-                new Ratio { Key=name, Unit=unit, Num=num, Den=den,
-                    Reason=Days==0?"noDays":!Observed?"unverified":earnings && NoCost?"missingCost":den<=0||!available?reason:"" };
+                new Ratio(name,unit,num,den,
+                    Days==0?"noDays":!Observed?"unverified":earnings && NoCost?"missingCost":den<=0||!available?reason:"");
             yield return Metric("grossMargin",Gross,Revenue,"noRevenue",earnings:true);
             yield return Metric("operatingMargin",EBIT,Revenue,"noRevenue",earnings:true);
             yield return Metric("netMargin",Profit,Revenue,"noRevenue",earnings:true);
@@ -323,8 +323,31 @@ namespace ProbablyAccountant
     }
     internal sealed class Ratio
     {
-        public string Key,Unit,Reason;
-        public decimal Num,Den;
-        public decimal? Value=>Reason==""?Num/Den:(decimal?)null;
+        public readonly string Key,Unit,Reason;
+        public readonly decimal Num,Den;
+        public readonly decimal? Value;
+
+        // A tiny, positive cost allocation can put a quotient beyond decimal
+        // precision. Keep the source amounts, never print a false zero.
+        internal static decimal? Divide(decimal num,decimal den)
+        {
+            try
+            {
+                decimal value=num/den;
+                return value==0 && num!=0?(decimal?)null:value;
+            }
+            catch(OverflowException) { return null; }
+        }
+        internal Ratio(string key,string unit,decimal num,decimal den,string reason)
+        {
+            Key=key; Unit=unit; Num=num; Den=den; Reason=reason;
+            if(reason!="") return;
+            Value=Divide(num,den);
+            if(!Value.HasValue || unit=="pct" && Math.Abs(Value.Value)>decimal.MaxValue/100m)
+            {
+                Value=null;
+                Reason="range";
+            }
+        }
     }
 }

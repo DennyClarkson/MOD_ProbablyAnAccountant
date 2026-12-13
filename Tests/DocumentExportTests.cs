@@ -33,14 +33,29 @@ namespace ProbablyAccountant
 
         static void Pdf(Book b)
         {
+            PdfTrendTests.Run();
+            var glyphs=new Dictionary<char,(int Code,int Width)>();
+            TrueType.Read(Read("ShopLedger.ttf"),glyphs);
+            string Encoded(string s)=>string.Concat(s.Select(c=>glyphs[c].Code.ToString("X4",CultureInfo.InvariantCulture)));
             var pdf=Statements(b,2,b.Day,1);
             Check(pdf.SequenceEqual(Statements(b,2,2,1)),"today excluded from the PDF");
             var text=Encoding.ASCII.GetString(pdf);
             Check(text.StartsWith("%PDF-1.7") && text.EndsWith("%%EOF\n") &&
-                Regex.Matches(text,@"/Type /Page ").Count==5 && Regex.Matches(text,@"/Subtype /Link ").Count==8 &&
+                Regex.Matches(text,@"/Type /Page ").Count==7 && Regex.Matches(text,@"/Subtype /Link ").Count==12 &&
                 text.Contains("/Outlines ") && text.Contains("/ToUnicode ") && text.Contains("/FontFile2 ") &&
                 !text.Contains("/JavaScript") && !text.Contains("/URI ") && !text.Contains("private-run"),
-                "five pages, links, embedded searchable font and no external actions");
+                "seven pages, links, embedded searchable font and no external actions");
+            foreach(var ratio in new Report(b,2,2).Ratios())
+                foreach(var dict in new[]{Zh,En})
+                    Check(text.Contains(Encoded(dict["apName"+ratio.Key])) &&
+                        text.Contains(Encoded(dict["apFormula"+ratio.Key])),"ratio and formula "+ratio.Key);
+            Check(text.Contains(Encoded("33.33%")) && text.Contains(Encoded("No positive sales")) &&
+                text.Contains(Encoded("D2")) && !text.Contains(Encoded("D3")),
+                "current margin, reason for missing prior margin and only the closed date");
+            var twoDays=Encoding.ASCII.GetString(Statements(b,1,2,2));
+            Check(twoDays.Contains(Encoded("D1")) && twoDays.Contains(Encoded("D2")) &&
+                twoDays.Contains(Encoded("Period total     5.00")) && twoDays.Contains(Encoded("Closing balance     105.00")),
+                "the two-day chart reports flows and ending balance");
             int pos=int.Parse(Regex.Match(text,@"startxref\n(\d+)").Groups[1].Value,CultureInfo.InvariantCulture);
             Check(text.Substring(pos,5)=="xref\n","startxref");
             var refs=Regex.Matches(text.Substring(pos),@"(?m)^(\d{10}) 00000 n ");
@@ -65,14 +80,31 @@ namespace ProbablyAccountant
             legacy.Opening(A.Cash,100);
             legacy.Sell("no-cost",4);
             legacy.Close(5,110);
-            Check(Statements(legacy,1,5,5).Length>50000,"incomplete window with a new opening and cash discrepancy");
+            var gap=Encoding.ASCII.GetString(Statements(legacy,1,5,5));
+            Check(gap.Contains(Encoded(En["apWhyunverified"])) && gap.Contains(Encoded(Zh["pdfGaps"])),
+                "incomplete period blocks ratios and explains breaks in the chart");
+            Check(Encoding.ASCII.GetString(Statements(legacy,5,5,1)).Contains(Encoded(En["pdfNoPoints"])),
+                "no line for a new opening alone");
+            var tiny=new Book("tiny",1);
+            tiny.Opening(A.Cash,100);
+            tiny.Opening(A.Payable,-1e-28m);
+            tiny.Opening(A.Raw,1e-28m);
+            tiny.Post("cost",A.Cost,A.Debt,10);
+            tiny.Close(1,100);
+            var ratios=new Report(tiny,1,1).Ratios().ToDictionary(x=>x.Key);
+            foreach(string key in new[]{"turnover","currentRatio","quick"})
+                Check(!ratios[key].Value.HasValue && ratios[key].Reason=="range","tiny denominator "+key);
+            Check(!Ratio.Divide(1e-28m,100).HasValue && Ratio.Divide(0,100)==0 &&
+                new Ratio("netMargin","pct",1e27m,1,"").Reason=="range" &&
+                Encoding.ASCII.GetString(Statements(tiny,1,1,1)).Contains(Encoded(En["apWhyrange"])),
+                "underflow, real zero and percentage overflow");
             var noClose=new Book("empty",1);
             Reject<InvalidOperationException>(()=>Statements(noClose,1,1,1),"empty statement");
             Reject<InvalidDataException>(()=>FinancialPdf.Create(b,1,2,2,false,k=>Zh[k],k=>En[k],new byte[32]),
                 "bad face resource");
             var face=new PdfDocument(Read("ShopLedger.ttf"));
             foreach(var dict in new[]{Zh,En})
-                foreach(var pair in dict.Where(x=>x.Key.StartsWith("pdf",StringComparison.Ordinal)))
+                foreach(var pair in dict.Where(x=>Regex.IsMatch(x.Key,"^(pdf|apName|apFormula|apWhy|apUnit)")))
                     Check(face.Width(pair.Value,10)>0,"bilingual coverage "+pair.Key);
         }
 

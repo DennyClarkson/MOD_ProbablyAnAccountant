@@ -1,6 +1,6 @@
 # 深空当铺：可能是会计 / Probably an Accountant
 
-**0.32.0 试验版 · Windows · Probably Stolen 1.0.1.5（101-REV5）**
+**0.33.0 试验版 · Windows · Probably Stolen 1.0.1.5（101-REV5）**
 
 模组自动记录店铺交易，睡觉时日结。红本查今天的 T 账，青本先看本周已结的盈亏和现金变化。周初就看今天的钱和上周小结。玩家无需录入分录。点击收款、付款、余额或盈亏就能看明细。制作与拆解可按批次追溯，交付不明时会标出估算。
 
@@ -13,7 +13,7 @@
 GitHub 的 **Code → Download ZIP** 只含源码。要从源码生成安装包，请按[构建与打包步骤](CONTRIBUTING.md)使用本机游戏程序集编译。
 
 1. 退出游戏。先将游戏存档与已有的 `ModData\probably_accountant` 目录一起备份。建议先用独立测试档核对。
-2. 解压 `ProbablyAccountant-0.32.0.zip`，把整个 `probably_accountant` 文件夹放进游戏目录的 `Mods` 下。确认 `Mods\probably_accountant\manifest.xml` 与 `ProbablyAccountant.dll`、`Localization` 和 `Reports` 同级。
+2. 解压 `ProbablyAccountant-0.33.0.zip`，把整个 `probably_accountant` 文件夹放进游戏目录的 `Mods` 下。确认 `Mods\probably_accountant\manifest.xml` 与 `ProbablyAccountant.dll`、`Localization` 和 `Reports` 同级。
 3. 进入「改装件」启用模组并重启游戏。中途启用会按当前可见资产和负债建账，先前交易无法补录。若已安装本地版本，直接检查启用状态即可。
 
 **降版提醒**　从 0.10 起，已有瓶身分拆的存档带附加成本记录。0.9 可读的旧档能在新版打开，0.9 无法打开已写入新分拆的账簿。回退旧版时请同时还原升级前的游戏存档与模组数据，详见[存档格式](docs/data.md)。
@@ -52,8 +52,10 @@ GitHub 的 **Code → Download ZIP** 只含源码。要从源码生成安装包�
 | 想做什么 | 选择 |
 | --- | --- |
 | 在电脑上查完整账本 | 「全账 Excel」生成一个带目录的 `.xlsx`。23 张工作表含简报、三表、总 T 账、明细、周月报、比率、估值、趋势、租金和制作成本等。点目录里的表名可跳转。只查选定日期时选「本期 Excel」。 |
-| 阅读或打印财务报告 | 「双语财报 PDF」或「全账双语 PDF」将封面摘要、利润表、资产负债表、现金流量表和附注排成五页。中英同页，可点目录，有可比上期时并列展示。报告注明游戏账簿未经审计。 |
+| 阅读或打印财务报告 | 「双语财报 PDF」或「全账双语 PDF」生成[七页财报](docs/data.md#双语财报-pdf)，中英同页。从封面目录可跳转到三大报表、第 5 页的 12 项财务比率、第 6 页的四张折线图和第 7 页的附注。三表和比率有上期数据时并列展示。游戏账簿未经审计。 |
 | 只要凭证流水 | 「凭证 CSV」沿用 27 列，适合自行筛选和分析。 |
+
+PDF 中的比率按实际期间计算，不做年化，算不出时会说明原因。折线图只看本期。28 天以内每天一个点，超过 28 天自动分组。营业收入、净利润和经营净现金流按组加总，期末现金取每组最后一天的余额。缺日或重建期初的组会断线，实际为零时仍画出数据点。
 
 成功后点「复制文件夹路径」，在 Windows 资源管理器的地址栏粘贴。也可从以下目录找回以前的导出。
 
@@ -77,14 +79,14 @@ GitHub 的 **Code → Download ZIP** 只含源码。要从源码生成安装包�
 
 ## English
 
-**Preview 0.32.0 for Probably Stolen 1.0.1.5 on Windows.** The mod records shop transactions automatically. Open a sale to see its gross profit, estimate notes and earlier vouchers for the same items. Sleep closes the day. The book tracks confirmed deliveries, partial tool use, fermentation and verified night salvage across saves. Select a total for its underlying transactions. Unexplained differences remain flagged. Daily Books shows live T-accounts. Ledger & Reports opens with this week’s closed shop results. On the first day of the week, it shows today’s money above last week’s results.
+**Preview 0.33.0 for Probably Stolen 1.0.1.5 on Windows.** The mod records shop transactions automatically. Open a sale to see its gross profit, estimate notes and earlier vouchers for the same items. Sleep closes the day. The book tracks confirmed deliveries, partial tool use, fermentation and verified night salvage across saves. Select a total for its underlying transactions. Unexplained differences remain flagged. Daily Books shows live T-accounts. Ledger & Reports opens with this week’s closed shop results. On the first day of the week, it shows today’s money above last week’s results.
 
 ### Install and recover
 
 GitHub’s **Code → Download ZIP** contains source files. [Build from source](#build-from-source) using your local game installation to create an installable mod.
 
 1. Close the game. Back up the save files and any existing `ModData\probably_accountant` folder together. Start with a test save.
-2. Extract `ProbablyAccountant-0.32.0.zip` into the game's `Mods` folder. Check that `Mods\probably_accountant\manifest.xml` sits alongside `ProbablyAccountant.dll`, `Localization` and `Reports`.
+2. Extract `ProbablyAccountant-0.33.0.zip` into the game's `Mods` folder. Check that `Mods\probably_accountant\manifest.xml` sits alongside `ProbablyAccountant.dll`, `Localization` and `Reports`.
 3. Enable the mod in the mod menu and restart. Enabling mid-run creates opening balances from available assets and liabilities. Earlier trades cannot be reconstructed.
 
 **Downgrades.** Starting in 0.10, the ledger can store a split between a container and its contents. This build reads 0.9 ledgers. Version 0.9 cannot open a ledger containing the new split. Restore the pre-upgrade game save and mod data together before using 0.9 again.
@@ -118,8 +120,10 @@ Statements show sales, net profit and closing cash automatically. Select the sta
 Choose **Export** in either book. Each button saves one file. Use **Copy folder path** to find it in File Explorer.
 
 - **Full Excel** or **Period Excel** saves a formatted workbook with 23 sheets. Select a sheet name on the contents page for shop results, statements, T-accounts, weekly and monthly results, ratios, DCF, trends, rent, inventory or production costs.
-- **Bilingual PDF** or **Full bilingual PDF** saves a five-page report with highlights, three comparative statements and notes in both Chinese and English. The statements are unaudited game accounts.
+- **Bilingual PDF** or **Full bilingual PDF** saves a seven-page report in Chinese and English. Use the cover links to open the three statements, 12 financial ratios on page 5, four line charts on page 6 or notes on page 7. The statements and ratios include prior figures when available. These game accounts are unaudited.
 - **Journal CSV** keeps the original 27-column layout.
+
+The PDF shows non-annualized ratios and explains any missing values. Charts cover the current period only, with one point per day for periods of up to 28 days. Longer periods use groups of days. Revenue, net income and net cash from operations are totals for each group. Closing cash is the balance on its last day. Groups with missing days or rebuilt opening balances leave gaps in the lines. Actual zeros still appear as points.
 
 ```text
 %USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen\ModData\probably_accountant\exports\
